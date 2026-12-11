@@ -125,7 +125,7 @@ const KINDS = [
 export function postsCard(account, posts, { sort, kind, limit, preview = false }) {
   const controls = preview ? '' : `
     <div class="a-controls">
-      <div class="seg" role="group" aria-label="Show">${KINDS.map(([key, label]) => `<button type="button" class="seg-btn" data-kind="${key}" aria-pressed="${kind === key}">${label}</button>`).join('')}</div>
+      <div class="segment" role="group" aria-label="Show">${KINDS.map(([key, label]) => `<button type="button" data-kind="${key}" aria-pressed="${kind === key}">${label}</button>`).join('')}</div>
       <label class="a-sort"><span class="subtle">Sort</span>
         <select class="input input-sm" data-action="sort">${SORTS.map(([key, label]) => `<option value="${key}"${sort === key ? ' selected' : ''}>${label}</option>`).join('')}</select>
       </label>

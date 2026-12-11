@@ -88,14 +88,18 @@ export function createAnalyticsView(ctx) {
         <header class="page-head">
           <div class="page-title"><h1>Analytics</h1>${picker}</div>
           <div class="inline-actions">
-            ${accounts.length ? `<div class="segment" role="group" aria-label="Period">${PERIODS.map((d) => `<button type="button" class="seg-btn" data-days="${d}" aria-pressed="${view.days === d}">${d}D</button>`).join('')}</div>` : ''}
+            ${accounts.length ? `<div class="segment" role="group" aria-label="Period">${PERIODS.map((d) => `<button type="button" data-days="${d}" aria-pressed="${view.days === d}">${d}D</button>`).join('')}</div>` : ''}
             ${accounts.length ? `<button type="button" class="btn btn-secondary" data-action="digest">${icon('download')}Digest</button>` : ''}
-            ${running ? '<button type="button" class="btn btn-secondary" data-action="pause-sync">Pause sync</button>' : ''}
+            <button type="button" class="btn btn-secondary" data-action="pause-sync"${running ? '' : ' hidden'}>Pause sync</button>
             <button type="button" class="btn btn-primary" data-action="sync"${running ? ' disabled' : ''}>${running ? 'Syncing…' : 'Sync from X'}</button>
           </div>
         </header>
-        <div class="a-sync-wrap">${syncLine(loaded.sync)}<a class="data-link" href="#data" data-route="data">Data &amp; sync ${icon('arrow')}</a></div>
+        <div class="a-sync-wrap">${syncWrap(loaded.sync)}</div>
       </div>`;
+  }
+
+  function syncWrap(sync) {
+    return `${syncLine(sync)}<a class="data-link" href="#data" data-route="data">Data &amp; sync ${icon('arrow')}</a>`;
   }
 
   function empty() {
@@ -270,7 +274,9 @@ export function createAnalyticsView(ctx) {
       if (!loaded || (location.hash && location.hash !== '#analytics')) return;
       loaded.sync = next.sync; loaded.prefs = next.prefs;
       const line = main.querySelector('.a-sync-wrap');
-      if (line) line.innerHTML = syncLine(next.sync);
+      if (line) line.innerHTML = syncWrap(next.sync);
+      const pause = main.querySelector('[data-action="pause-sync"]');
+      if (pause) pause.hidden = !next.sync.running;
       const button = main.querySelector('[data-action="sync"]');
       if (button) { button.disabled = Boolean(next.sync.running); button.textContent = next.sync.running ? 'Syncing…' : 'Sync from X'; }
     })();

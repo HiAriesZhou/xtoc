@@ -194,6 +194,7 @@ textarea.input { height: auto; padding-block: var(--xtoc-space-2); resize: verti
 .tabs > :focus-visible { outline-offset: -2px; }
 .segment { display: inline-flex; padding: 2px; border: 1px solid var(--xtoc-border); border-radius: var(--xtoc-radius-control); background: var(--xtoc-surface); }
 .segment > button { min-height: var(--xtoc-control-sm); padding: 0 var(--xtoc-space-2); border: 0; border-radius: var(--xtoc-radius-small); background: none; color: var(--xtoc-text-muted); font-size: var(--xtoc-text-sm); font-weight: 600; }
+.segment > button:hover { color: var(--xtoc-text); }
 .segment > button[aria-pressed='true'] { background: var(--xtoc-accent-tint); color: var(--xtoc-accent); }
 .btn-link { height: auto; min-height: 32px; padding: 0; color: var(--xtoc-accent); }
 .btn-link:hover { text-decoration: underline; }
