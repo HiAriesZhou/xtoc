@@ -1,4 +1,5 @@
 import { summary } from './analytics/metrics.js';
+import { viewAccount } from './analytics/view-account.js';
 import { bookmarkList, KEYS, readState, writeState, mutate } from './library/model.js';
 import { aiInput, generateSuggestion, listModels, normalizeBaseUrl } from './library/ai.js';
 import { detectProvider, findProvider, parseModelList } from './library/ai-providers.js';
@@ -274,7 +275,7 @@ async function dispatch(message, sender) {
     const recent = [...bookmarkList(state).map(item => ({ title: item.title, url: item.url, at: item.capturedAt, kind: 'Bookmark' })), ...Object.values(state.clips).map(item => ({ title: item.text, url: state.articles[item.articleId]?.url || item.pageUrl, at: item.createdAt, kind: 'Clip' }))].sort((a,b) => Date.parse(b.at) - Date.parse(a.at)).slice(0,2);
     const status = await analytics.status();
     const accounts = Object.values(status.data.accounts);
-    const id = accounts.some(a => a.id === payload.accountId) ? payload.accountId : status.prefs.accountId || accounts[0]?.id;
+    const id = viewAccount(accounts, { current: payload.accountId, bound: status.prefs.accountId }) || undefined;
     const account = id ? (await analytics.readOverview(id)).accounts[id] : null;
     const stats = account ? summary(account, { days: 7 }) : null;
     const q = status.sync.accounts?.[id] || {};

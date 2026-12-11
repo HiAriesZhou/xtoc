@@ -31,3 +31,10 @@ test('shared text and action colors meet normal-text contrast in both themes', (
     }
   }
 });
+
+test('analytics posts filter uses the shared segmented control class', async () => {
+  const { postsCard } = await import('../src/options/analytics-sections.js');
+  const html = postsCard({ id: '1', handle: 'a' }, [], { sort: 'impressions', kind: 'all', limit: 15 });
+  assert.match(html, /class="segment"/);
+  assert.doesNotMatch(html, /class="seg"/);
+});

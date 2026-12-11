@@ -297,3 +297,21 @@ test('Show Table of Contents opens the article panel directly', async () => {
   menuListener({ menuItemId:'showTOC' }, {id:7});
   assert.deepEqual(tabMessages.at(-1), { id:7, message:{ action:'showPanel' } });
 });
+
+test('popup:summary ignores a stale prefs.accountId and falls back to an existing account', async () => {
+  const { ACCOUNT_ID, overviewDaily } = await import('./analytics-fixtures.js');
+  const popup = { id: 'test-extension', url: 'chrome-extension://test-extension/popup/index.html' };
+  const analyticsPage = { ...content, url: 'https://x.com/i/account_analytics/overview' };
+  const cap = await call('analytics:capture', {
+    operation: 'accountOverviewDailyQuery',
+    body: overviewDaily({ days: 3, start: Date.now() - 4 * 86400000 })
+  }, analyticsPage);
+  assert.equal(cap.ok, true);
+  local.xtocAnalyticsPrefs = { mode: 'manual', autoSync: false, accountId: 'stale-missing-account' };
+  const res = await call('popup:summary', {}, popup);
+  assert.equal(res.ok, true);
+  assert.equal(res.data.accounts.length, 1);
+  assert.equal(res.data.accountId, ACCOUNT_ID);
+  assert.ok(res.data.stats, 'existing account stats should load even when prefs.accountId is stale');
+  await call('analytics:clear', {});
+});
