@@ -18,10 +18,10 @@ jobs:
           PROFILE_REPOSITORY: HiAriesZhou/HiAriesZhou
         run: |
           if [ -z "$DISPATCH_TOKEN" ]; then
-            echo "Profile dispatch is not configured; the daily profile refresh remains active."
+            echo "Profile dispatch is not configured; the scheduled profile refresh remains active."
             exit 0
           fi
-          payload="$(jq -n --arg revision "$GITHUB_SHA" '{event_type:"x-toc-release",client_payload:{repository:"HiAriesZhou/x-toc",revision:$revision}}')"
+          payload="$(jq -n --arg revision "$GITHUB_SHA" '{event_type:"product-release",client_payload:{repository:"HiAriesZhou/xtoc",revision:$revision}}')"
           curl --fail-with-body \
             --request POST \
             --header "Accept: application/vnd.github+json" \
