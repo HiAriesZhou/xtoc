@@ -6,7 +6,7 @@ const websiteRepoUrl = "https://github.com/HiAriesZhou/xtoc/tree/main/apps/web";
 
 const steps = [
   { icon: BookOpenText, title: "1. Open a supported article", body: "Visit a long-form article on X.com or Twitter.com. XTOC detects headings when the article provides them." },
-  { icon: BookOpenText, title: "2. Navigate its headings", body: "Open the extension popup for the current outline. Pin the floating contents panel when you want the structure beside the article; drag or resize it to fit your reading space." },
+  { icon: BookOpenText, title: "2. Navigate its headings", body: "On a long article with at least two sections, the contents appear at the top of X's right column, and beside the article in Focus mode. Collapse them, hide them from the menu, or pop them out as a floating panel you can move. Turn them back on in Settings." },
   { icon: Highlighter, title: "3. Highlight a passage", body: "Select useful article text and choose highlight. XTOC marks the passage in the article and stores it with its article, timestamp, surrounding context, and author when available. The mark returns when you open the article again." },
   { icon: Library, title: "4. Open Highlights", body: "Open Highlights in Library. Search, add tags or notes, delete highlights, and export the passages you choose." },
 ];
@@ -69,7 +69,7 @@ export function DocsMain() {
         <h2>Before you start</h2>
         <div className="docs-grid">
           <article className="doc-card"><h3>Does it work on every X post?</h3><p>No. XTOC works on supported long-form X/Twitter articles. A table of contents needs headings in the article; it does not turn ordinary posts into structured articles.</p></article>
-          <article className="doc-card"><h3>How do I open the table of contents?</h3><p>Open an article, then select XTOC in Chrome’s extensions menu. Open the outline in the popup and pin the floating panel to keep it beside the article.</p></article>
+          <article className="doc-card"><h3>How do I open the table of contents?</h3><p>Open a long article. The contents appear in the right column on X when that column is visible, or beside the article in Focus mode. Pop them out from the contents menu, or right-click the page and choose Show Table of Contents. If you hid them, turn them back on in Settings.</p></article>
           <article className="doc-card"><h3>Where do my highlights go?</h3><p>The extension keeps highlights, tags, and notes in local browser storage. It marks them on the original article from that copy. It does not upload saved highlights or sync them between devices. Use Markdown or JSON export to keep a separate copy.</p></article>
           <article className="doc-card"><h3>Is this website my highlight library?</h3><p>No. This website uses sample content for its interactive demo. Your actual library is in the extension’s Highlights page.</p></article>
         </div>

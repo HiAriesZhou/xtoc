@@ -21,15 +21,16 @@ This repository contains the public landing page and public docs for XTOC.
 
 ## Public Product Copy
 
-XTOC adds a table of contents, a movable reading panel, and local highlights that stay on the article to X/Twitter long-form articles.
+XTOC adds an inline table of contents, an optional floating panel, and local highlights that stay on the article to X/Twitter long-form articles.
 
 Public-facing claims should stay aligned with the released extension:
 
 - Detect headings in X/Twitter long-form articles.
-- Show the current article table of contents in the popup.
-- Pin and drag a floating TOC panel while reading.
+- Show the contents in X's right column, or beside the article in Focus mode. Pop them out as a floating panel. The popup saves the current post and opens Library, Analytics and Settings; it does not list headings.
 - Select article text and choose `highlight`. The passage stays marked on the article.
 - Review saved highlights in Library.
+- Save the current post to Bookmarks, or import from X's Bookmarks page without changing those bookmarks.
+- Keep an optional local copy of the user's own X Analytics. That is not telemetry.
 - Export all or selected highlights as Markdown or JSON.
 - Store saved highlights locally with `chrome.storage.local`.
 - Do not send saved highlights to an external server.

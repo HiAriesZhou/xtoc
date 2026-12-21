@@ -29,13 +29,13 @@ XTOC helps you navigate structured X Articles, highlight useful passages in plac
 
 https://github.com/user-attachments/assets/b107995f-3b2a-4432-9530-48a93c886aa3
 
-Watch the 40-second demo: navigate an article, highlight passages, edit tags and notes, and export highlights.
+The 40-second recording is an earlier version: open the contents, jump between sections, save a passage, add a tag, and export. Highlights that stay on the article are described above.
 
 [Try the interactive demo](https://xtoc.arieszhou.com/)
 
 ## How it works
 
-1. **Navigate the article.** Open a long-form article and its contents appear in X's right column, above the recommendations, and stay in view while you read. In Focus mode they sit beside the article. Jump to any section from there .
+1. **Navigate the article.** Open a long-form article and its contents appear in X's right column, above the recommendations, and stay in view while you read. In Focus mode they sit beside the article. Jump to any section from there.
 2. **Highlight a passage.** Select text and click `highlight`. XTOC colors the passage in the article and stores it locally with its article, author when available, timestamps, and surrounding context. The highlight returns when you open the article again.
 3. **Organize and export.** Open Library to search highlights, add tags or notes, delete items, and export all or selected highlights as Markdown or JSON.
 
@@ -98,7 +98,7 @@ XTOC is maintained and tested for Chrome. The unpacked build uses Manifest V3 in
 
 ## Privacy
 
-Saved text, highlights, tags, notes, settings and bookmark import progress (your X handle and recent bookmark IDs, so repeat imports can stop early) remain in `chrome.storage.local`; the `unlimitedStorage` permission keeps saved article bodies from hitting the default local quota and grants no site access. The `scripting` permission lets XTOC restart itself in X tabs that were already open when it is installed or updated, so they work without a reload; it adds no sites beyond X/Twitter. Exports are user-triggered downloads. Optional AI sends one bookmark's saved text and your tag names directly to the configured provider, only when you ask. AI host access is requested for that provider only; page scripts remain limited to X/Twitter. The API key lives in extension session storage, or, if you choose **Remember on this device**, encrypted (AES-GCM, non-extractable browser key) in the extension's IndexedDB; this keeps it out of plain-text files but does not protect against someone who controls the device. It is never synced, exported or saved with your library. **Remove key** deletes it everywhere and revokes that provider permission. There is no telemetry, X credential collection, cloud library storage or automatic upload.
+Saved text, highlights, tags, notes, settings and bookmark import progress (your X handle and recent bookmark IDs, so repeat imports can stop early) remain in `chrome.storage.local`; the `unlimitedStorage` permission keeps saved article bodies from hitting the default local quota and grants no site access. The `scripting` permission lets XTOC restart itself in X tabs that were already open when it is installed or updated, so they work without a reload; it adds no sites beyond X/Twitter. The `alarms` permission only continues an X Analytics sync you started, or runs one you opted into. Your own X Analytics history stays in the extension's IndexedDB on this device and is not part of highlight exports. Exports are user-triggered downloads. Optional AI sends one bookmark's saved text and your tag names directly to the configured provider, only when you ask. AI host access is requested for that provider only; page scripts remain limited to X/Twitter. The API key lives in extension session storage, or, if you choose **Remember on this device**, encrypted (AES-GCM, non-extractable browser key) in the extension's IndexedDB; this keeps it out of plain-text files but does not protect against someone who controls the device. It is never synced, exported or saved with your library. **Remove key** deletes it everywhere and revokes that provider permission. There is no telemetry, X credential collection, cloud library storage or automatic upload.
 
 ## Project links
 

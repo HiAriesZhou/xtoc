@@ -21,20 +21,21 @@
 
 ## 公开产品文案
 
-XTOC 为 X/Twitter 长文提供文章目录、可移动阅读面板和在原文保留的本地高亮。
+XTOC 为 X/Twitter 长文提供文章内目录、可选的浮动目录，以及留在原文上的本地高亮。
 
 公开文案应与已发布扩展能力保持一致：
 
 - 识别 X/Twitter 长文中的标题结构。
-- 在 Popup 中显示当前文章目录。
-- 阅读时固定并拖动浮动目录。
+- 目录显示在 X 右侧栏，Focus mode 下显示在正文旁边，也可以弹出为浮动目录。Popup 用来保存当前帖子，并打开 Library、Analytics 和 Settings，不列出标题。
 - 选中文章文本后点击 `highlight`。高亮会留在原文上。
 - 在 Library 的 Highlights 中查看已保存的高亮。
+- 把当前帖子保存到 Bookmarks，或从 X 书签页导入。导入不会修改 X 上的书签。
+- 可以选择在本地保存你自己的 X Analytics。这不是使用统计。
 - 将全部或选中的高亮导出为 Markdown 或 JSON。
 - 使用 `chrome.storage.local` 在本地保存高亮。
 - 不会把已保存的高亮发送到外部服务器。
 
-- 隐私政策: [xtoc.arieszhou.com/privacy](https://xtoc.arieszhou.com/privacy)
+- 隐私政策： [xtoc.arieszhou.com/privacy](https://xtoc.arieszhou.com/privacy)
 
 ## 开发
 
