@@ -465,7 +465,7 @@ export async function refreshHighlights() {
     onHighlightsChange();
     tryPendingJump();
   } catch (error) {
-    console.error('[XTOC] Could not restore highlights:', error);
+    console.error('[XIndex] Could not restore highlights:', error);
   }
 }
 
@@ -533,7 +533,7 @@ function createHighlightButton() {
         window.getSelection()?.removeAllRanges();
       }, 900);
     } catch (error) {
-      console.error('[XTOC] Failed to save highlight:', error);
+      console.error('[XIndex] Failed to save highlight:', error);
       if (highlightButton.dataset.state !== 'saving') return;
       highlightButton.dataset.state = 'error';
       highlightButton.textContent = 'highlight failed';

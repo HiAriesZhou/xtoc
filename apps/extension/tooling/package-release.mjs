@@ -90,7 +90,7 @@ async function main() {
     zipDirectory(path.join(root, target.dir), outFile);
     lines.push(`${path.relative(root, outFile)}`);
   }
-  console.log(`XTOC ${version} packages:\n  ${lines.join('\n  ')}`);
+  console.log(`XIndex ${version} packages:\n  ${lines.join('\n  ')}`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

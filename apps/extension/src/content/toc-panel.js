@@ -257,7 +257,7 @@ export class TOCPanel {
       return;
     }
 
-    console.error('[XTOC] Extension action failed:', error);
+    console.error('[XIndex] Extension action failed:', error);
   }
 
   showReconnectMessage() {

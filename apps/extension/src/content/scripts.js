@@ -90,7 +90,7 @@ async function saveTocPrefs(patch) {
     await chrome.storage.local.set({ [TOC_PREFS_KEY]: next });
   } catch (error) {
     if (isExtensionContextError(error)) inlineToc?.showStatus(RECONNECT_MESSAGE);
-    else console.error('[XTOC] Saving contents preferences failed:', error);
+    else console.error('[XIndex] Saving contents preferences failed:', error);
   }
 }
 
