@@ -192,7 +192,7 @@ test('stale editors cannot overwrite newer edits', () => {
   assert.equal(state.bookmarks[article.id].note, 'New');
 });
 
-test('Obsidian bookmark note has properties, tag list, summary callout and clip callouts', () => {
+test('Obsidian bookmark note has properties, tag list, summary callout and highlight callouts', () => {
   const state = seeded();
   mutate(state, 'edit', {
     type: 'bookmark',
@@ -219,17 +219,17 @@ test('Obsidian bookmark note has properties, tag list, summary callout and clip 
   assert.match(note, /## Content\n\n### A heading\n\nOriginal reference text\./);
   assert.match(
     note,
-    /## Clips\n\n> \[!quote\]\n> Keep the source close\n\n#quote\n\nWhy it matters/
+    /## Highlights\n\n> \[!quote\]\n> Keep the source close\n\n#quote\n\nWhy it matters/
   );
 });
 
-test('clip export holds only the selected clips and never the saved body', () => {
+test('highlight export holds only the selected highlights and never the saved body', () => {
   const state = seeded();
   mutate(state, 'saveClip', { article, clip: clip('clip_1', 'First') });
   mutate(state, 'saveClip', { article, clip: clip('clip_2', 'Second') });
   const files = clipFiles(state, ['clip_2']);
-  const note = files['XTOC/A reference 中文 (clips).md'];
-  assert.match(note, /type: "x-clips"/);
+  const note = files['XTOC/A reference 中文 (highlights).md'];
+  assert.match(note, /type: "x-highlights"/);
   assert.match(note, /Second/);
   assert.doesNotMatch(note, /First|Original reference|Private personal note/);
 });

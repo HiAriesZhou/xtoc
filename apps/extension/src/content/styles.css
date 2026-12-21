@@ -95,7 +95,7 @@
 
 .twitter-toc-panel .close-btn,
 .twitter-toc-panel .collapse-btn,
-.twitter-toc-panel .clips-btn {
+.twitter-toc-panel .highlights-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -116,7 +116,7 @@
   width: 28px;
 }
 
-.twitter-toc-panel .clips-btn {
+.twitter-toc-panel .highlights-btn {
   gap: 5px;
   padding: 0 8px;
   font-size: 12px;
@@ -132,14 +132,14 @@
 
 .twitter-toc-panel .close-btn:hover,
 .twitter-toc-panel .collapse-btn:hover,
-.twitter-toc-panel .clips-btn:hover {
+.twitter-toc-panel .highlights-btn:hover {
   background: var(--hover-bg);
   color: var(--text-primary);
 }
 
 .twitter-toc-panel .close-btn:focus-visible,
 .twitter-toc-panel .collapse-btn:focus-visible,
-.twitter-toc-panel .clips-btn:focus-visible {
+.twitter-toc-panel .highlights-btn:focus-visible {
   outline: 2px solid var(--accent-color);
   outline-offset: 1px;
 }
@@ -152,7 +152,7 @@
   resize: none !important;
 }
 
-.twitter-toc-panel .clips-btn:disabled {
+.twitter-toc-panel .highlights-btn:disabled {
   cursor: default;
   opacity: 0.55;
 }
@@ -321,150 +321,72 @@
   background: var(--text-secondary);
 }
 
-#xtoc-save-excerpt-button {
+#xtoc-highlight-button {
   position: fixed;
   z-index: 1000000;
   display: none;
+  box-sizing: border-box;
   align-items: center;
   justify-content: center;
-  min-width: 108px;
-  padding: 8px 12px;
-  border: 1px solid rgba(15, 20, 25, 0.08);
+  width: 168px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgb(207, 217, 222);
   border-radius: 9999px;
-  background: #0f1419;
-  color: #ffffff;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  background: rgb(15, 20, 25);
+  color: rgb(255, 255, 255);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1;
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
-  transition: background-color 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
 }
 
-#xtoc-save-excerpt-button:hover {
-  background: #272c30;
-  transform: translateY(-1px);
+#xtoc-highlight-button[data-theme="dark"] {
+  border-color: rgb(83, 100, 113);
+  background: rgb(231, 233, 234);
+  color: rgb(15, 20, 25);
 }
 
-#xtoc-save-excerpt-button:disabled {
+#xtoc-highlight-button:hover {
+  background: rgb(39, 44, 48);
+}
+
+#xtoc-highlight-button[data-theme="dark"]:hover {
+  background: rgb(215, 219, 220);
+}
+
+#xtoc-highlight-button:disabled {
   cursor: default;
-  opacity: 0.9;
-  transform: none;
 }
 
-#xtoc-save-excerpt-button.xtoc-saving {
-  background: #272c30;
-  animation: xtoc-saving-pulse 0.7s ease-in-out infinite alternate;
+#xtoc-highlight-button:focus-visible {
+  outline: 2px solid rgb(29, 155, 240);
+  outline-offset: 2px;
 }
 
-#xtoc-save-excerpt-button.xtoc-saved {
-  background: #00ba7c;
-  animation: xtoc-save-confirm 0.38s cubic-bezier(0.2, 0.9, 0.2, 1.25);
+#xtoc-highlight-button[data-state="saved"] {
+  background: rgb(0, 186, 124);
+  color: rgb(255, 255, 255);
 }
 
-.xtoc-save-celebration {
-  position: fixed;
-  z-index: 1000001;
-  width: 0;
-  height: 0;
-  pointer-events: none;
+#xtoc-highlight-button[data-state="duplicate"],
+#xtoc-highlight-button[data-state="error"] {
+  background: rgb(83, 100, 113);
+  color: rgb(255, 255, 255);
 }
 
-.xtoc-confetti-particle {
-  --xtoc-x: 0px;
-  --xtoc-peak-y: -24px;
-  --xtoc-end-y: 12px;
-  --xtoc-rotate: 120deg;
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 5px;
-  height: 8px;
-  border-radius: 2px;
-  background: #1d9bf0;
-  opacity: 0;
-  animation: xtoc-confetti-burst 0.68s cubic-bezier(0.16, 0.7, 0.3, 1) forwards;
+mark.xtoc-highlight {
+  padding: 0;
+  border-radius: 0.12em;
+  background: rgba(255, 212, 0, 0.45);
+  color: inherit;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
-.xtoc-confetti-particle:nth-child(1) { --xtoc-x: -34px; --xtoc-peak-y: -28px; --xtoc-end-y: 10px; --xtoc-rotate: -150deg; background: #1d9bf0; }
-.xtoc-confetti-particle:nth-child(2) { --xtoc-x: -22px; --xtoc-peak-y: -38px; --xtoc-end-y: -2px; --xtoc-rotate: 210deg; background: #00ba7c; animation-delay: 0.02s; }
-.xtoc-confetti-particle:nth-child(3) { --xtoc-x: -8px; --xtoc-peak-y: -32px; --xtoc-end-y: 16px; --xtoc-rotate: -220deg; background: #ffd400; animation-delay: 0.04s; }
-.xtoc-confetti-particle:nth-child(4) { --xtoc-x: 10px; --xtoc-peak-y: -40px; --xtoc-end-y: 4px; --xtoc-rotate: 180deg; background: #f91880; animation-delay: 0.01s; }
-.xtoc-confetti-particle:nth-child(5) { --xtoc-x: 26px; --xtoc-peak-y: -32px; --xtoc-end-y: 14px; --xtoc-rotate: -190deg; background: #7856ff; animation-delay: 0.05s; }
-.xtoc-confetti-particle:nth-child(6) { --xtoc-x: 38px; --xtoc-peak-y: -20px; --xtoc-end-y: 18px; --xtoc-rotate: 240deg; background: #1d9bf0; animation-delay: 0.03s; }
-.xtoc-confetti-particle:nth-child(7) { --xtoc-x: -42px; --xtoc-peak-y: -14px; --xtoc-end-y: 22px; --xtoc-rotate: 160deg; background: #ff7a00; animation-delay: 0.06s; }
-.xtoc-confetti-particle:nth-child(8) { --xtoc-x: 43px; --xtoc-peak-y: -10px; --xtoc-end-y: 24px; --xtoc-rotate: -170deg; background: #00ba7c; animation-delay: 0.07s; }
-
-@keyframes xtoc-saving-pulse {
-  from { opacity: 0.78; }
-  to { opacity: 1; }
-}
-
-@keyframes xtoc-save-confirm {
-  0% { transform: scale(0.96); }
-  55% { transform: scale(1.06); }
-  100% { transform: scale(1); }
-}
-
-@keyframes xtoc-confetti-burst {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(0.45) rotate(0deg);
-  }
-  16% { opacity: 1; }
-  58% {
-    opacity: 1;
-    transform: translate(calc(-50% + var(--xtoc-x)), calc(-50% + var(--xtoc-peak-y))) scale(1) rotate(var(--xtoc-rotate));
-  }
-  100% {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--xtoc-x)), calc(-50% + var(--xtoc-end-y))) scale(0.72) rotate(var(--xtoc-rotate));
-  }
-}
-
-#xtoc-save-excerpt-button.xtoc-duplicate {
-  background: #536471;
-}
-
-@media (prefers-color-scheme: dark) {
-  #xtoc-save-excerpt-button {
-    border-color: rgba(255, 255, 255, 0.12);
-    background: #eff3f4;
-    color: #0f1419;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
-  }
-
-  #xtoc-save-excerpt-button:hover {
-    background: #d7dbdc;
-  }
-
-  #xtoc-save-excerpt-button.xtoc-saved {
-    background: #00ba7c;
-    color: #ffffff;
-  }
-
-  #xtoc-save-excerpt-button.xtoc-saving {
-    background: #d7dbdc;
-  }
-
-  #xtoc-save-excerpt-button.xtoc-duplicate {
-    background: #8b98a5;
-    color: #ffffff;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  #xtoc-save-excerpt-button,
-  #xtoc-save-excerpt-button.xtoc-saving,
-  #xtoc-save-excerpt-button.xtoc-saved {
-    animation: none;
-    transition: none;
-  }
-
-  .xtoc-save-celebration {
-    display: none;
-  }
+mark.xtoc-highlight[data-theme="dark"] {
+  background: rgba(255, 212, 0, 0.32);
 }

@@ -1,8 +1,8 @@
-import { bookmarkList, clipGroups, validId } from './model.js';
+import { bookmarkList, highlightGroups, validId } from './model.js';
 import { escapeMarkdown, escapeText, safeMarkdown } from './markdown.js';
 
 // Obsidian-style export: one note per article or post, YAML properties,
-// tag lists, and clips as quote callouts. Plain Markdown, no plugins needed.
+// tag lists, and highlights as quote callouts. Plain Markdown, no plugins needed.
 export const EXPORT_FOLDER = 'XTOC';
 const MAX_NAME_LENGTH = 80;
 
@@ -49,24 +49,24 @@ const callout = (type, title, text) =>
     '\n'
   );
 
-function renderClip(clip) {
-  const parts = [callout('quote', '', clip.text.split('\n').map(escapeMarkdown).join('\n'))];
-  const tags = tagList(clip.tags);
+function renderHighlight(highlight) {
+  const parts = [callout('quote', '', highlight.text.split('\n').map(escapeMarkdown).join('\n'))];
+  const tags = tagList(highlight.tags);
   if (tags.length) parts.push(tags.map((tag) => `#${tag}`).join(' '));
-  if (clip.note) parts.push(escapeText(clip.note));
+  if (highlight.note) parts.push(escapeText(highlight.note));
   return parts.join('\n\n');
 }
 
-function renderNote({ article, bookmark, clips }) {
-  const tags = tagList([...(bookmark?.tags || []), ...clips.flatMap((clip) => clip.tags || [])]);
+function renderNote({ article, bookmark, highlights }) {
+  const tags = tagList([...(bookmark?.tags || []), ...highlights.flatMap((highlight) => highlight.tags || [])]);
   const sections = [
     properties({
       title: article.title || 'Untitled',
       source: article.url || article.canonicalUrl || '',
       author: article.authorHandle || article.authorName || '',
       published: day(article.publishedAt),
-      saved: day(bookmark?.capturedAt || clips.at(-1)?.createdAt),
-      type: bookmark ? `x-${bookmark.kind}` : 'x-clips',
+      saved: day(bookmark?.capturedAt || highlights.at(-1)?.createdAt),
+      type: bookmark ? `x-${bookmark.kind}` : 'x-highlights',
       tags,
       xtoc_id: article.id
     })
@@ -82,7 +82,7 @@ function renderNote({ article, bookmark, clips }) {
         : '_No saved text. Open the source to read it._'
     );
   }
-  if (clips.length) sections.push('## Clips', clips.map(renderClip).join('\n\n'));
+  if (highlights.length) sections.push('## Highlights', highlights.map(renderHighlight).join('\n\n'));
   return `${sections.join('\n\n')}\n`;
 }
 
@@ -108,35 +108,38 @@ export function bookmarkFiles(state, ids) {
       bookmark.title,
       bookmark.id,
       '',
-      renderNote({ article, bookmark, clips: bookmark.clips })
+      renderNote({ article, bookmark, highlights: bookmark.highlights })
     );
   }
   return files;
 }
 
-export function clipFiles(state, ids) {
+export function highlightFiles(state, ids) {
   const selected = new Set(ids);
-  const groups = clipGroups(state)
+  const groups = highlightGroups(state)
     .map((group) => ({
       ...group,
-      excerpts: group.excerpts.filter((clip) => selected.has(clip.id))
+      highlights: group.highlights.filter((highlight) => selected.has(highlight.id))
     }))
-    .filter((group) => group.excerpts.length);
+    .filter((group) => group.highlights.length);
   if (!groups.length) throw new Error('Nothing to export.');
   const files = {};
   const used = new Set();
-  for (const { article, excerpts } of groups) {
+  for (const { article, highlights } of groups) {
     addFile(
       files,
       used,
       article.title,
       article.id,
-      ' (clips)',
-      renderNote({ article, clips: excerpts })
+      ' (highlights)',
+      renderNote({ article, highlights })
     );
   }
   return files;
 }
+
+// Old export name remains available for integrations that still call it.
+export const clipFiles = highlightFiles;
 
 // Minimal ZIP STORE writer: UTF-8 names, CRC32, no compression or dependencies.
 // Paths come from noteName(), which strips separators and reserved characters.

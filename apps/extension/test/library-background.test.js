@@ -79,6 +79,32 @@ test('background serializes concurrent content saves and keeps all records', asy
   assert.equal(Object.keys(local.twitterTocArticles).length, 12);
   assert.equal(Object.keys(local.xtocLibraryItems).length, 12);
 });
+test('content scripts can save and restore highlights through the background writer', async () => {
+  const payload = {
+    article: {
+      id: 'article_999',
+      canonicalUrl: 'https://x.com/example/status/999',
+      title: 'Highlight fixture'
+    },
+    highlight: {
+      id: 'highlight_999',
+      articleId: 'article_999',
+      text: 'Persistent passage',
+      contextBefore: 'Before ',
+      contextAfter: ' After',
+      root: 'longform',
+      startOffset: 7,
+      endOffset: 25,
+      pageUrl: 'https://x.com/example/status/999'
+    }
+  };
+  assert.equal((await call('library:saveHighlight', payload, content)).ok, true);
+  const loaded = await call('highlights:load', { articleId: 'article_999' }, content);
+  assert.equal(loaded.ok, true);
+  assert.equal(loaded.data[0].startOffset, 7);
+  assert.equal(loaded.data[0].text, 'Persistent passage');
+});
+
 test('content scripts cannot read the library, configure AI, edit or delete', async () => {
   for (const action of [
     'library:load',

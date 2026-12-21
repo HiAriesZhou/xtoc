@@ -1,6 +1,6 @@
 import { summary } from './analytics/metrics.js';
 import { viewAccount } from './analytics/view-account.js';
-import { bookmarkList, KEYS, readState, writeState, mutate } from './library/model.js';
+import { bookmarkList, KEYS, readState, writeState, mutate, validId } from './library/model.js';
 import { aiInput, generateSuggestion, listModels, normalizeBaseUrl } from './library/ai.js';
 import { detectProvider, findProvider, parseModelList } from './library/ai-providers.js';
 import { applySeed, removeSeed, SEED_PATH } from './library/dev-seed.js';
@@ -267,28 +267,37 @@ async function dispatch(message, sender) {
   const { action, payload = {} } = message;
   if (action === 'app:open') {
     if (!fromPopup(sender) && !fromLibrary(sender)) throw new Error('Not allowed.');
-    await openPage(payload.page, ['clips','bookmarks','analytics','data'].includes(payload.route) ? payload.route : '', payload.accountId); return {};
+    const route = payload.route === 'clips' ? 'highlights' : payload.route;
+    await openPage(payload.page, ['highlights','bookmarks','analytics','data'].includes(route) ? route : '', payload.accountId); return {};
   }
   if (action === 'popup:summary') {
     if (!fromPopup(sender)) throw new Error('Not allowed.');
     const state = await load();
-    const recent = [...bookmarkList(state).map(item => ({ title: item.title, url: item.url, at: item.capturedAt, kind: 'Bookmark' })), ...Object.values(state.clips).map(item => ({ title: item.text, url: state.articles[item.articleId]?.url || item.pageUrl, at: item.createdAt, kind: 'Clip' }))].sort((a,b) => Date.parse(b.at) - Date.parse(a.at)).slice(0,2);
+    const recent = [...bookmarkList(state).map(item => ({ title: item.title, url: item.url, at: item.capturedAt, kind: 'Bookmark' })), ...Object.values(state.highlights).map(item => ({ title: item.text, url: state.articles[item.articleId]?.url || item.pageUrl, at: item.createdAt, kind: 'Highlight' }))].sort((a,b) => Date.parse(b.at) - Date.parse(a.at)).slice(0,2);
     const status = await analytics.status();
     const accounts = Object.values(status.data.accounts);
     const id = viewAccount(accounts, { current: payload.accountId, bound: status.prefs.accountId }) || undefined;
     const account = id ? (await analytics.readOverview(id)).accounts[id] : null;
     const stats = account ? summary(account, { days: 7 }) : null;
     const q = status.sync.accounts?.[id] || {};
-    return { bookmarks: Object.keys(state.bookmarks).length, clips: Object.keys(state.clips).length, recent, accounts: accounts.map(a => ({ id:a.id, handle:a.handle })), accountId:id, stats: stats ? { coverage:stats.coverage, kpis:stats.kpis.slice(0,3), start:stats.start, end:stats.end } : null, sync: { running:status.sync.running, paused:q.paused, queued:q.pending?.length || 0, capturedAt:q.lastCaptureAt, error:q.error, mode:status.prefs.mode } };
+    const highlightCount = Object.keys(state.highlights).length;
+    return { bookmarks: Object.keys(state.bookmarks).length, highlights: highlightCount, clips: highlightCount, recent, accounts: accounts.map(a => ({ id:a.id, handle:a.handle })), accountId:id, stats: stats ? { coverage:stats.coverage, kpis:stats.kpis.slice(0,3), start:stats.start, end:stats.end } : null, sync: { running:status.sync.running, paused:q.paused, queued:q.pending?.length || 0, capturedAt:q.lastCaptureAt, error:q.error, mode:status.prefs.mode } };
   }
-  if (action === 'openClips' || action === 'openLibrary') {
+  if (action === 'openClips' || action === 'openHighlights' || action === 'openLibrary') {
     if (sender.id !== chrome.runtime.id) throw new Error('Not allowed.');
-    await openPage('library', action === 'openClips' ? 'clips' : 'bookmarks');
+    await openPage('library', action === 'openLibrary' ? 'bookmarks' : 'highlights');
     return {};
   }
-  if (action === 'library:capture' || action === 'library:saveClip') {
+  if (action === 'highlights:load') {
+    if (!fromXPage(sender) || !validId(payload.articleId)) throw new Error('Not allowed.');
+    await writes;
+    const state = await load();
+    return Object.values(state.highlights).filter((highlight) => highlight.articleId === payload.articleId);
+  }
+  if (action === 'library:capture' || action === 'library:saveClip' || action === 'library:saveHighlight') {
     if (!fromXPage(sender)) throw new Error('Saving must start on X.');
-    return transaction((state) => mutate(state, action.slice('library:'.length), payload));
+    const mutation = action === 'library:saveHighlight' ? 'saveHighlight' : action.slice('library:'.length);
+    return transaction((state) => mutate(state, mutation, payload));
   }
   if (action.startsWith('analytics:window')) {
     if (!fromXPage(sender)) throw new Error('Sync controls must come from X.');

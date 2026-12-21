@@ -15,7 +15,7 @@ test('manifest checks catch wrong versions, wrong manifest versions and dev bran
   const good = {
     manifest_version: 3,
     version: '0.7.0',
-    name: 'XTOC: Navigate & Clip X Articles',
+    name: 'XTOC: Navigate & Highlight X Articles',
     icons: { 16: 'icons/logo-16.png' }
   };
   assert.deepEqual(manifestProblems(good, chrome, '0.7.0'), []);

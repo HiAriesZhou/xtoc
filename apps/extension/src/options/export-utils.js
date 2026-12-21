@@ -26,6 +26,9 @@ export function renderAllJson(groups, exportedAt) {
           createdAt: excerpt.createdAt,
           updatedAt: excerpt.updatedAt || null,
           source: excerpt.source || '',
+          root: excerpt.root || '',
+          startOffset: Number.isInteger(excerpt.startOffset) ? excerpt.startOffset : null,
+          endOffset: Number.isInteger(excerpt.endOffset) ? excerpt.endOffset : null,
           tags: Array.isArray(excerpt.tags) ? excerpt.tags : [],
           note: excerpt.note || ''
         }))

@@ -1,14 +1,14 @@
 // Shared module shell. Each module owns its local views and state.
 import { icon } from '../ui/icons.js';
-import { clipGroups, KEYS } from '../library/model.js';
-import { createClipsView } from './clips-view.js';
+import { highlightGroups, KEYS } from '../library/model.js';
+import { createHighlightsView } from './highlights-view.js';
 import { createBookmarksView } from './bookmarks-view.js';
 import { createSettingsView } from './settings-view.js';
 import { createAnalyticsView } from './analytics-view.js';
 
 const moduleName = location.pathname.split('/')[1];
 const isLibrary = moduleName === 'library';
-const ROUTES = isLibrary ? ['bookmarks', 'clips'] : moduleName === 'analytics' ? ['analytics', 'data'] : ['settings'];
+const ROUTES = isLibrary ? ['bookmarks', 'highlights'] : moduleName === 'analytics' ? ['analytics', 'data'] : ['settings'];
 document.title = `XTOC ${moduleName[0].toUpperCase() + moduleName.slice(1)}`;
 document.body.insertAdjacentHTML('afterbegin', `
   <a class="skip-link" href="#main">Skip to content</a>
@@ -41,7 +41,7 @@ async function rpc(action, payload = {}) {
 }
 
 const ctx = {
-  state: { articles: {}, clips: {}, bookmarks: {} },
+  state: { articles: {}, highlights: {}, bookmarks: {} },
   ai: { configured: false },
   dirty: false,
   rpc,
@@ -88,7 +88,7 @@ const ctx = {
 };
 
 const views = {
-  clips: createClipsView(ctx),
+  highlights: createHighlightsView(ctx),
   bookmarks: createBookmarksView(ctx),
   analytics: createAnalyticsView(ctx),
   settings: createSettingsView(ctx),
@@ -96,16 +96,16 @@ const views = {
 };
 
 const currentRoute = () => {
-  const route = location.hash.slice(1);
+  const route = location.hash.slice(1) === 'clips' ? 'highlights' : location.hash.slice(1);
   return ROUTES.includes(route) ? route : ROUTES[0];
 };
 
 function renderCounts() {
   if (!isLibrary) return;
-  const clipCount = clipGroups(ctx.state).reduce((sum, group) => sum + group.excerpts.length, 0);
-  const clips = document.getElementById('count-clips');
+  const highlightCount = highlightGroups(ctx.state).reduce((sum, group) => sum + group.highlights.length, 0);
+  const highlights = document.getElementById('count-highlights');
   const bookmarks = document.getElementById('count-bookmarks');
-  if (clips) clips.textContent = clipCount || '';
+  if (highlights) highlights.textContent = highlightCount || '';
   if (bookmarks) bookmarks.textContent = Object.keys(ctx.state.bookmarks).length || '';
 }
 
@@ -176,7 +176,11 @@ if (brandIcon) document.getElementById('brandIcon').src = chrome.runtime.getURL(
 try {
   ctx.ai = await rpc('ai:status');
   if (isLibrary) {
-    if (!location.hash) { const saved = await chrome.storage.local.get('xtocLibraryRoute'); if (ROUTES.includes(saved.xtocLibraryRoute)) history.replaceState(null, '', `#${saved.xtocLibraryRoute}`); }
+    if (!location.hash) {
+      const saved = await chrome.storage.local.get('xtocLibraryRoute');
+      const savedRoute = saved.xtocLibraryRoute === 'clips' ? 'highlights' : saved.xtocLibraryRoute;
+      if (ROUTES.includes(savedRoute)) history.replaceState(null, '', `#${savedRoute}`);
+    }
     await ctx.reload();
   }
 } catch (error) {

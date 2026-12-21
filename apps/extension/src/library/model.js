@@ -1,10 +1,9 @@
 import { normalizeClipTags } from './tags.js';
 
-// Storage keys. Articles and clips keep their published names; bookmark
-// records reuse the key from the 0.7.0 development line.
+// The storage key keeps its published name so existing highlights remain readable.
 export const KEYS = {
   articles: 'twitterTocArticles',
-  clips: 'twitterTocExcerpts',
+  highlights: 'twitterTocExcerpts',
   bookmarks: 'xtocLibraryItems'
 };
 
@@ -49,11 +48,22 @@ export function contentId(value) {
 }
 
 export function readState(raw = {}) {
-  return Object.fromEntries(Object.entries(KEYS).map(([name, key]) => [name, raw[key] || {}]));
+  const highlights = raw[KEYS.highlights] || {};
+  return {
+    articles: raw[KEYS.articles] || {},
+    highlights,
+    // Compatibility alias for callers and data created before the rename.
+    clips: highlights,
+    bookmarks: raw[KEYS.bookmarks] || {}
+  };
 }
 
 export function writeState(state) {
-  return Object.fromEntries(Object.entries(KEYS).map(([name, key]) => [key, state[name]]));
+  return {
+    [KEYS.articles]: state.articles,
+    [KEYS.highlights]: state.highlights || state.clips || {},
+    [KEYS.bookmarks]: state.bookmarks
+  };
 }
 
 export function cleanArticle(article) {
@@ -76,24 +86,37 @@ export function cleanArticle(article) {
   };
 }
 
-export function cleanClip(clip) {
-  if (!validId(clip?.id) || !validId(clip?.articleId)) throw new Error('Invalid clip.');
-  const text = cleanText(clip.text);
+function cleanOffset(value) {
+  return Number.isInteger(value) && value >= 0 && value <= 10000000 ? value : null;
+}
+
+export function cleanHighlight(highlight) {
+  if (!validId(highlight?.id) || !validId(highlight?.articleId))
+    throw new Error('Invalid highlight.');
+  const text = cleanText(highlight.text);
+  const startOffset = cleanOffset(highlight.startOffset);
+  const endOffset = cleanOffset(highlight.endOffset);
   return {
-    id: clip.id,
-    articleId: clip.articleId,
+    id: highlight.id,
+    articleId: highlight.articleId,
     text,
-    contextBefore: cleanText(clip.contextBefore, 10000),
-    contextAfter: cleanText(clip.contextAfter, 10000),
-    pageUrl: safeUrl(clip.pageUrl),
+    contextBefore: cleanText(highlight.contextBefore, 10000),
+    contextAfter: cleanText(highlight.contextAfter, 10000),
+    pageUrl: safeUrl(highlight.pageUrl),
+    root: cleanText(highlight.root, 100),
+    startOffset,
+    endOffset: endOffset === null || endOffset < startOffset ? null : endOffset,
     selectionLength: text.length,
     source: 'x.com',
-    createdAt: cleanText(clip.createdAt, 50) || now(),
-    updatedAt: cleanText(clip.updatedAt, 50) || now(),
-    tags: normalizeClipTags(clip.tags).slice(0, 100),
-    note: cleanText(clip.note, 50000)
+    createdAt: cleanText(highlight.createdAt, 50) || now(),
+    updatedAt: cleanText(highlight.updatedAt, 50) || now(),
+    tags: normalizeClipTags(highlight.tags).slice(0, 100),
+    note: cleanText(highlight.note, 50000)
   };
 }
+
+// Kept as a source-compatible alias for extensions that imported the old helper.
+export const cleanClip = cleanHighlight;
 
 export function cleanBookmark(bookmark, id) {
   return {
@@ -125,40 +148,56 @@ function articleFields(state, id, fallbackUrl = '') {
 }
 
 const byNewest = (field) => (a, b) => (Date.parse(b[field]) || 0) - (Date.parse(a[field]) || 0);
+const highlightsOf = (state) => state.highlights || state.clips || {};
 
 // Bookmarks joined with their article metadata, newest first.
 export function bookmarkList(state) {
   return Object.values(state.bookmarks)
     .filter((bookmark) => validId(bookmark?.id))
-    .map((bookmark) => ({
-      ...articleFields(state, bookmark.id),
-      ...cleanBookmark(bookmark, bookmark.id),
-      clips: Object.values(state.clips).filter((clip) => clip.articleId === bookmark.id)
-    }))
+    .map((bookmark) => {
+      const highlights = Object.values(highlightsOf(state)).filter(
+        (highlight) => highlight.articleId === bookmark.id
+      );
+      return {
+        ...articleFields(state, bookmark.id),
+        ...cleanBookmark(bookmark, bookmark.id),
+        highlights,
+        // Compatibility alias for older export and AI callers.
+        clips: highlights
+      };
+    })
     .sort((a, b) => b.sortKey - a.sortKey);
 }
 
-// Clips grouped by article in the shape the clip filters and JSON v1 export use.
-export function clipGroups(state) {
+// Highlights grouped by article. The excerpts alias keeps the JSON v1 shape stable.
+export function highlightGroups(state) {
   const groups = new Map();
-  for (const clip of Object.values(state.clips)) {
-    if (!groups.has(clip.articleId)) {
-      const article = state.articles[clip.articleId] || {
-        id: clip.articleId,
-        ...articleFields(state, clip.articleId, clip.pageUrl)
+  for (const highlight of Object.values(highlightsOf(state))) {
+    if (!groups.has(highlight.articleId)) {
+      const article = state.articles[highlight.articleId] || {
+        id: highlight.articleId,
+        ...articleFields(state, highlight.articleId, highlight.pageUrl)
       };
-      groups.set(clip.articleId, { article, excerpts: [] });
+      groups.set(highlight.articleId, { article, highlights: [] });
     }
-    groups
-      .get(clip.articleId)
-      .excerpts.push({ ...clip, tags: clip.tags || [], note: clip.note || '' });
+    groups.get(highlight.articleId).highlights.push({
+      ...highlight,
+      tags: highlight.tags || [],
+      note: highlight.note || ''
+    });
   }
   const latest = (group) =>
-    Math.max(...group.excerpts.map((clip) => Date.parse(clip.createdAt) || 0));
+    Math.max(...group.highlights.map((highlight) => Date.parse(highlight.createdAt) || 0));
   return [...groups.values()]
-    .map((group) => ({ ...group, excerpts: group.excerpts.sort(byNewest('createdAt')) }))
+    .map((group) => ({
+      ...group,
+      highlights: group.highlights.sort(byNewest('createdAt')),
+      excerpts: group.highlights
+    }))
     .sort((a, b) => latest(b) - latest(a));
 }
+
+export const clipGroups = highlightGroups;
 
 function upsertArticle(state, payload, time) {
   const article = cleanArticle(payload.article);
@@ -185,8 +224,6 @@ function upsertArticle(state, payload, time) {
   return { id: article.id, incomingId };
 }
 
-// Imports pass a key that follows X's order. A re-import keeps an item's stored
-// position; records saved before keys existed adopt the imported one.
 function sortKeyFor(old, incoming, time) {
   if (Number.isFinite(old?.sortKey)) return old.sortKey;
   if (Number.isFinite(incoming?.sortKey)) return incoming.sortKey;
@@ -195,7 +232,6 @@ function sortKeyFor(old, incoming, time) {
 
 function capture(state, payload, time) {
   // A repeated bookmark-page preview must not rewrite an already usable record.
-  // Manual captures still refresh the saved text; incomplete imports can be repaired.
   if (payload.bookmark?.fromXBookmarks) {
     const article = cleanArticle(payload.article);
     const existing = importedBookmarks(state).get(contentId(article.canonicalUrl));
@@ -204,7 +240,6 @@ function capture(state, payload, time) {
   const { id } = upsertArticle(state, payload, time);
   const old = state.bookmarks[id];
   const input = cleanBookmark({ ...payload.bookmark, capturedAt: time, updatedAt: time }, id);
-  // Bookmark-page previews and empty captures never replace saved text.
   const keepText = old?.markdown && (input.fromXBookmarks || !input.markdown);
   state.bookmarks[id] = {
     ...input,
@@ -219,7 +254,6 @@ function capture(state, payload, time) {
   return { duplicate: Boolean(old), id };
 }
 
-// Match canonical sources, including records whose legacy ID differs from contentId.
 export function importedBookmarks(state) {
   const items = new Map();
   for (const [id, bookmark] of Object.entries(state.bookmarks)) {
@@ -228,29 +262,31 @@ export function importedBookmarks(state) {
     if (!url) continue;
     items.set(contentId(url), {
       id,
-      ready: Boolean(bookmark.fromXBookmarks && bookmark.markdown?.trim() &&
-        article.title && Number.isFinite(bookmark.sortKey))
+      ready: Boolean(
+        bookmark.fromXBookmarks && bookmark.markdown?.trim() && article.title && Number.isFinite(bookmark.sortKey)
+      )
     });
   }
   return items;
 }
 
-function saveClip(state, payload, time) {
+function saveHighlight(state, payload, time) {
   const { id, incomingId } = upsertArticle(state, payload, time);
-  const clip = cleanClip(payload.clip);
-  if (clip.articleId !== incomingId) throw new Error('Clip source mismatch.');
-  clip.articleId = id;
-  const duplicate = Object.values(state.clips).some(
-    (c) => c.articleId === id && c.text === clip.text
+  const highlight = cleanHighlight(payload.highlight || payload.clip);
+  if (highlight.articleId !== incomingId) throw new Error('Highlight source mismatch.');
+  highlight.articleId = id;
+  const duplicate = Object.values(highlightsOf(state)).some(
+    (item) => item.articleId === id && item.text === highlight.text
   );
   if (duplicate) return { duplicate: true };
-  state.clips[clip.id] = clip;
-  return { duplicate: false, article: state.articles[id], excerpt: clip };
+  state.highlights[highlight.id] = highlight;
+  return { duplicate: false, article: state.articles[id], highlight, excerpt: highlight };
 }
 
 function edit(state, payload, time) {
-  const field = payload.type === 'clip' ? 'clips' : 'bookmarks';
-  const record = state[field][payload.id];
+  const field = ['highlight', 'clip'].includes(payload.type) ? 'highlights' : 'bookmarks';
+  const records = field === 'highlights' ? highlightsOf(state) : state.bookmarks;
+  const record = records[payload.id];
   if (!record) throw new Error('This item no longer exists.');
   if (
     payload.expectedUpdatedAt !== undefined &&
@@ -258,7 +294,7 @@ function edit(state, payload, time) {
   ) {
     throw new Error('This item changed in another tab. Reopen it before saving.');
   }
-  state[field][payload.id] = {
+  records[payload.id] = {
     ...record,
     tags: normalizeClipTags(payload.tags).slice(0, 100),
     note: cleanText(payload.note, 50000),
@@ -273,15 +309,16 @@ function edit(state, payload, time) {
   return {};
 }
 
-// Deleting a clip or bookmark removes its article only when nothing else uses it.
+// Deleting a highlight or bookmark removes its article only when nothing else uses it.
 function remove(state, payload) {
   const ids = Array.isArray(payload.ids) ? payload.ids : [];
   if (ids.some((id) => !validId(id))) throw new Error('Invalid selection.');
   const touched = new Set();
+  const highlights = highlightsOf(state);
   for (const id of ids) {
-    if (payload.type === 'clip') {
-      if (state.clips[id]) touched.add(state.clips[id].articleId);
-      delete state.clips[id];
+    if (['highlight', 'clip'].includes(payload.type)) {
+      if (highlights[id]) touched.add(highlights[id].articleId);
+      delete highlights[id];
     } else {
       touched.add(id);
       delete state.bookmarks[id];
@@ -290,13 +327,20 @@ function remove(state, payload) {
   for (const articleId of touched) {
     const inUse =
       state.bookmarks[articleId] ||
-      Object.values(state.clips).some((clip) => clip.articleId === articleId);
+      Object.values(highlights).some((highlight) => highlight.articleId === articleId);
     if (!inUse) delete state.articles[articleId];
   }
   return {};
 }
 
-const ACTIONS = { capture, saveClip, edit, delete: remove };
+const ACTIONS = {
+  capture,
+  saveHighlight,
+  // Old action name remains accepted for already injected content scripts.
+  saveClip: saveHighlight,
+  edit,
+  delete: remove
+};
 
 // The background worker is the sole writer; reducers stay pure for tests.
 export function mutate(state, action, payload = {}, time = now()) {

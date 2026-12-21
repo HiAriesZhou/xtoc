@@ -2,8 +2,10 @@
 export function isExtensionElement(element) {
   return Boolean(
     element?.closest?.('#twitter-toc-panel') ||
+      element?.closest?.('#xtoc-highlight-button') ||
       element?.closest?.('#xtoc-save-excerpt-button') ||
-      element?.closest?.('#xtoc-inline-toc')
+      element?.closest?.('#xtoc-inline-toc') ||
+      element?.closest?.('mark.xtoc-highlight')
   );
 }
 
