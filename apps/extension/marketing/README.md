@@ -37,19 +37,18 @@ The store icon is `src/icons/logo-128.png`, copied to `store/assets/icon/icon-12
 
 The `library`, `export` and `marquee` variants embed captures from `ui/`:
 
-- `ui/library-bookmarks.png` — Bookmarks with the detail drawer and an AI suggestion, 1180 × 700 viewport at 2× scale.
-- `ui/library-clips-export.png` — Clips with three selected and the export menu open, 980 × 640 viewport at 2× scale.
+- `ui/library-bookmarks.png` — Bookmarks with the detail drawer open, 1180 × 700 viewport at 2× scale. The drawer shows the prompt to set up AI; it does not include a model response.
+- `ui/library-clips-export.png` — Highlights with three selected and the export menu open, 1120 × 640 viewport at 2× scale. The filename stays so existing image paths do not move.
 
 Capture them from a release build (official logo, not the DEV build) loaded with the fixture below, in
-an isolated profile, light theme, scrollbars hidden. The AI suggestion comes from a test provider; no
-real model output or key appears in the image.
+an isolated profile, light theme, scrollbars hidden. No model output or API key appears in the image.
 
 ## Screenshot fixture
 
 `fixtures/mock-storage-data.json` matches the current `chrome.storage.local` keys: seven articles and
-posts, seven clips (`twitterTocExcerpts`) and six bookmarks (`xtocLibraryItems`, in X bookmark order,
-one with an accepted AI summary). It covers clips with and without tags and notes, a long clip, several
-clips under one article, and article and post bookmarks with and without tags, notes and summaries.
+posts, seven highlights (`twitterTocExcerpts`) and six bookmarks (`xtocLibraryItems`, in X bookmark order,
+one with an accepted AI summary). It covers highlights with and without tags and notes, a long highlight, several
+highlights under one article, and article and post bookmarks with and without tags, notes and summaries.
 All names, handles and text are fictional.
 
 This is separate from `tooling/dev-seed.json`, the 20 sample clips that the development build's
