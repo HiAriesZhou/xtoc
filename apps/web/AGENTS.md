@@ -1,8 +1,8 @@
-# XTOC Website Agent Rules
+# XIndex Website Agent Rules
 
 ## Repository role
 
-This directory contains the public XTOC website and product information within the monorepo. Extension source lives in `../extension/`. This must not become a private product-planning directory.
+This directory contains the public XIndex (formerly XTOC) website and product information within the `HiAriesZhou/xtoc` monorepo. Extension source lives in `../extension/`. This must not become a private product-planning directory.
 
 - Website work belongs here: public pages, current public documentation, website assets, and website maintenance.
 - Extension behavior belongs in `../extension/`. This site may describe only capabilities that are present in the released extension.
@@ -18,7 +18,7 @@ Never add secrets, tokens, webhook secrets, real credentials, private endpoints,
 
 ## Public claims
 
-- Check product copy against the released XTOC README, release, and current shipped implementation.
+- Check product copy against the released XIndex README, release, and current shipped implementation.
 - Do not present planned, experimental, typed-only, or private integrations as released features.
 - Keep privacy statements narrow and verifiable. Distinguish saved highlight data from broader claims about all browser or website data.
 - Preserve the boundary between the website and extension apps, and keep source and store links current.

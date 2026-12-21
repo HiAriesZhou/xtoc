@@ -1,6 +1,6 @@
 # Marketing sources
 
-How XTOC's store images and social card are made. What actually gets uploaded lives in
+How XIndex's (formerly XTOC) store images and social card are made. What actually gets uploaded lives in
 [`../store`](../store); brand sources (logo, wordmark) live in [`../assets/brand`](../assets/brand).
 
 | Path | Contents |
@@ -51,12 +51,12 @@ one with an accepted AI summary). It covers highlights with and without tags and
 highlights under one article, and article and post bookmarks with and without tags, notes and summaries.
 All names, handles and text are fictional.
 
-This is separate from `tooling/dev-seed.json`, the 20 sample clips that the development build's
+This is separate from `tooling/dev-seed.json`, the 20 sample highlights that the development build's
 **Settings → Sample data** loads and removes. Changing this fixture changes what the store images show.
 
 To load the fixture into a test profile:
 
-1. Open `chrome://extensions/`, find **XTOC**, choose **Details**, then **Extension options** (the Library).
+1. Open `chrome://extensions/`, find **XIndex**, choose **Details**, then **Extension options** (the Library).
 2. Open DevTools on that page and confirm the console runs in the extension context:
 
    ```js
@@ -78,5 +78,5 @@ than a destructive reset command.
 
 `social/xtoc-social-1280x640.png` reflows the reading illustration at 1280 × 640 for GitHub and website
 link previews. Keep it under 1 MB. Committing it does not update GitHub's preview: upload it in
-**Settings → Social preview → Edit**. The website repository serves its own copy at
+**Settings → Social preview → Edit**. The website app (`apps/web/`) serves its own copy at
 `public/images/x-toc-social-1280x640.png`; update both together.

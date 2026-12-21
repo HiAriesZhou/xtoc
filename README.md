@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  <strong>Jump to a section. Keep the lines that matter.</strong><br>
+  <strong>Read long on X. Keep what matters.</strong><br>
   A local-first reading companion for X/Twitter long-form articles, highlights, bookmarks, and Obsidian export (formerly XTOC).
 </p>
 
