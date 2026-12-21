@@ -13,13 +13,16 @@ export interface XtocArticle {
   updatedAt: string;
 }
 
-export interface XtocClip {
+export interface XtocHighlight {
   id: string;
   articleId: string;
   text: string;
   contextBefore: string;
   contextAfter: string;
   pageUrl: string;
+  root?: string;
+  startOffset?: number | null;
+  endOffset?: number | null;
   selectionLength: number;
   createdAt: string;
   updatedAt?: string;
@@ -28,6 +31,9 @@ export interface XtocClip {
   note?: string;
 }
 
+/** Compatibility alias for the pre-highlights name. */
+export type XtocClip = XtocHighlight;
+
 export interface XtocSettings {
   contextLength: number;
   defaultExportFormat: XtocExportFormat;
@@ -35,7 +41,7 @@ export interface XtocSettings {
 
 export interface XtocStorageShape {
   twitterTocArticles: Record<string, XtocArticle>;
-  twitterTocExcerpts: Record<string, XtocClip>;
+  twitterTocExcerpts: Record<string, XtocHighlight>;
   twitterTocExcerptSettings: XtocSettings;
   xtocLibraryItems: Record<string, XtocBookmark>;
   xtocAIPrefs: XtocAIPrefs;
@@ -74,12 +80,15 @@ export interface XtocAIPrefs {
   remember: boolean;
 }
 
-export interface XtocJsonExportClip {
+export interface XtocJsonExportHighlight {
   id: string;
   text: string;
   contextBefore: string;
   contextAfter: string;
   pageUrl: string;
+  root?: string;
+  startOffset?: number | null;
+  endOffset?: number | null;
   selectionLength: number;
   createdAt: string;
   updatedAt?: string;
@@ -87,6 +96,8 @@ export interface XtocJsonExportClip {
   tags?: string[];
   note?: string;
 }
+
+export type XtocJsonExportClip = XtocJsonExportHighlight;
 
 export interface XtocJsonExportArticle {
   id: string;
@@ -99,7 +110,7 @@ export interface XtocJsonExportArticle {
   platform: string;
   createdAt: string | null;
   updatedAt: string | null;
-  excerpts: XtocJsonExportClip[];
+  excerpts: XtocJsonExportHighlight[];
 }
 
 export interface XtocJsonExportV1 {
@@ -174,7 +185,7 @@ export interface XtocAnalyticsAccount {
   postDetails?: Record<string, { first48?: Record<string, XtocAnalyticsMetrics>; last48?: Record<string, XtocAnalyticsMetrics>; audience?: Record<string, Record<string, XtocAnalyticsMetrics>>; capturedAt: number }>;
 }
 
-/** chrome.storage.local `xtocAnalytics`. Never exported with clips. */
+/** chrome.storage.local `xtocAnalytics`. Never exported with highlights. */
 export interface XtocAnalyticsStore {
   version: 1;
   accounts: Record<string, XtocAnalyticsAccount>;

@@ -7,7 +7,7 @@ import { DEV_ICONS, applyDevBranding } from '../tooling/build-dev.mjs';
 
 const productionManifest = {
   manifest_version: 3,
-  name: 'XTOC: Navigate & Clip X Articles',
+  name: 'XTOC: Navigate & Highlight X Articles',
   version: '0.7.0',
   icons: { 16: 'icons/logo-16.png', 128: 'icons/logo-128.png' },
   action: { default_title: 'XTOC', default_icon: { 16: 'icons/logo-16.png' } }
@@ -20,7 +20,7 @@ test('dev branding renames the build and swaps every icon without mutating the i
   assert.deepEqual(branded.icons, DEV_ICONS);
   assert.deepEqual(branded.action.default_icon, DEV_ICONS);
   assert.equal(branded.version, '0.7.0');
-  assert.equal(productionManifest.name, 'XTOC: Navigate & Clip X Articles');
+  assert.equal(productionManifest.name, 'XTOC: Navigate & Highlight X Articles');
   assert.equal(productionManifest.icons[16], 'icons/logo-16.png');
 });
 

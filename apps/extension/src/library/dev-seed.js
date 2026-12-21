@@ -1,4 +1,4 @@
-import { cleanArticle, cleanClip } from './model.js';
+import { cleanArticle, cleanHighlight } from './model.js';
 
 // Sample data for local development builds only. The data file is copied into
 // the dev build (<repo>/dist/chromium-dev) by tooling/build-dev.mjs and never ships in a release, and
@@ -10,15 +10,15 @@ const isMock = (id) => typeof id === 'string' && id.startsWith(SEED_PREFIX);
 
 export function applySeed(state, seed) {
   const articles = (seed?.articles || []).map(cleanArticle);
-  const clips = (seed?.clips || []).map(cleanClip);
-  const ids = [...articles.map((a) => a.id), ...clips.flatMap((c) => [c.id, c.articleId])];
+  const highlights = (seed?.highlights || seed?.clips || []).map(cleanHighlight);
+  const ids = [...articles.map((a) => a.id), ...highlights.flatMap((highlight) => [highlight.id, highlight.articleId])];
   if (!ids.length || !ids.every(isMock))
     throw new Error(`Every sample ID must start with "${SEED_PREFIX}".`);
   for (const article of articles) state.articles[article.id] ??= article;
   let added = 0;
-  for (const clip of clips) {
-    if (state.clips[clip.id]) continue;
-    state.clips[clip.id] = clip;
+  for (const highlight of highlights) {
+    if (state.highlights[highlight.id]) continue;
+    state.highlights[highlight.id] = highlight;
     added++;
   }
   return { added };
@@ -26,9 +26,9 @@ export function applySeed(state, seed) {
 
 export function removeSeed(state) {
   let removed = 0;
-  for (const id of Object.keys(state.clips)) {
+  for (const id of Object.keys(state.highlights)) {
     if (!isMock(id)) continue;
-    delete state.clips[id];
+    delete state.highlights[id];
     removed++;
   }
   for (const field of ['articles', 'bookmarks']) {

@@ -1,0 +1,56 @@
+const contextMatches = (source, start, end, highlight) => {
+  const contextBefore = String(highlight?.contextBefore || '').trim();
+  const contextAfter = String(highlight?.contextAfter || '').trim();
+  const before = source.slice(Math.max(0, start - contextBefore.length - 32), start).trimEnd();
+  const after = source.slice(end, end + contextAfter.length + 32).trimStart();
+  return (
+    (!contextBefore || before.endsWith(contextBefore)) &&
+    (!contextAfter || after.startsWith(contextAfter))
+  );
+};
+
+function positionsOf(source, target) {
+  const positions = [];
+  let from = 0;
+  while (from <= source.length - target.length) {
+    const index = source.indexOf(target, from);
+    if (index === -1) break;
+    positions.push(index);
+    from = index + 1;
+  }
+  return positions;
+}
+
+// Prefer the saved offset when the article is unchanged, then use the quote and
+// surrounding context to recover from small DOM changes after an X rerender.
+export function findHighlightPosition(source, highlight) {
+  const target = String(highlight?.text || '');
+  if (!target) return null;
+  const savedStart = Number.isInteger(highlight.startOffset) ? highlight.startOffset : -1;
+  const savedEnd = Number.isInteger(highlight.endOffset)
+    ? highlight.endOffset
+    : savedStart + target.length;
+  if (
+    savedStart >= 0 &&
+    savedEnd === savedStart + target.length &&
+    source.slice(savedStart, savedEnd) === target &&
+    contextMatches(source, savedStart, savedEnd, highlight)
+  ) {
+    return { start: savedStart, end: savedEnd };
+  }
+
+  const matches = positionsOf(source, target);
+  if (!matches.length) return null;
+  const contextual = matches.filter((start) =>
+    contextMatches(source, start, start + target.length, highlight)
+  );
+  const candidates = contextual.length ? contextual : matches;
+  const start = savedStart < 0
+    ? candidates[0]
+    : candidates.reduce(
+        (best, candidate) =>
+          Math.abs(candidate - savedStart) < Math.abs(best - savedStart) ? candidate : best,
+        candidates[0]
+      );
+  return { start, end: start + target.length };
+}

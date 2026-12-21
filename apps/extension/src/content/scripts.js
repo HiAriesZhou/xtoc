@@ -1,5 +1,5 @@
 // Content script entry on x.com / twitter.com: wires the TOC panel, the
-// selection clip flow and the bookmark import, and handles popup messages.
+// selection highlight flow and the bookmark import, and handles popup messages.
 import { areTocEntriesEqual, clampScrollTarget } from './navigation-utils.js';
 import {
   isExtensionContextAvailable,
@@ -11,10 +11,11 @@ import { TOCPanel } from './toc-panel.js';
 import { INLINE_TOC_ID, InlineToc } from './toc-inline.js';
 import { TOC_PREFS_KEY, normalizeTocPrefs } from '../library/toc-prefs.js';
 import {
-  destroyExcerptFeature,
-  handleExcerptRouteChange,
-  initExcerptFeature
-} from './excerpt-capture.js';
+  destroyHighlightFeature,
+  handleHighlightRouteChange,
+  initHighlightFeature,
+  refreshHighlights
+} from './highlight-capture.js';
 import { captureCurrent } from './library-capture.js';
 import { initBookmarkImport } from './bookmark-import-panel.js';
 import { initAnalyticsBridge } from './analytics-bridge.js';
@@ -89,7 +90,7 @@ function handleStorageChange(changes, area) {
 }
 
 function openLibrary() {
-  if (isExtensionContextAvailable()) tocPanel.openClips();
+  if (isExtensionContextAvailable()) tocPanel.openHighlights();
   else inlineToc?.showStatus(RECONNECT_MESSAGE);
 }
 
@@ -165,7 +166,7 @@ async function init() {
     onHide: () => saveTocPrefs({ autoShow: false }),
     onSettled: syncInlineToc
   });
-  initExcerptFeature({ getTocTitle: tocTitle });
+  initHighlightFeature({ getTocTitle: tocTitle });
 
   // Check if panel was visible before
   const storage = await chrome.storage.local.get(['tocPanelVisible', TOC_PREFS_KEY]);
@@ -180,7 +181,7 @@ async function init() {
 
   // Watch for dynamic content (SPA navigation)
   const observer = new MutationObserver((mutations) => {
-    handleExcerptRouteChange();
+    handleHighlightRouteChange();
     if (mutations.every(isExtensionMutation)) return;
     clearTimeout(window.tocExtractTimeout);
     window.tocExtractTimeout = setTimeout(() => {
@@ -191,6 +192,7 @@ async function init() {
         tocPanel.show(nextToc);
       }
       syncInlineToc();
+      refreshHighlights();
     }, 1000);
   });
 
@@ -270,7 +272,7 @@ function teardown() {
   inlineToc?.destroy();
   window.removeEventListener('resize', handleResize);
   if (resizeFrame) cancelAnimationFrame(resizeFrame);
-  destroyExcerptFeature();
+  destroyHighlightFeature();
   bookmarkImport?.destroy();
   analyticsBridge?.destroy();
   try {
@@ -284,6 +286,7 @@ function teardown() {
 // UI left behind by an older build that predates the replace event.
 const STALE_ELEMENT_IDS = [
   'twitter-toc-panel',
+  'xtoc-highlight-button',
   'xtoc-save-excerpt-button',
   'xtoc-library-capture',
   INLINE_TOC_ID

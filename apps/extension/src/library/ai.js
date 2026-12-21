@@ -88,15 +88,15 @@ export async function listModels(config, signal, fetcher = fetch) {
   return readJson(response, MAX_MODEL_LIST_CHARS);
 }
 
-// Only the bookmark's saved text (or its clips) and the tag vocabulary are sent.
+// Only the bookmark's saved text (or its highlights) and the tag vocabulary are sent.
 // Personal notes are never included.
 export function aiInput(state, id) {
   const bookmark = bookmarkList(state).find((item) => item.id === id);
   if (!bookmark) throw new Error('This bookmark no longer exists.');
-  const text = bookmark.markdown || bookmark.clips.map((clip) => clip.text).join('\n\n');
+  const text = bookmark.markdown || bookmark.highlights.map((highlight) => highlight.text).join('\n\n');
   if (!text.trim()) throw new Error('No saved text yet. Open the post and save it again.');
   if (text.length > MAX_INPUT_CHARS) throw new Error('Text is too long for AI suggestions.');
-  const allTags = [...Object.values(state.bookmarks), ...Object.values(state.clips)].flatMap(
+  const allTags = [...Object.values(state.bookmarks), ...Object.values(state.highlights)].flatMap(
     (r) => r.tags || []
   );
   return {

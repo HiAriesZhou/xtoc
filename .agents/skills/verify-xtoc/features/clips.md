@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-Selection affordance, save feedback, local article/clip relationship, surrounding context, persistence after page reload, Library rendering. Sources: `apps/extension/src/content/excerpt-capture.js`, `src/background.js`, `src/options/clips-view.js`.
+Selection affordance, save feedback, local article/highlight relationship, surrounding context, page mark after reload, Library rendering. Sources: `apps/extension/src/content/highlight-capture.js`, `src/background.js`, `src/options/highlights-view.js`.
 
 ## How to get to it (user POV)
 
@@ -10,7 +10,7 @@ Open an X article, select a passage, click **save to xtoc**, then open extension
 
 ## Driving it with Playwright
 
-Run `node .agents/skills/verify-xtoc/scripts/verify.cjs run` from the root. Native triple-click on fixture `#passage` selects its text. Wait for production `#xtoc-save-excerpt-button`, click it, assert `[data-state="saved"]`, capture feedback, and inspect real `twitterTocArticles`/`twitterTocExcerpts` through the worker. Reload the article and compare storage, open `chrome-extension://<observed ID>/options/index.html`, and require `.row-text` to contain the exact passage. The helper resolves the actual extension ID, not a store ID. Capture action/result screenshots plus storage JSON.
+Run `node .agents/skills/verify-xtoc/scripts/verify.cjs run` from the root. Native triple-click on fixture `#passage` selects its text. Wait for production `#xtoc-highlight-button`, click it, assert `[data-state="saved"]`, capture feedback, and inspect real `twitterTocArticles`/`twitterTocExcerpts` through the worker. Reload the article, require `mark.xtoc-highlight` to contain the passage, and compare storage. Open `chrome-extension://<observed ID>/options/index.html`, and require `.row-text` to contain the exact passage. The helper resolves the actual extension ID, not a store ID. Capture action/result screenshots plus storage JSON, including Lights out.
 
 ## Gotchas
 

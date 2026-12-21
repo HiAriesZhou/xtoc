@@ -93,11 +93,11 @@ export class TOCPanel {
       </span>
       <span class="panel-title"><span class="panel-brand">XTOC</span><span class="panel-title-separator" aria-hidden="true"> · </span>Contents</span>
       <span class="panel-actions">
-        <button class="clips-btn" type="button" title="Open clips" aria-label="Open clips">
+        <button class="highlights-btn" type="button" title="Open highlights" aria-label="Open highlights">
           <svg class="panel-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
           </svg>
-          <span class="clips-label">Library</span>
+          <span class="highlights-label">Highlights</span>
         </button>
         <button class="collapse-btn" type="button" title="Collapse panel" aria-label="Collapse table of contents" aria-expanded="true">
           <svg class="panel-action-icon collapse-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -157,7 +157,7 @@ export class TOCPanel {
   }
 
   setupEventListeners(header) {
-    const clipsBtn = header.querySelector('.clips-btn');
+    const highlightsBtn = header.querySelector('.highlights-btn');
     const collapseBtn = header.querySelector('.collapse-btn');
     const closeBtn = header.querySelector('.close-btn');
 
@@ -168,7 +168,7 @@ export class TOCPanel {
     document.addEventListener('mousemove', (e) => this.drag(e));
     document.addEventListener('mouseup', () => this.endDrag());
 
-    clipsBtn.addEventListener('click', () => this.openClips());
+    highlightsBtn.addEventListener('click', () => this.openHighlights());
     collapseBtn.addEventListener('click', () => this.toggleCollapsed(collapseBtn));
     closeBtn.addEventListener('click', () => this.hide());
     this.panel.addEventListener('keydown', (event) => {
@@ -216,14 +216,14 @@ export class TOCPanel {
     button.setAttribute('title', isCollapsed ? 'Expand panel' : 'Collapse panel');
   }
 
-  openClips() {
+  openHighlights() {
     if (!isExtensionContextAvailable()) {
       this.showReconnectMessage();
       return;
     }
 
     try {
-      const pendingMessage = chrome.runtime.sendMessage({ action: 'openClips' });
+      const pendingMessage = chrome.runtime.sendMessage({ action: 'openHighlights' });
       pendingMessage?.catch((error) => this.handleExtensionError(error));
     } catch (error) {
       this.handleExtensionError(error);
@@ -255,15 +255,15 @@ export class TOCPanel {
 
   showReconnectMessage() {
     const title = this.panel?.querySelector('.panel-title');
-    const clipsButton = this.panel?.querySelector('.clips-btn');
+    const highlightsButton = this.panel?.querySelector('.highlights-btn');
     if (title) {
       title.textContent = 'Reload page to reconnect XTOC';
       title.classList.add('context-invalid');
     }
-    if (clipsButton) {
-      clipsButton.disabled = true;
-      clipsButton.setAttribute('title', 'Reload this page to reconnect XTOC');
-      clipsButton.setAttribute('aria-label', 'Reload this page to reconnect XTOC');
+    if (highlightsButton) {
+      highlightsButton.disabled = true;
+      highlightsButton.setAttribute('title', 'Reload this page to reconnect XTOC');
+      highlightsButton.setAttribute('aria-label', 'Reload this page to reconnect XTOC');
     }
   }
 

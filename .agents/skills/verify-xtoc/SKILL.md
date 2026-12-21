@@ -22,7 +22,7 @@ node .agents/skills/verify-xtoc/scripts/verify.cjs run
 
 The harness fulfills exactly `https://x.com/xtoc_fixture/status/1234567890` with bytes fetched from that localhost server. This is network-boundary substitution: HTTPS origin and manifest matching remain real. It does not add localhost permission, inject content code manually, or contact X. The only other allowed page HTTP request is exactly `https://x.com/favicon.ico`, fulfilled locally with an empty 204 response to suppress the browser’s incidental favicon fetch. Both allowed URLs are recorded in `requests.json`; unexpected page HTTP requests fail the run. Synthetic author/text contain no credentials.
 
-Ready signal: `READY: real extension content script attached; evidence …`, after the installed content script creates `#xtoc-save-excerpt-button`. Startup/selector/assertion failures produce nonzero exit and `failure.json`; preserve them, fix the cause, and rerun in a new directory. Teardown is the `finally` block, including on failed assertions; wait for `CLEANUP` before retrying.
+Ready signal: `READY: real extension content script attached; evidence …`, after the installed content script creates `#xtoc-highlight-button`. Startup/selector/assertion failures produce nonzero exit and `failure.json`; preserve them, fix the cause, and rerun in a new directory. Teardown is the `finally` block, including on failed assertions; wait for `CLEANUP` before retrying.
 
 For an existing external Playwright installation/full Chromium executable, override without editing the repo:
 
@@ -46,7 +46,7 @@ It reads the generated MV3 manifest, verifies the X match and all declared conte
 
 ## Drive
 
-Read [the feature index](features/README.md), then the applicable journey. `run` implements the [clip capture](features/clips.md) journey with native mouse selection, a real button click, the real background writer, article reload, and the real Options page. `#passage` is a fixture-only input target; `#xtoc-save-excerpt-button`, its `data-state="saved"`, and Library `.row-text` are production selectors from `content/excerpt-capture.js` and `options/clips-view.js`.
+Read [the feature index](features/README.md), then the applicable journey. `run` implements the [clip capture](features/clips.md) journey with native mouse selection, a real button click, the real background writer, article reload, and the real Options page. `#passage` is a fixture-only input target; `#xtoc-highlight-button`, its `data-state="saved"`, `mark.xtoc-highlight`, and Library `.row-text` are production selectors from `content/highlight-capture.js` and `options/highlights-view.js`.
 
 The harness observes storage from the extension service worker using `chrome.storage.local.get`; it never seeds or writes storage to make assertions pass. Extend journeys through UI events, keeping assertions and cleanup intact. The other feature files specify additional checks, not automated coverage claims. Do not replace an unavailable toolbar/popup journey with a direct runtime message and call it equivalent.
 

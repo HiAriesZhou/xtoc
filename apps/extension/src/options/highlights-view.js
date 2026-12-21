@@ -1,6 +1,6 @@
 import { libraryTabs } from './ui.js';
-import { clipGroups } from '../library/model.js';
-import { clipFiles, zipFiles } from '../library/obsidian.js';
+import { highlightGroups } from '../library/model.js';
+import { highlightFiles, zipFiles } from '../library/obsidian.js';
 import { splitClipTagInput } from '../library/tags.js';
 import { filterExcerptGroups, getSelectionState } from './clip-utils.js';
 import { renderAllJson } from './export-utils.js';
@@ -25,16 +25,16 @@ const EXPORT_FORMATS = [
   { value: 'json', label: 'JSON' }
 ];
 
-export function createClipsView(ctx) {
+export function createHighlightsView(ctx) {
   const view = { query: '', tag: '', selected: new Set(), openId: '' };
   let main = null;
   let tagFilter = null;
   let exportMenu = null;
 
-  const allTags = () => Object.values(ctx.state.clips).flatMap((clip) => clip.tags || []);
+  const allTags = () => Object.values(ctx.state.highlights).flatMap((clip) => clip.tags || []);
 
   function visibleGroups() {
-    const groups = filterExcerptGroups(clipGroups(ctx.state), view.query);
+    const groups = filterExcerptGroups(highlightGroups(ctx.state), view.query);
     if (!view.tag) return groups;
     return groups
       .map((group) => ({
@@ -49,7 +49,7 @@ export function createClipsView(ctx) {
   function renderRow(clip) {
     return `
       <div class="row ${clip.id === view.openId ? 'is-open' : ''}">
-        <input class="check" type="checkbox" data-select="${esc(clip.id)}" aria-label="Select clip" ${view.selected.has(clip.id) ? 'checked' : ''}>
+        <input class="check" type="checkbox" data-select="${esc(clip.id)}" aria-label="Select highlight" ${view.selected.has(clip.id) ? 'checked' : ''}>
         <button class="row-body" type="button" data-open="${esc(clip.id)}">
           <span class="row-text clamp-3">${esc(clip.text)}</span>
           <span class="row-meta">
@@ -65,7 +65,7 @@ export function createClipsView(ctx) {
     const url = article.canonicalUrl || article.url;
     const meta = [
       author(article),
-      `${excerpts.length} ${excerpts.length === 1 ? 'clip' : 'clips'}`
+      `${excerpts.length} ${excerpts.length === 1 ? 'highlight' : 'highlights'}`
     ].filter(Boolean);
     return `
       <section class="group">
@@ -80,21 +80,21 @@ export function createClipsView(ctx) {
   function renderList() {
     // Edits can add or remove tags; keep the filter's options current.
     view.tag = tagFilter.setOptions(tagChoices(allTags()), view.tag);
-    const all = clipGroups(ctx.state);
+    const all = highlightGroups(ctx.state);
     const groups = visibleGroups();
     const ids = visibleIds(groups);
-    view.selected = new Set([...view.selected].filter((id) => ctx.state.clips[id]));
+    view.selected = new Set([...view.selected].filter((id) => ctx.state.highlights[id]));
     const total = all.reduce((sum, group) => sum + group.excerpts.length, 0);
     main.querySelector('#subtitle').textContent =
-      `${total} ${total === 1 ? 'clip' : 'clips'} · ${all.length} ${all.length === 1 ? 'article' : 'articles'}`;
+      `${total} ${total === 1 ? 'highlight' : 'highlights'} · ${all.length} ${all.length === 1 ? 'article' : 'articles'}`;
     main.querySelector('#list').innerHTML = groups.length
       ? groups.map(renderGroup).join('')
       : total
-        ? emptyState('search', 'No matching clips', 'Try another search or tag.')
+        ? emptyState('search', 'No matching highlights', 'Try another search or tag.')
         : emptyState(
-            'clips',
-            'No clips yet',
-            'Select text in an X article and click "save to xtoc".'
+            'highlights',
+            'No highlights yet',
+            'Select text in an X article and click "highlight".'
           );
     // With a selection, the toolbar switches to selection mode in place (same height).
     main.querySelector('.toolbar').classList.toggle('is-selecting', view.selected.size > 0);
@@ -113,16 +113,16 @@ export function createClipsView(ctx) {
   }
 
   function exportMarkdown() {
-    const files = clipFiles(ctx.state, exportIds());
-    download(`xtoc-clips-${today()}.zip`, zipFiles(files));
+    const files = highlightFiles(ctx.state, exportIds());
+    download(`xtoc-highlights-${today()}.zip`, zipFiles(files));
   }
 
   function exportJson() {
     const ids = new Set(exportIds());
-    const groups = clipGroups(ctx.state)
+    const groups = highlightGroups(ctx.state)
       .map((group) => ({ ...group, excerpts: group.excerpts.filter((clip) => ids.has(clip.id)) }))
       .filter((group) => group.excerpts.length);
-    const prefix = view.selected.size ? 'x-twitter-selected-clips' : 'x-twitter-clips';
+    const prefix = view.selected.size ? 'x-twitter-selected-highlights' : 'x-twitter-highlights';
     download(
       `${prefix}-${today()}.json`,
       renderAllJson(groups, new Date().toISOString()),
@@ -131,13 +131,13 @@ export function createClipsView(ctx) {
   }
 
   async function deleteClips(ids) {
-    if (!confirm(ids.length === 1 ? 'Delete this clip?' : `Delete ${ids.length} clips?`)) return;
-    await ctx.rpc('library:delete', { type: 'clip', ids });
+    if (!confirm(ids.length === 1 ? 'Delete this highlight?' : `Delete ${ids.length} highlights?`)) return;
+    await ctx.rpc('library:delete', { type: 'highlight', ids });
     ids.forEach((id) => view.selected.delete(id));
     if (ids.includes(view.openId)) closeDetail();
     await ctx.reload();
     renderList();
-    ctx.toast(ids.length === 1 ? 'Clip deleted.' : `${ids.length} clips deleted.`);
+    ctx.toast(ids.length === 1 ? 'Highlight deleted.' : `${ids.length} highlights deleted.`);
   }
 
   function closeDetail() {
@@ -146,15 +146,15 @@ export function createClipsView(ctx) {
   }
 
   function openDetail(id) {
-    const clip = ctx.state.clips[id];
+    const clip = ctx.state.highlights[id];
     if (!clip || !ctx.confirmDiscard()) return;
     view.openId = id;
     const article =
-      clipGroups(ctx.state).find((group) => group.article.id === clip.articleId)?.article || {};
+      highlightGroups(ctx.state).find((group) => group.article.id === clip.articleId)?.article || {};
     const url = article.canonicalUrl || article.url;
     const drawer = ctx.openDrawer(`
       <header class="drawer-head">
-        <span class="eyebrow">Clip</span>
+        <span class="eyebrow">Highlight</span>
         ${iconButton({ name: 'close', label: 'Close', action: 'close-drawer' })}
       </header>
       <form class="drawer-body" id="editForm">
@@ -171,7 +171,7 @@ export function createClipsView(ctx) {
       event.preventDefault();
       const form = event.target.elements;
       await ctx.rpc('library:edit', {
-        type: 'clip',
+        type: 'highlight',
         id,
         expectedUpdatedAt: clip.updatedAt || '',
         tags: splitClipTagInput(form.tags.value),
@@ -214,7 +214,7 @@ export function createClipsView(ctx) {
     };
     main.oninput = null;
     createSearch(main.querySelector('#search'), {
-      placeholder: 'Search clips',
+      placeholder: 'Search highlights',
       value: view.query,
       onInput: (query) => {
         view.query = query;
@@ -251,16 +251,16 @@ export function createClipsView(ctx) {
           <div class="page-title"><h1>Library</h1><span class="subtle" id="subtitle"></span></div>
           <div id="exportMenu"></div>
         </header>
-        ${libraryTabs('clips')}
+        ${libraryTabs('highlights')}
         <div class="toolbar">
-          <input class="check" type="checkbox" id="selectAll" aria-label="Select all visible clips">
+          <input class="check" type="checkbox" id="selectAll" aria-label="Select all visible highlights">
           <div class="toolbar-filters"><div id="search"></div><div id="tagFilter"></div></div>
           ${selectionActions()}
         </div>
         </div>
         <div class="list" id="list"></div>`;
       bind();
-      if (view.openId && ctx.isDrawerOpen() && ctx.state.clips[view.openId]) {
+      if (view.openId && ctx.isDrawerOpen() && ctx.state.highlights[view.openId]) {
         openDetail(view.openId);
       } else {
         view.openId = '';

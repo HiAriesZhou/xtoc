@@ -44,10 +44,10 @@ export function createSettingsView(ctx, { analyticsOnly = false } = {}) {
   async function runSeed(mode) {
     const result = await ctx.rpc('library:seed', { mode, accountId });
     await ctx.reload();
-    if (mode === 'remove') ctx.toast(`Removed ${result.removed} sample clips.`);
+    if (mode === 'remove') ctx.toast(`Removed ${result.removed} sample highlights.`);
     else
       ctx.toast(
-        result.added ? `Added ${result.added} sample clips.` : 'Sample clips are already loaded.'
+        result.added ? `Added ${result.added} sample highlights.` : 'Sample highlights are already loaded.'
       );
   }
 
@@ -115,9 +115,9 @@ export function createSettingsView(ctx, { analyticsOnly = false } = {}) {
       </section>
       <section class="card" id="sampleData" hidden>
         <div class="card-head"><h2>Sample data</h2><span class="badge">Development build</span></div>
-        <p class="subtle">Adds 20 sample clips for testing. Remove deletes only sample items.</p>
+        <p class="subtle">Adds 20 sample highlights for testing. Remove deletes only sample items.</p>
         <div class="inline-actions start">
-          <button class="btn btn-secondary" type="button" data-action="seed-load">Load sample clips</button>
+          <button class="btn btn-secondary" type="button" data-action="seed-load">Load sample highlights</button>
           <button class="btn btn-ghost-danger" type="button" data-action="seed-remove">Remove sample data</button>
         </div>
         <p class="subtle">Analytics diagnostics: the structure of the last X responses (field names and types, no values) and stored counts, for checking the parsers.</p>
