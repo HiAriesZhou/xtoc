@@ -402,6 +402,7 @@ export function createBookmarksView(ctx) {
       if (view.openId && ctx.isDrawerOpen() && ctx.state.bookmarks[view.openId]) {
         openDetail(view.openId);
       } else {
+        if (view.openId && ctx.isDrawerOpen()) ctx.closeDrawer();
         view.openId = '';
         renderList();
       }

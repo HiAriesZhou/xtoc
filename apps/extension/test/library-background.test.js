@@ -154,6 +154,76 @@ test('highlights:edit and highlights:delete only allow the owning X article page
   assert.equal(local.twitterTocExcerpts.highlight_999, undefined);
 });
 
+test('highlights:edit and highlights:delete support Focus mode /article/<id> when owning canonical status', async () => {
+  const statusSender = { id: 'test-extension', url: 'https://x.com/focusauthor/status/888', tab: { id: 4 } };
+  const focusSender = { id: 'test-extension', url: 'https://x.com/focusauthor/article/777777', tab: { id: 5 } };
+  const otherAuthorFocusSender = { id: 'test-extension', url: 'https://x.com/otheruser/article/777777', tab: { id: 6 } };
+  const otherStatusSender = { id: 'test-extension', url: 'https://x.com/focusauthor/status/111', tab: { id: 7 } };
+
+  const saved = await call(
+    'library:saveHighlight',
+    {
+      article: {
+        id: 'article_888',
+        canonicalUrl: 'https://x.com/focusauthor/status/888',
+        authorHandle: '@focusauthor',
+        title: 'Focus mode article'
+      },
+      highlight: {
+        id: 'highlight_focus_1',
+        articleId: 'article_888',
+        text: 'Focus mode passage',
+        root: 'longform',
+        startOffset: 0,
+        endOffset: 18,
+        pageUrl: 'https://x.com/focusauthor/status/888'
+      }
+    },
+    statusSender
+  );
+  assert.equal(saved.ok, true);
+
+  // Another author's Focus-mode tab or a different status tab must be rejected even if it claims article_888.
+  assert.equal(
+    (
+      await call(
+        'highlights:edit',
+        { id: 'highlight_focus_1', articleId: 'article_888', tags: ['bad'], note: 'bad' },
+        otherAuthorFocusSender
+      )
+    ).ok,
+    false
+  );
+  assert.equal(
+    (
+      await call(
+        'highlights:edit',
+        { id: 'highlight_focus_1', articleId: 'article_888', tags: ['bad'], note: 'bad' },
+        otherStatusSender
+      )
+    ).ok,
+    false
+  );
+
+  // Same author's Focus-mode tab claiming the canonical articleId can edit and delete.
+  const edited = await call(
+    'highlights:edit',
+    { id: 'highlight_focus_1', articleId: 'article_888', tags: ['focus'], note: 'Edited in Focus mode' },
+    focusSender
+  );
+  assert.equal(edited.ok, true);
+  assert.deepEqual(edited.data.highlight.tags, ['focus']);
+  assert.equal(edited.data.highlight.note, 'Edited in Focus mode');
+
+  const deleted = await call(
+    'highlights:delete',
+    { id: 'highlight_focus_1', articleId: 'article_888' },
+    focusSender
+  );
+  assert.equal(deleted.ok, true);
+  assert.equal(local.twitterTocExcerpts.highlight_focus_1, undefined);
+});
+
 test('import status is bounded and scoped; duplicate imports avoid storage writes', async () => {
   const payload = {
     article: { id: 'article_900', canonicalUrl: 'https://x.com/example/status/900', title: 'Fixture' },

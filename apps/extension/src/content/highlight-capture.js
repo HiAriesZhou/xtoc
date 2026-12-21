@@ -10,7 +10,7 @@ import {
   isExtensionContextAvailable,
   isExtensionElement
 } from './page-utils.js';
-import { findHighlightPosition } from './highlight-utils.js';
+import { allAppliedMarksPresent, findHighlightPosition, routeKeyFromUrl } from './highlight-utils.js';
 import { pickTocTheme } from './toc-placement.js';
 
 const BUTTON_ID = 'xtoc-highlight-button';
@@ -32,13 +32,17 @@ let highlightButton = null;
 let highlightPopover = null;
 let jumpNotice = null;
 let currentSelection = null;
-let lastUrl = window.location.href;
+let lastRouteKey = routeKeyFromUrl(window.location.href);
 let lastAppliedSignature = '';
+let lastAppliedHighlightIds = [];
 let refreshTimer = null;
 let refreshVersion = 0;
 let routeTimer = null;
 let selectionTimer = null;
+let highlightButtonTimer = null;
 let popoverDeleteTimer = null;
+let popoverSaveCloseTimer = null;
+let popoverPositionRaf = 0;
 let jumpNoticeTimer = null;
 let targetClearTimer = null;
 let pendingJumpTimer = null;
@@ -47,6 +51,7 @@ let getTocTitle = () => null;
 let onHighlightsChange = () => {};
 let loadedHighlights = new Map();
 let activePopoverId = '';
+let activePopoverUpdatedAt = '';
 let popoverDeleteConfirm = false;
 let pendingJumpId = '';
 let pendingJumpRetries = 0;
@@ -396,9 +401,16 @@ function tryPendingJump() {
 
 function queueJumpFromLocation() {
   const hash = window.location.hash || '';
-  if (!hash || hash === handledJumpHash) return;
+  if (!hash) {
+    handledJumpHash = '';
+    return;
+  }
   const id = parseHighlightJumpId(hash);
-  if (!id) return;
+  if (!id) {
+    handledJumpHash = '';
+    return;
+  }
+  if (hash === handledJumpHash) return;
   handledJumpHash = hash;
   pendingJumpId = id;
   pendingJumpRetries = 0;
@@ -421,12 +433,20 @@ export async function refreshHighlights() {
     const signature = `${articleId}:${theme}:${source}:${highlights
       .map((highlight) => `${highlight.id}:${highlight.startOffset}:${highlight.endOffset}:${highlight.text}`)
       .join('|')}`;
-    const marks = document.querySelector(`mark.${HIGHLIGHT_CLASS}`);
-    if (signature === lastAppliedSignature && (highlights.length ? marks : !marks)) {
+    const renderedIds = Array.from(
+      document.querySelectorAll(`mark.${HIGHLIGHT_CLASS}`),
+      (el) => el.dataset.xtocHighlightId
+    ).filter(Boolean);
+    if (
+      signature === lastAppliedSignature &&
+      allAppliedMarksPresent(lastAppliedHighlightIds, renderedIds)
+    ) {
+      schedulePopoverReposition();
       tryPendingJump();
       return;
     }
     removeHighlightMarks();
+    const appliedIds = [];
     for (const highlight of highlights) {
       const highlightRoot = rootForKey(article, highlight.root || 'article');
       const nodes = textNodes(highlightRoot);
@@ -434,9 +454,14 @@ export async function refreshHighlights() {
       const position = findHighlightPosition(text, highlight);
       if (!position) continue;
       const range = rangeFromOffsets(highlightRoot, nodes, position.start, position.end);
-      if (range) wrapRange(highlightRoot, position.start, position.end, highlight.id);
+      if (range) {
+        wrapRange(highlightRoot, position.start, position.end, highlight.id);
+        appliedIds.push(highlight.id);
+      }
     }
     lastAppliedSignature = signature;
+    lastAppliedHighlightIds = appliedIds;
+    schedulePopoverReposition();
     onHighlightsChange();
     tryPendingJump();
   } catch (error) {
@@ -501,7 +526,9 @@ function createHighlightButton() {
       if (highlightButton.dataset.state !== 'saving') return;
       highlightButton.dataset.state = result.duplicate ? 'duplicate' : 'saved';
       highlightButton.textContent = result.duplicate ? 'already highlighted' : 'highlighted';
-      setTimeout(() => {
+      clearTimeout(highlightButtonTimer);
+      highlightButtonTimer = setTimeout(() => {
+        highlightButtonTimer = null;
         hideHighlightButton();
         window.getSelection()?.removeAllRanges();
       }, 900);
@@ -510,7 +537,11 @@ function createHighlightButton() {
       if (highlightButton.dataset.state !== 'saving') return;
       highlightButton.dataset.state = 'error';
       highlightButton.textContent = 'highlight failed';
-      setTimeout(hideHighlightButton, 1400);
+      clearTimeout(highlightButtonTimer);
+      highlightButtonTimer = setTimeout(() => {
+        highlightButtonTimer = null;
+        hideHighlightButton();
+      }, 1400);
     }
   });
   document.body.appendChild(highlightButton);
@@ -518,6 +549,8 @@ function createHighlightButton() {
 }
 
 function hideHighlightButton() {
+  clearTimeout(highlightButtonTimer);
+  highlightButtonTimer = null;
   if (!highlightButton) return;
   highlightButton.style.display = 'none';
   highlightButton.disabled = false;
@@ -613,9 +646,28 @@ function setPopoverStatus(text = '', tone = 'muted') {
   status.dataset.tone = tone;
 }
 
+function schedulePopoverReposition() {
+  if (!activePopoverId || !highlightPopover || highlightPopover.style.display !== 'block') return;
+  if (popoverPositionRaf) cancelAnimationFrame(popoverPositionRaf);
+  popoverPositionRaf = requestAnimationFrame(() => {
+    popoverPositionRaf = 0;
+    if (!activePopoverId || !highlightPopover || highlightPopover.style.display !== 'block') return;
+    const anchor = findMarksById(activePopoverId)[0];
+    if (!anchor) return;
+    positionHighlightPopover(highlightPopover, anchor.getBoundingClientRect());
+  });
+}
+
 function closeHighlightPopover() {
   resetPopoverDeleteState();
+  clearTimeout(popoverSaveCloseTimer);
+  popoverSaveCloseTimer = null;
+  if (popoverPositionRaf) {
+    cancelAnimationFrame(popoverPositionRaf);
+    popoverPositionRaf = 0;
+  }
   activePopoverId = '';
+  activePopoverUpdatedAt = '';
   if (highlightPopover) {
     highlightPopover.style.display = 'none';
     setPopoverStatus('');
@@ -646,7 +698,8 @@ async function savePopoverHighlight() {
       action: 'highlights:edit',
       payload: {
         id,
-        expectedUpdatedAt: current.updatedAt || '',
+        articleId: currentArticleId(),
+        expectedUpdatedAt: activePopoverUpdatedAt,
         tags: splitClipTagInput(tagsInput.value),
         note: noteInput.value
       }
@@ -654,10 +707,13 @@ async function savePopoverHighlight() {
     if (!response?.ok) throw new Error(response?.error || 'Could not save highlight.');
     if (response.data?.highlight) {
       loadedHighlights.set(id, response.data.highlight);
+      activePopoverUpdatedAt = response.data.highlight.updatedAt || '';
     }
     setPopoverBusy(false);
     setPopoverStatus('Saved');
-    setTimeout(() => {
+    clearTimeout(popoverSaveCloseTimer);
+    popoverSaveCloseTimer = setTimeout(() => {
+      popoverSaveCloseTimer = null;
       if (activePopoverId === id) closeHighlightPopover();
     }, 500);
   } catch (error) {
@@ -689,13 +745,14 @@ async function deletePopoverHighlight() {
   try {
     const response = await chrome.runtime.sendMessage({
       action: 'highlights:delete',
-      payload: { id }
+      payload: { id, articleId: currentArticleId() }
     });
     if (!response?.ok) throw new Error(response?.error || 'Could not delete highlight.');
     loadedHighlights.delete(id);
     setPopoverBusy(false);
     closeHighlightPopover();
     lastAppliedSignature = '';
+    lastAppliedHighlightIds = [];
     await refreshHighlights();
   } catch (error) {
     setPopoverBusy(false);
@@ -829,8 +886,11 @@ function openHighlightPopover(highlightId, anchorElement) {
   const highlight = loadedHighlights.get(highlightId);
   if (!highlight) return;
   hideHighlightButton();
+  clearTimeout(popoverSaveCloseTimer);
+  popoverSaveCloseTimer = null;
   const pop = createHighlightPopover();
   activePopoverId = highlightId;
+  activePopoverUpdatedAt = highlight.updatedAt || '';
   resetPopoverDeleteState();
   setPopoverBusy(false);
   setPopoverStatus('');
@@ -862,9 +922,15 @@ function handleMarkClick(event) {
 }
 
 export function handleHighlightRouteChange() {
-  if (window.location.href === lastUrl) return;
-  lastUrl = window.location.href;
+  const nextRouteKey = routeKeyFromUrl(window.location.href);
+  if (nextRouteKey === lastRouteKey) {
+    queueJumpFromLocation();
+    return;
+  }
+  lastRouteKey = nextRouteKey;
   lastAppliedSignature = '';
+  lastAppliedHighlightIds = [];
+  handledJumpHash = '';
   refreshVersion++;
   closeHighlightPopover();
   hideJumpNotice();
@@ -884,6 +950,7 @@ export function initHighlightFeature(options = {}) {
   if (featureInitialized) return;
   getTocTitle = options.getTocTitle || (() => null);
   onHighlightsChange = options.onHighlightsChange || (() => {});
+  lastRouteKey = routeKeyFromUrl(window.location.href);
   featureInitialized = true;
   abortController = new AbortController();
   const listenerOptions = { signal: abortController.signal };
@@ -910,18 +977,33 @@ export function initHighlightFeature(options = {}) {
     (event) => {
       if (!isExtensionElement(event.target)) {
         hideHighlightButton();
-        if (activePopoverId) closeHighlightPopover();
+      }
+      if (
+        activePopoverId &&
+        !event.target?.closest?.(`#${POPOVER_ID}`) &&
+        !event.target?.closest?.(`mark.${HIGHLIGHT_CLASS}`)
+      ) {
+        closeHighlightPopover();
       }
     },
     listenerOptions
   );
   window.addEventListener('hashchange', queueJumpFromLocation, listenerOptions);
-  window.addEventListener('scroll', hideHighlightButton, {
-    ...listenerOptions,
-    capture: true
-  });
+  window.addEventListener(
+    'scroll',
+    (event) => {
+      if (highlightPopover && event.target instanceof Node && highlightPopover.contains(event.target)) return;
+      hideHighlightButton();
+      schedulePopoverReposition();
+    },
+    {
+      ...listenerOptions,
+      capture: true
+    }
+  );
+  window.addEventListener('resize', schedulePopoverReposition, listenerOptions);
   routeTimer = setInterval(() => {
-    if (window.location.href !== lastUrl) handleHighlightRouteChange();
+    if (routeKeyFromUrl(window.location.href) !== lastRouteKey) handleHighlightRouteChange();
   }, 500);
   queueJumpFromLocation();
   scheduleRefresh();
@@ -932,10 +1014,16 @@ export function destroyHighlightFeature() {
   abortController = null;
   clearTimeout(refreshTimer);
   clearTimeout(selectionTimer);
+  clearTimeout(highlightButtonTimer);
   clearTimeout(popoverDeleteTimer);
+  clearTimeout(popoverSaveCloseTimer);
   clearTimeout(jumpNoticeTimer);
   clearTimeout(targetClearTimer);
   clearTimeout(pendingJumpTimer);
+  if (popoverPositionRaf) {
+    cancelAnimationFrame(popoverPositionRaf);
+    popoverPositionRaf = 0;
+  }
   clearInterval(routeTimer);
   routeTimer = null;
   refreshVersion++;
@@ -952,7 +1040,10 @@ export function destroyHighlightFeature() {
   pendingJumpRetries = 0;
   handledJumpHash = '';
   onHighlightsChange = () => {};
+  lastRouteKey = '';
   lastAppliedSignature = '';
+  lastAppliedHighlightIds = [];
+  activePopoverUpdatedAt = '';
   featureInitialized = false;
 }
 

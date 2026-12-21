@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import 'fake-indexeddb/auto';
 import { bookmarkDate, formatDate } from '../src/options/ui.js';
+import { postDrawer } from '../src/options/analytics-sections.js';
 import { createSampleAnalyticsAccount } from '../src/analytics/sample-data.js';
 import { summary, postList } from '../src/analytics/metrics.js';
 import { digestMarkdown } from '../src/analytics/insights.js';
@@ -175,5 +177,292 @@ test('analytics empty state offers read-only sample preview without persisting d
     globalThis.chrome = prevChrome;
     globalThis.location = prevLocation;
     globalThis.document = prevDocument;
+  }
+});
+
+test('analytics sample preview disables Digest download, strips external sample links, and clears after real data', async () => {
+  const prevChrome = globalThis.chrome;
+  const prevLocation = globalThis.location;
+  const prevDocument = globalThis.document;
+  const prevConfirm = globalThis.confirm;
+  globalThis.confirm = () => true;
+  const storageData = {};
+  globalThis.chrome = {
+    storage: {
+      local: {
+        async get(keys) {
+          if (typeof keys === 'string') return { [keys]: storageData[keys] };
+          return { ...storageData };
+        },
+        async set(values) {
+          Object.assign(storageData, values);
+        }
+      },
+      onChanged: {
+        addListener() {}
+      }
+    }
+  };
+  globalThis.location = { href: 'chrome-extension://test/analytics/index.html', hash: '#analytics', search: '' };
+  globalThis.document = {
+    querySelector: () => null,
+    createElement: () => ({ className: '', hidden: false, style: {}, setAttribute() {}, click() {} }),
+    body: { append() {}, appendChild() {} }
+  };
+  try {
+    const { createAnalyticsView } = await import('../src/options/analytics-view.js');
+    const { createAnalyticsRepository } = await import('../src/analytics-db.js');
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const realAccount = {
+      id: '123456',
+      handle: 'real_reader',
+      daily: { [todayKey]: { Impressions: 1200, Engagements: 80, Likes: 30, Replies: 8, Reposts: 5, Bookmarks: 14 } },
+      posts: {
+        '999001': {
+          id: '999001',
+          createdAt: Date.now() - 86400000,
+          kind: 'post',
+          text: 'Real synced post',
+          metrics: { Impressions: 1200, Engagements: 80, Likes: 30, Replies: 8, Reposts: 5, Bookmarks: 14 }
+        }
+      }
+    };
+    let hasRealAccount = false;
+    let drawerHtml = '';
+    const main = {
+      innerHTML: '',
+      contains() { return false; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      addEventListener() {}
+    };
+    const ctx = {
+      ai: { configured: false },
+      toast() {},
+      openDrawer(html) { drawerHtml = html; return {}; },
+      closeDrawer() { drawerHtml = ''; },
+      guard: fn => fn,
+      isDrawerOpen: () => Boolean(drawerHtml),
+      async rpc(action) {
+        if (action === 'analytics:load') {
+          return {
+            data: { accounts: hasRealAccount ? { '123456': { id: '123456', handle: 'real_reader' } } : {} },
+            sync: { running: false, accounts: {} },
+            prefs: { mode: 'manual' }
+          };
+        }
+        if (action === 'analytics:clear') {
+          hasRealAccount = false;
+          delete storageData.xtocAnalytics;
+          return { data: { accounts: {} }, sync: { running: false, accounts: {} }, prefs: { mode: 'manual' } };
+        }
+        return {};
+      }
+    };
+    const view = createAnalyticsView(ctx);
+    await view.render(main);
+
+    await main.onclick({
+      target: { closest() { return { dataset: { action: 'preview-sample' } }; } }
+    });
+    assert.match(main.innerHTML, /Sample preview/);
+    assert.doesNotMatch(main.innerHTML, /data-action="digest"/, 'Sample preview must not expose Digest download');
+
+    // Open a sample post drawer and verify no broken external links to sample_reader.
+    const sample = createSampleAnalyticsAccount(Date.now());
+    const firstPostId = Object.keys(sample.posts)[0];
+    const firstPost = postList(sample, { days: 3650 }).find((p) => p.id === firstPostId);
+    // Paired positive assertion: non-sample postDrawer DOES emit X links.
+    const realDrawerHtml = postDrawer(sample, firstPost, null, { isSample: false });
+    assert.match(realDrawerHtml, /https:\/\/x\.com\/sample_reader\/status\//);
+    assert.match(realDrawerHtml, /https:\/\/x\.com\/i\/account_analytics\/content\//);
+
+    await main.onclick({
+      target: { closest() { return { dataset: { post: firstPostId } }; } }
+    });
+    assert.ok(drawerHtml.length > 0, 'Sample post drawer should open');
+    assert.doesNotMatch(drawerHtml, /https:\/\/x\.com\/sample_reader\/status\//);
+    assert.doesNotMatch(drawerHtml, /https:\/\/x\.com\/i\/account_analytics\/content\//);
+
+    // Paired positive assertion: once real data arrives, preview clears, stale sample drawer closes, and Digest appears.
+    hasRealAccount = true;
+    storageData.xtocAnalytics = { version: 1, accounts: { '123456': realAccount } };
+    await view.render(main);
+    assert.equal(drawerHtml, '', 'Arriving real data must close stale sample post drawer');
+    assert.doesNotMatch(main.innerHTML, /Sample preview/, 'Real data must clear sample preview');
+    assert.match(main.innerHTML, /data-action="digest"/, 'Real account must expose Digest download');
+
+    // Deleting the last real account must return to the opt-in intro card, not resurrect Sample preview.
+    await main.onclick({
+      target: { closest() { return { dataset: { action: 'clear-account' } }; } }
+    });
+    assert.match(main.innerHTML, /data-action="preview-sample"/);
+    assert.doesNotMatch(main.innerHTML, /Sample preview/);
+
+    const repo = createAnalyticsRepository({ storage: globalThis.chrome.storage.local });
+    await repo.clear();
+    await repo.close();
+  } finally {
+    globalThis.chrome = prevChrome;
+    globalThis.location = prevLocation;
+    globalThis.document = prevDocument;
+    globalThis.confirm = prevConfirm;
+  }
+});
+
+test('highlights and bookmarks views close an open drawer when its item disappears externally and isolate drawer clicks', async () => {
+  const prevDocument = globalThis.document;
+  const prevWindow = globalThis.window;
+  const prevConfirm = globalThis.confirm;
+  globalThis.confirm = () => true;
+  globalThis.window = {
+    addEventListener() {},
+    removeEventListener() {}
+  };
+  const makeEl = () => ({
+    innerHTML: '',
+    textContent: '',
+    hidden: false,
+    disabled: false,
+    checked: false,
+    indeterminate: false,
+    dataset: {},
+    style: {},
+    classList: { toggle() {}, add() {}, remove() {} },
+    addEventListener() {},
+    setAttribute() {},
+    querySelector() { return makeEl(); },
+    querySelectorAll() { return []; },
+    append() {},
+    appendChild() {}
+  });
+  globalThis.document = {
+    createElement: () => makeEl(),
+    querySelector: () => null,
+    addEventListener() {},
+    removeEventListener() {},
+    body: { append() {}, appendChild() {} }
+  };
+  try {
+    const { createHighlightsView } = await import('../src/options/highlights-view.js');
+    const { createBookmarksView } = await import('../src/options/bookmarks-view.js');
+
+    const rpcs = [];
+    let drawerOpen = false;
+    let closeCalls = 0;
+    const sharedDrawer = {
+      innerHTML: '',
+      onclick: null,
+      querySelector(sel) {
+        if (sel === '#editForm') return { onsubmit: null, elements: { tags: { value: '' }, note: { value: '' } } };
+        if (sel === '[data-action="delete-one"]') return { onclick: null };
+        if (sel === '[data-action="export-one"]') return { onclick: null };
+        return null;
+      },
+      querySelectorAll() { return []; }
+    };
+    const state = {
+      articles: {
+        article_1: { id: 'article_1', title: 'Article 1', canonicalUrl: 'https://x.com/a/status/1', url: 'https://x.com/a/status/1' }
+      },
+      bookmarks: {
+        article_1: { id: 'article_1', title: 'Article 1', markdown: 'Body', tags: [], note: '', capturedAt: '2026-10-01T00:00:00Z' }
+      },
+      highlights: {
+        hl_1: { id: 'hl_1', articleId: 'article_1', text: 'Saved quote', tags: [], note: '', createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z' }
+      }
+    };
+    const ctx = {
+      state,
+      ai: { configured: false },
+      dirty: false,
+      toast() {},
+      guard: fn => fn,
+      confirmDiscard: () => true,
+      openDrawer(html) {
+        sharedDrawer.innerHTML = html;
+        drawerOpen = true;
+        return sharedDrawer;
+      },
+      isDrawerOpen: () => drawerOpen,
+      closeDrawer() {
+        drawerOpen = false;
+        closeCalls++;
+      },
+      async reload() {},
+      async rpc(action, payload) {
+        rpcs.push({ action, payload });
+        return {};
+      }
+    };
+
+    const makeContainer = () => {
+      const ids = {
+        list: makeEl(),
+        subtitle: makeEl(),
+        selectAll: makeEl(),
+        selectionBar: makeEl(),
+        selectionCount: makeEl(),
+        search: makeEl(),
+        tagFilter: makeEl(),
+        exportMenu: makeEl(),
+        exportLabel: makeEl()
+      };
+      return {
+        innerHTML: '',
+        onclick: null,
+        onchange: null,
+        oninput: null,
+        querySelector(sel) {
+          const id = sel.startsWith('#') ? sel.slice(1) : '';
+          return ids[id] || makeEl();
+        },
+        querySelectorAll() { return []; }
+      };
+    };
+
+    const bookmarksView = createBookmarksView(ctx);
+    const highlightsView = createHighlightsView(ctx);
+
+    // 1. Open bookmark drawer (binds sharedDrawer.onclick), then open highlight drawer on the same drawer element.
+    bookmarksView.render(makeContainer());
+    bookmarksView.open('article_1');
+    assert.equal(typeof sharedDrawer.onclick, 'function');
+
+    const hlMain = makeContainer();
+    highlightsView.render(hlMain);
+    await hlMain.onclick({ target: { closest() { return { dataset: { open: 'hl_1' } }; } } });
+    assert.equal(drawerOpen, true);
+
+    // Clicking delete-one in the highlight drawer must NOT invoke bookmark deletion via stale sharedDrawer.onclick.
+    await sharedDrawer.onclick?.({ target: { closest() { return { dataset: { action: 'delete-one' } }; } } });
+    assert.ok(
+      !rpcs.some((r) => r.action === 'library:delete' && r.payload?.type === 'bookmark'),
+      'Highlight drawer delete-one must never fire stale bookmark drawer handler'
+    );
+
+    // 2. External deletion while highlight drawer is open must close the drawer on re-render.
+    await hlMain.onclick({ target: { closest() { return { dataset: { open: 'hl_1' } }; } } });
+    assert.equal(drawerOpen, true);
+    delete state.highlights.hl_1;
+    const closesBefore = closeCalls;
+    highlightsView.render(hlMain);
+    assert.equal(drawerOpen, false, 'Highlight view must close zombie drawer when open highlight disappears');
+    assert.equal(closeCalls, closesBefore + 1);
+
+    // 3. External deletion while bookmark drawer is open must close the drawer on re-render.
+    const bmMain = makeContainer();
+    bookmarksView.render(bmMain);
+    bookmarksView.open('article_1');
+    assert.equal(drawerOpen, true);
+    delete state.bookmarks.article_1;
+    const bmClosesBefore = closeCalls;
+    bookmarksView.render(bmMain);
+    assert.equal(drawerOpen, false, 'Bookmarks view must close zombie drawer when open bookmark disappears');
+    assert.equal(closeCalls, bmClosesBefore + 1);
+  } finally {
+    globalThis.document = prevDocument;
+    globalThis.window = prevWindow;
+    globalThis.confirm = prevConfirm;
   }
 });

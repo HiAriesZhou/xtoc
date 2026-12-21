@@ -263,6 +263,44 @@ async function readSeed() {
   }
 }
 
+const xHandleFromUrl = (rawUrl) => {
+  try {
+    const match = new URL(rawUrl).pathname.match(/^\/([A-Za-z0-9_]{1,15})\/(?:status|article)\/\d+(?:\/|$)/i);
+    return match ? match[1].toLowerCase() : '';
+  } catch {
+    return '';
+  }
+};
+
+const isXFocusArticleUrl = (rawUrl) => {
+  try {
+    return /^\/([A-Za-z0-9_]{1,15})\/article\/\d+(?:\/|$)/i.test(new URL(rawUrl).pathname);
+  } catch {
+    return false;
+  }
+};
+
+function canEditHighlightFromSender(senderUrl, existing, article, claimedArticleId) {
+  const pageArticleId = contentId(senderUrl);
+  if (existing.articleId === pageArticleId) return true;
+  for (const url of [existing.pageUrl, article?.url, article?.canonicalUrl]) {
+    if (url && contentId(url) === pageArticleId) return true;
+  }
+  // X Focus mode (/user/article/<articleId>) can resolve to a canonical /user/status/<statusId>.
+  // Allow editing only when the sender is a Focus-mode article tab for the same author and claims the matching articleId.
+  if (isXFocusArticleUrl(senderUrl) && claimedArticleId === existing.articleId) {
+    const senderHandle = xHandleFromUrl(senderUrl);
+    const knownHandles = [
+      String(article?.authorHandle || '').replace(/^@/, '').trim().toLowerCase(),
+      xHandleFromUrl(article?.canonicalUrl),
+      xHandleFromUrl(article?.url),
+      xHandleFromUrl(existing.pageUrl)
+    ].filter(Boolean);
+    if (senderHandle && knownHandles.includes(senderHandle)) return true;
+  }
+  return false;
+}
+
 async function dispatch(message, sender) {
   const { action, payload = {} } = message;
   if (action === 'app:open') {
@@ -296,11 +334,13 @@ async function dispatch(message, sender) {
   }
   if (action === 'highlights:edit' || action === 'highlights:delete') {
     if (!fromXPage(sender) || !validId(payload.id)) throw new Error('Not allowed.');
-    const pageArticleId = contentId(sender.url);
     return transaction((state) => {
       const existing = state.highlights[payload.id];
       if (!existing) throw new Error('This item no longer exists.');
-      if (existing.articleId !== pageArticleId) throw new Error('Not allowed.');
+      const article = state.articles[existing.articleId];
+      if (!canEditHighlightFromSender(sender.url, existing, article, payload.articleId)) {
+        throw new Error('Not allowed.');
+      }
       if (action === 'highlights:edit') {
         mutate(state, 'edit', {
           type: 'highlight',
