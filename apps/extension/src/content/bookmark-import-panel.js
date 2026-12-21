@@ -224,7 +224,7 @@ export function initBookmarkImport() {
         // Keep the first reason: later failures in one run usually repeat it.
         if (!state.lastError) {
           state.lastError = error.message;
-          console.warn('XTOC bookmark import skipped a post:', error);
+          console.warn('[XIndex] Bookmark import skipped a post:', error);
         }
         if (/save locally/i.test(error.message)) return { found, matched, storageFull: true };
       }

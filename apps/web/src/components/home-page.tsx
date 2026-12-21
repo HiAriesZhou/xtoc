@@ -273,7 +273,7 @@ export function HomePage() {
         <section className="xi-cta-band">
           <div className="xi-container xi-cta-inner">
             <div>
-              <h2>Read long X articles without losing your place.</h2>
+              <h2>Read long on X. Keep what matters.</h2>
               <p>Install XIndex for desktop Chrome, or read the short guide first.</p>
             </div>
             <div className="xi-cta-actions">
