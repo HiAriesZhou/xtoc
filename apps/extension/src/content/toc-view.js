@@ -23,9 +23,15 @@ export function escapeTocHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function renderHighlightBadge(count) {
+  if (!count || count < 1) return '';
+  const label = `${count} ${count === 1 ? 'highlight' : 'highlights'}`;
+  return `<span class="toc-hl" aria-label="${label}" title="${label}"><span class="toc-hl-dot" aria-hidden="true"></span>${count > 1 ? `<span class="toc-hl-count">${count}</span>` : ''}</span>`;
+}
+
 // Every row is one line (the label truncates with an ellipsis), so the bold
 // current section never changes a row's height. The title shows the full text.
-export function renderTocList(toc) {
+export function renderTocList(toc, { highlightCounts = [] } = {}) {
   if (!toc || toc.length === 0) {
     return '<div class="toc-empty">No sections found</div>';
   }
@@ -36,13 +42,45 @@ export function renderTocList(toc) {
         .map(
           (item, index) => `
         <li class="toc-row level-${item.level}">
-          <button class="toc-item" type="button" data-index="${index}" title="${escapeTocHtml(item.text)}"><span class="toc-label">${escapeTocHtml(item.text)}</span></button>
+          <button class="toc-item" type="button" data-index="${index}" title="${escapeTocHtml(item.text)}"><span class="toc-label">${escapeTocHtml(item.text)}</span>${renderHighlightBadge(highlightCounts[index] || 0)}</button>
         </li>
       `
         )
         .join('')}
     </ul>
   `;
+}
+
+// Updates highlight dots in place without resetting scroll or focus.
+export function applyTocHighlightCounts(root, highlightCounts = []) {
+  if (!root) return;
+  root.querySelectorAll('.toc-item').forEach((item, index) => {
+    const count = highlightCounts[index] || 0;
+    const existing = item.querySelector('.toc-hl');
+    if (count < 1) {
+      existing?.remove();
+      return;
+    }
+    const label = `${count} ${count === 1 ? 'highlight' : 'highlights'}`;
+    if (existing) {
+      existing.setAttribute('aria-label', label);
+      existing.setAttribute('title', label);
+      const countEl = existing.querySelector('.toc-hl-count');
+      if (count > 1) {
+        if (countEl) countEl.textContent = String(count);
+        else {
+          const span = document.createElement('span');
+          span.className = 'toc-hl-count';
+          span.textContent = String(count);
+          existing.appendChild(span);
+        }
+      } else {
+        countEl?.remove();
+      }
+      return;
+    }
+    item.insertAdjacentHTML('beforeend', renderHighlightBadge(count));
+  });
 }
 
 // Highlights item `index` and scrolls it into view inside `scroller` only, so

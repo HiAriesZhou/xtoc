@@ -140,7 +140,9 @@ export const INLINE_TOC_STYLES = `
   .toc-row { margin: 0; }
 
   .toc-item {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     width: 100%;
     padding: 7px 16px;
     color: var(--xtoc-muted);
@@ -163,10 +165,35 @@ export const INLINE_TOC_STYLES = `
 
   /* One line per row: long titles end in an ellipsis instead of wrapping. */
   .toc-label {
+    flex: 1;
+    min-width: 0;
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .toc-hl {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    color: var(--xtoc-muted);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .toc-hl-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: rgb(217, 155, 0);
+  }
+
+  :host([data-theme="dark"]) .toc-hl-dot {
+    background: rgb(255, 212, 0);
   }
 
   .level-1 .toc-item { padding-left: 16px; }

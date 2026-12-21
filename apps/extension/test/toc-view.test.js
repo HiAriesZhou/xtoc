@@ -17,3 +17,23 @@ test('contents rows carry the full escaped title for the truncated single-line l
 test('an empty contents list says so', () => {
   assert.match(renderTocList([]), /No sections found/);
 });
+
+test('contents rows render highlight dot for 1 highlight and count for multiple', () => {
+  const html = renderTocList(
+    [
+      { id: 't', text: 'Title', level: 1 },
+      { id: 's1', text: 'First section', level: 2 },
+      { id: 's2', text: 'Second section', level: 2 }
+    ],
+    { highlightCounts: [0, 1, 3] }
+  );
+  assert.doesNotMatch(html, /data-index="0"[^>]*>.*toc-hl/);
+  assert.match(
+    html,
+    /data-index="1"[^>]*>.*<span class="toc-hl" aria-label="1 highlight" title="1 highlight"><span class="toc-hl-dot" aria-hidden="true"><\/span><\/span><\/button>/
+  );
+  assert.match(
+    html,
+    /data-index="2"[^>]*>.*<span class="toc-hl" aria-label="3 highlights" title="3 highlights"><span class="toc-hl-dot" aria-hidden="true"><\/span><span class="toc-hl-count">3<\/span><\/span><\/button>/
+  );
+});

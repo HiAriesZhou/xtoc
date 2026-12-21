@@ -1,6 +1,7 @@
 // Content script entry on x.com / twitter.com: wires the TOC panel, the
 // selection highlight flow and the bookmark import, and handles popup messages.
 import { areTocEntriesEqual, clampScrollTarget } from './navigation-utils.js';
+import { countHighlightsBySection } from './reading-map-utils.js';
 import {
   isExtensionContextAvailable,
   isExtensionContextError,
@@ -12,6 +13,7 @@ import { INLINE_TOC_ID, InlineToc } from './toc-inline.js';
 import { TOC_PREFS_KEY, normalizeTocPrefs } from '../library/toc-prefs.js';
 import {
   destroyHighlightFeature,
+  getHighlightMarkTops,
   handleHighlightRouteChange,
   initHighlightFeature,
   refreshHighlights
@@ -45,16 +47,28 @@ function refreshTOC() {
   return toc;
 }
 
+function computeHighlightCounts() {
+  if (!headerElements.length) return [];
+  const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+  const headerTops = headerElements.map((header) =>
+    header.element ? Math.round(header.element.getBoundingClientRect().top + scrollTop) : Number.POSITIVE_INFINITY
+  );
+  return countHighlightsBySection(headerTops, getHighlightMarkTops());
+}
+
 // The inline contents follows the page: it appears on articles with sections,
 // moves with X's layout and steps aside while the floating panel is open.
 function syncInlineToc() {
   if (!active || !inlineToc) return;
+  const highlightCounts = computeHighlightCounts();
   inlineToc.update({
     toc: tocData,
     pageKind: getPageKind(),
     prefs: tocPrefs,
-    poppedOut: Boolean(tocPanel?.isVisible)
+    poppedOut: Boolean(tocPanel?.isVisible),
+    highlightCounts
   });
+  tocPanel?.setHighlightCounts(highlightCounts);
 }
 
 // Writes only the changed fields over the stored value, so a change made in
@@ -104,7 +118,7 @@ function handleResize() {
 
 function showFloatingPanel() {
   refreshTOC();
-  tocPanel.show(tocData);
+  tocPanel.show(tocData, computeHighlightCounts());
   tocPanel.persistLocalState({ tocPanelVisible: true });
   tocPanel.focusCurrent();
 }
@@ -166,7 +180,7 @@ async function init() {
     onHide: () => saveTocPrefs({ autoShow: false }),
     onSettled: syncInlineToc
   });
-  initHighlightFeature({ getTocTitle: tocTitle });
+  initHighlightFeature({ getTocTitle: tocTitle, onHighlightsChange: syncInlineToc });
 
   // Check if panel was visible before
   const storage = await chrome.storage.local.get(['tocPanelVisible', TOC_PREFS_KEY]);
@@ -176,7 +190,7 @@ async function init() {
   window.addEventListener('resize', handleResize);
   syncInlineToc();
   if (storage.tocPanelVisible && tocData.length > 0) {
-    tocPanel.show(tocData);
+    tocPanel.show(tocData, computeHighlightCounts());
   }
 
   // Watch for dynamic content (SPA navigation)
@@ -189,7 +203,7 @@ async function init() {
       const nextToc = refreshTOC();
       const tocChanged = !areTocEntriesEqual(previous, nextToc);
       if (tocPanel.isVisible && tocChanged) {
-        tocPanel.show(nextToc);
+        tocPanel.show(nextToc, computeHighlightCounts());
       }
       syncInlineToc();
       refreshHighlights();
@@ -236,11 +250,12 @@ function handleMessage(message, sender, sendResponse) {
     sendResponse({ success: true });
   } else if (message.action === 'togglePanel') {
     refreshTOC();
+    tocPanel.setHighlightCounts(computeHighlightCounts());
     tocPanel.toggle(tocData);
     sendResponse({ isVisible: tocPanel.isVisible });
   } else if (message.action === 'showPanel') {
     refreshTOC();
-    tocPanel.show(tocData);
+    tocPanel.show(tocData, computeHighlightCounts());
     sendResponse({ isVisible: true });
   } else if (message.action === 'hidePanel') {
     tocPanel.hide();
@@ -287,6 +302,8 @@ function teardown() {
 const STALE_ELEMENT_IDS = [
   'twitter-toc-panel',
   'xtoc-highlight-button',
+  'xtoc-highlight-popover',
+  'xtoc-jump-notice',
   'xtoc-save-excerpt-button',
   'xtoc-library-capture',
   INLINE_TOC_ID
