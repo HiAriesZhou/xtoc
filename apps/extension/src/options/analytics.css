@@ -191,3 +191,7 @@
 .a-sync-wrap .a-sync { margin: 0 0 var(--xtoc-space-3); }
 .data-link { display: inline-flex; align-items: center; gap: var(--xtoc-space-2); margin-bottom: var(--xtoc-space-3); font-size: var(--xtoc-text-sm); }
 .a-sync-wrap .is-error { flex-basis: 100%; }
+.a-empty-card { display: grid; justify-items: center; gap: var(--xtoc-space-4); }
+.a-empty-card .empty { width: 100%; padding-bottom: var(--xtoc-space-6); }
+.a-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--xtoc-space-3); }
+.a-sample-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--xtoc-space-3); padding: var(--xtoc-space-3) var(--xtoc-space-4); border: 1px solid var(--xtoc-border); border-radius: var(--xtoc-radius-control); background: var(--xtoc-surface-muted); font-size: var(--xtoc-text-sm); color: var(--xtoc-text); }

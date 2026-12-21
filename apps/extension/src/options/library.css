@@ -139,7 +139,20 @@
 }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 14px var(--xtoc-space-4) 14px var(--xtoc-space-5); border-bottom: 1px solid var(--xtoc-border); }
 .drawer-body { display: grid; flex: 1; align-content: start; gap: 18px; padding: var(--xtoc-space-5); overflow-y: auto; }
-.drawer-foot { display: flex; justify-content: space-between; gap: var(--xtoc-space-2); padding: var(--xtoc-space-3) var(--xtoc-space-4); border-top: 1px solid var(--xtoc-border); }
+.drawer-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--xtoc-space-2); padding: var(--xtoc-space-3) var(--xtoc-space-4); border-top: 1px solid var(--xtoc-border); }
+.drawer-foot-actions { display: flex; align-items: center; gap: var(--xtoc-space-2); }
+.badge-hl { background: var(--xtoc-accent-tint); color: var(--xtoc-accent); }
+.drawer-highlights { display: grid; gap: var(--xtoc-space-2); }
+.drawer-hl-list { display: grid; gap: var(--xtoc-space-2); }
+.drawer-hl-item { display: grid; gap: 6px; padding: var(--xtoc-space-3); border: 1px solid var(--xtoc-border); border-radius: var(--xtoc-radius-control); background: var(--xtoc-surface-muted); }
+.drawer-hl-quote { margin: 0; font-size: var(--xtoc-text-sm); line-height: 1.45; color: var(--xtoc-text); overflow-wrap: anywhere; }
+.drawer-hl-note { margin: 0; font-size: var(--xtoc-text-xs); color: var(--xtoc-text-muted); overflow-wrap: anywhere; }
+.drawer-hl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--xtoc-space-2); font-size: var(--xtoc-text-xs); color: var(--xtoc-text-muted); }
+.drawer-hl-jump { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-weight: 600; color: var(--xtoc-accent); text-decoration: none; }
+.drawer-hl-jump:hover { text-decoration: underline; }
+.linked-bookmark { display: grid; gap: var(--xtoc-space-2); padding: var(--xtoc-space-3); border: 1px solid var(--xtoc-border); border-radius: var(--xtoc-radius-control); background: var(--xtoc-surface-muted); }
+.linked-bookmark-head { display: flex; align-items: center; justify-content: space-between; gap: var(--xtoc-space-2); }
+.linked-bookmark-text { margin: 0; font-size: var(--xtoc-text-xs); color: var(--xtoc-text-muted); line-height: 1.45; }
 .drawer-title { margin-bottom: var(--xtoc-space-1); font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
 .drawer-title a { color: inherit; }
 .drawer-title a:hover { color: var(--xtoc-accent); text-decoration: none; }
