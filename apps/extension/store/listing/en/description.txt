@@ -1,26 +1,28 @@
-Long X/Twitter articles are easier to follow when their structure stays visible, and worth keeping when you find them. Open a long-form article and its table of contents is already there: a quiet module in X's right column that looks like part of X. XTOC also keeps the posts, articles and highlights you save in a local library.
+XIndex (formerly XTOC) is a local-first reading companion for X/Twitter. Open a long-form article and its table of contents is already there: a quiet module in X's right column that tracks your current section and marks which sections contain your highlights. Highlight passages directly on the page, save posts and bookmarks locally, and export clean Markdown to Obsidian.
 
 Read
-• Contents appear on their own: open a long-form article and its sections show at the top of X's right column, with nothing to click or pin
-• Looks like part of X: the module uses X's own module style, follows your Default or Lights out theme, and takes X's font and the accent color you chose
+• Reading map appears on its own: open a long-form article and its sections show at the top of X's right column, with nothing to click or pin
+• Section highlight indicators: headings with saved highlights show a subtle amber dot (and count when a section has more than one), turning the contents into a map of your notes
+• Looks like part of X: the module uses X's own module style, follows your Default or Lights out theme, and takes X's font and accent color
 • Stays out of the way: muted text, one line per heading, and only the current section highlighted. It never covers the article and stays in view while you read
-• Jump to any section and follow your current section as you scroll
 • Collapse it to one line, hide it on articles from its menu (turn it back on from the toolbar popup or Settings), or pop it out as a floating panel you can move and resize
 • In X's Focus mode, the contents sit in the space beside the article
 
-Save
-• Select a passage and click "highlight" to color it in the article and keep it with its source and surrounding context
-• Save the post or article you are reading from the toolbar button
-• Import your X bookmarks from X's Bookmarks page in one click; XTOC only reads what the page loads and never changes your X bookmarks
+Highlight and save
+• Select a passage and click "Highlight" to mark it directly in the article and store it locally with its source and surrounding context; highlights return when you reopen the article
+• Click any saved highlight on the page to edit its note, jump straight to it in Library, or remove it without leaving the article
+• Click "Open at highlight" from Library to return to the original article and scroll straight to that passage
+• Save the post or article you are reading from the toolbar button, or import your X bookmarks from X's Bookmarks page in one click; XIndex only reads what the page loads and never changes your X bookmarks
 
 Organize and export
-• Library with two views: Highlights and Bookmarks
+• Local Library with Bookmarks and Highlights views
+• Unified article detail view: open any saved bookmark to inspect its full text, tags, notes, and all linked highlights for that article in one place, and export that single article as Markdown
 • Search, filter by tag, add tags and notes, select and delete
-• Export as Obsidian-style Markdown (one note per post or article, with properties, tags and quoted highlights), or export highlights as JSON
+• Export as Obsidian-style Markdown (one note per post or article, with unified YAML properties, tags and quoted highlights), or export highlights as JSON
 
-Your own X Analytics
-• For an X Premium account: a local reading of the analytics X already shows you, including trends, posts, replies and audience. It does not measure how you use XTOC
-• Sync from X opens X's analytics pages in a background tab in this browser, where you are signed in. XTOC keeps the responses X returns and closes that tab. It does not send its own requests and needs no API key
+Opt-in local X Analytics (for X Premium accounts)
+• Optional module tucked out of the way until you connect: preview with local sample data first, or sync your own X Analytics when you want trends, posts, replies and audience breakdowns. It does not measure how you use XIndex
+• Sync from X opens X's analytics pages in a background tab in this browser, where you are signed in. XIndex keeps the responses X returns and closes that tab. It does not send its own requests and needs no API key
 • If sync stops working, import the account and content CSVs exported from X Analytics
 • Manual unless you opt in to a daily sync when you visit X, or a background update every six hours. Existing choices are not upgraded
 • History stays on this device. Highlight exports do not include it, and you can delete one account from Analytics
@@ -31,8 +33,8 @@ Optional AI (off by default)
 • The key is kept for the browser session, or, if you choose, encrypted on this device. It is never synced or exported
 
 Privacy
-Highlights, bookmarks, tags, notes, settings and your own X Analytics history are stored locally in your browser. XTOC has no account, no telemetry and no cloud storage. Exports are created only when you request them.
+Highlights, bookmarks, tags, notes, settings and your own X Analytics history are stored locally in your browser. XIndex has no account, no telemetry and no cloud storage. Exports are created only when you request them.
 
 Works on x.com and twitter.com. The table of contents depends on headings being present in the article. It appears on its own for articles with at least two sections when X shows its right column, or in Focus mode when there is room beside the article; otherwise open it from the toolbar. Bookmark import saves the text X shows in the list, which may be a preview of a long post.
 
-XTOC is an independent extension and is not affiliated with X Corp.
+XIndex is an independent extension and is not affiliated with X Corp.

@@ -108,7 +108,7 @@ export function createAnalyticsRepository({ storage, indexedDB = globalThis.inde
     const completion = done(tx);
     try {
       const existing = await request(tx.objectStore('accounts').get(id));
-      if (!existing && await request(tx.objectStore('accounts').count()) >= 10) throw new Error('XTOC keeps analytics for up to 10 X accounts. Delete one in Analytics first.');
+      if (!existing && await request(tx.objectStore('accounts').count()) >= 10) throw new Error('XIndex keeps analytics for up to 10 X accounts. Delete one in Analytics first.');
       const meta = existing || { id, counts: {} };
       // Reduce only affected records; historical size never multiplies a write.
       const current = { ...meta };

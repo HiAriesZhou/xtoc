@@ -3,7 +3,7 @@
 // content dates have no time of day, so those posts are marked dayOnly.
 const MAX_TEXT = 1000;
 const MAX_ROWS = 5000;
-const NO_ROWS = 'No rows could be read. XTOC reads X’s English-format dates such as “Sat, Oct 24, 2026”.';
+const NO_ROWS = 'No rows could be read. XIndex reads X’s English-format dates such as “Sat, Oct 24, 2026”.';
 
 // RFC 4180-style rows: quoted fields, "" escapes, newlines inside quotes.
 export function parseCsvRows(text) {

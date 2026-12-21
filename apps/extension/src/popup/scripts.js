@@ -29,7 +29,7 @@ function entryLink(page, label) {
   return `<a class="section-link" href="../${page}/index.html" data-page="${page}">${label}${icon('arrow')}</a>`;
 }
 function renderHeader() {
-  return `<header class="header"><div class="brand"><img src="${brandIconUrl()}" alt="" width="24" height="24">XTOC</div><a class="icon-btn" href="../settings/index.html" data-page="settings" aria-label="Settings" title="Settings">${icon('settings')}</a></header>`;
+  return `<header class="header"><div class="brand"><img src="${brandIconUrl()}" alt="" width="24" height="24">XIndex</div><a class="icon-btn" href="../settings/index.html" data-page="settings" aria-label="Settings" title="Settings">${icon('settings')}</a></header>`;
 }
 function summaryFallback(message) {
   return `<section class="home-section">${entryLink('library', 'Library')}</section><section class="home-section">${entryLink('analytics', 'Analytics')}<p class="muted-line" role="status">${message}</p></section>`;

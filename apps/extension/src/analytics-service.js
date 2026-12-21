@@ -98,7 +98,7 @@ export function createAnalyticsService({
       const byHandle = csv.profile?.handle && accounts.find(a => a.handle?.toLowerCase() === csv.profile.handle.toLowerCase());
       if (csv.profile?.handle && !byHandle) throw new Error(`This file is for @${csv.profile.handle}. Sync that account from X first, then import it.`);
       const chosen = byHandle?.id || accounts.find(a => a.id === payload.accountId)?.id || (accounts.length === 1 ? accounts[0].id : '');
-      if (!chosen) throw new Error('Sync from X once first, so XTOC knows which account this file belongs to.');
+      if (!chosen) throw new Error('Sync from X once first, so XIndex knows which account this file belongs to.');
       const parsed = csv.kind === 'content' ? { operation: OPERATIONS.content, accountId: chosen, posts: csv.posts, profile: byHandle || {} }
         : { operation: OPERATIONS.overviewDaily, accountId: chosen, days: csv.days };
       await repository.apply(parsed, { now: now(), source: 'csv' });

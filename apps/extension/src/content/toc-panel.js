@@ -62,7 +62,7 @@ export class TOCPanel {
     this.panel.id = 'twitter-toc-panel';
     this.panel.className = 'twitter-toc-panel';
     this.panel.setAttribute('role', 'complementary');
-    this.panel.setAttribute('aria-label', 'XTOC article contents');
+    this.panel.setAttribute('aria-label', 'XIndex article contents');
     this.panel.style.cssText = `
       position: fixed;
       z-index: 999999;
@@ -98,7 +98,7 @@ export class TOCPanel {
           <circle cx="15" cy="18" r="1.5"/>
         </svg>
       </span>
-      <span class="panel-title"><span class="panel-brand">XTOC</span><span class="panel-title-separator" aria-hidden="true"> · </span>Contents</span>
+      <span class="panel-title"><span class="panel-brand">XIndex</span><span class="panel-title-separator" aria-hidden="true"> · </span>Contents</span>
       <span class="panel-actions">
         <button class="highlights-btn" type="button" title="Open highlights" aria-label="Open highlights">
           <svg class="panel-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -264,13 +264,13 @@ export class TOCPanel {
     const title = this.panel?.querySelector('.panel-title');
     const highlightsButton = this.panel?.querySelector('.highlights-btn');
     if (title) {
-      title.textContent = 'Reload page to reconnect XTOC';
+      title.textContent = 'Reload page to reconnect XIndex';
       title.classList.add('context-invalid');
     }
     if (highlightsButton) {
       highlightsButton.disabled = true;
-      highlightsButton.setAttribute('title', 'Reload this page to reconnect XTOC');
-      highlightsButton.setAttribute('aria-label', 'Reload this page to reconnect XTOC');
+      highlightsButton.setAttribute('title', 'Reload this page to reconnect XIndex');
+      highlightsButton.setAttribute('aria-label', 'Reload this page to reconnect XIndex');
     }
   }
 

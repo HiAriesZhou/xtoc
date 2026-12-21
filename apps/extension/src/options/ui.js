@@ -21,7 +21,7 @@ export function bookmarkDate(bookmark) {
   const posted = formatDate(bookmark.publishedAt);
   if (posted) return { text: posted, title: 'Posted on X' };
   const saved = formatDate(bookmark.capturedAt);
-  return saved ? { text: `Saved ${saved}`, title: 'Saved to XTOC' } : { text: '', title: '' };
+  return saved ? { text: `Saved ${saved}`, title: 'Saved to XIndex' } : { text: '', title: '' };
 }
 
 export const chips = (tags) =>

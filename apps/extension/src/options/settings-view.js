@@ -130,7 +130,7 @@ export function createSettingsView(ctx, { analyticsOnly = false } = {}) {
       main.querySelector('#contentsCard').remove(); main.querySelector('#aiCard').remove(); main.querySelector('#sampleData').remove();
     } else {
       main.querySelector('#analyticsCard').remove();
-      main.insertAdjacentHTML('beforeend', `<section class="card"><h2>About XTOC</h2><p class="subtle">Version ${chrome.runtime.getManifest().version}. Your library and analytics stay on this device. AI sends selected text or aggregates only when you request it.</p><a href="https://github.com/HiAriesZhou/xtoc" target="_blank" rel="noopener noreferrer">Help and source on GitHub</a></section>`);
+      main.insertAdjacentHTML('beforeend', `<section class="card"><h2>About XIndex</h2><p class="subtle">Version ${chrome.runtime.getManifest().version} (formerly XTOC). Your library and analytics stay on this device. AI sends selected text or aggregates only when you request it.</p><a href="https://github.com/HiAriesZhou/xtoc" target="_blank" rel="noopener noreferrer">Help and source on GitHub</a></section>`);
       createAISettings(ctx, main.querySelector('#aiCard'));
     }
     main.onclick = (event) => {

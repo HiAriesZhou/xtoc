@@ -38,7 +38,7 @@ let tocPrefs = normalizeTocPrefs();
 let resizeFrame = null;
 const pendingPrefWrites = new Set(); // this tab's writes, to skip their echoes
 
-const RECONNECT_MESSAGE = 'Reload this page to reconnect XTOC.';
+const RECONNECT_MESSAGE = 'Reload this page to reconnect XIndex.';
 
 function refreshTOC() {
   const { toc, headers } = extractTOC();

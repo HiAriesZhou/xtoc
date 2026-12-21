@@ -154,7 +154,7 @@ export function applyCapture(state, parsed, { now = Date.now(), accountHint = ''
   const id = parsed.accountId || accountHint;
   if (!validAccountId(id)) throw new Error('Could not tell which X account this data belongs to.');
   if (!state.accounts[id] && Object.keys(state.accounts).length >= MAX_ACCOUNTS)
-    throw new Error('XTOC keeps analytics for up to 10 X accounts. Delete one in Analytics first.');
+    throw new Error('XIndex keeps analytics for up to 10 X accounts. Delete one in Analytics first.');
   const current = state.accounts[id] || { id };
   return {
     ...state,

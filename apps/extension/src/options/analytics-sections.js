@@ -104,7 +104,7 @@ export function funnelCard(totals) {
     ['New follows', metricValue(totals, 'Follows')],
     ['Unfollows', metricValue(totals, 'Unfollows')]
   ].map(([name,value]) => `<div><dt>${name}</dt><dd>${format(value)}</dd></div>`).join('')}</dl>
-  <p class="hint">Separate account totals. XTOC cannot attribute a follow to a profile visit.</p>`);
+  <p class="hint">Separate account totals. XIndex cannot attribute a follow to a profile visit.</p>`);
 }
 
 const SORTS = [
@@ -312,7 +312,7 @@ export function aiCard(aiState, configured) {
     ? `<div class="suggestion"><p>${esc(aiState.result.summary)}</p>
         ${aiState.result.findings.length ? `<h3>Findings</h3><ul>${aiState.result.findings.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
         ${aiState.result.actions.length ? `<h3>Try next</h3><ul>${aiState.result.actions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}
-        <p class="hint">${esc(aiState.result.model || '')} · AI can be wrong; the numbers above are computed by XTOC.</p></div>`
+        <p class="hint">${esc(aiState.result.model || '')} · AI can be wrong; the numbers above are computed by XIndex.</p></div>`
     : '';
   return card('AI reading', `${result}<p class="hint">Optional. Sends only this period’s aggregate numbers to your AI provider: no post text, handles or notes.</p>`, { actions: button });
 }
@@ -370,7 +370,7 @@ export function postDrawer(account, post, detail = null) {
           curve.slice(-8).map((point) => ({ label: point.hours < 48 ? `${Math.round(point.hours)} h` : `${Math.round(point.hours / 24)} d`, value: point.impressions })),
           { kind: 'compact', valueLabel: 'impressions' }
         )}${life !== null ? `<p class="subtle">${esc(`Reached half of its impressions about ${life < 48 ? `${life.toFixed(1)} hours` : `${(life / 24).toFixed(1)} days`} after posting.`)}</p>` : ''}</div>`
-      : '<p class="hint">Growth appears after XTOC has synced this post more than once.</p>';
+      : '<p class="hint">Growth appears after XIndex has synced this post more than once.</p>';
   return `
     <header class="drawer-head"><span class="eyebrow">Post analytics</span>
       <button class="icon-btn icon-btn-md" type="button" aria-label="Close" data-tip="Close" data-action="close-drawer">${icon('close')}</button>

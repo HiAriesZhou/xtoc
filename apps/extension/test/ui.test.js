@@ -14,7 +14,7 @@ test('bookmarks show when the post was published, falling back to a labeled save
   const saved = bookmarkDate({ publishedAt: '', capturedAt: '2026-10-09T10:00:00Z' });
   assert.deepEqual(saved, {
     text: `Saved ${formatDate('2026-10-09T10:00:00Z')}`,
-    title: 'Saved to XTOC'
+    title: 'Saved to XIndex'
   });
   assert.deepEqual(bookmarkDate({}), { text: '', title: '' });
 });

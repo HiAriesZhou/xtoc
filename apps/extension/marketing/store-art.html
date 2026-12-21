@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>XTOC Store Assets</title>
+  <title>XIndex Store Assets</title>
   <style>
     :root {
       --ink: #111820;
@@ -301,14 +301,42 @@
     .contents-chevron { display: block; }
 
     .contents-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       overflow: hidden;
       padding: 7px 16px;
       color: var(--muted);
       font-size: 15px;
       font-weight: 500;
       line-height: 20px;
+    }
+
+    .contents-item-label {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .contents-hl {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #b45309;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .contents-hl-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #f59e0b;
+      flex: none;
     }
 
     .contents-item.active {
@@ -787,15 +815,15 @@
 <body>
   <section class="asset screenshot reading" aria-label="Store screenshot: reading">
     <div class="brand">
-      <img class="logo" src="../assets/brand/wordmark.svg" alt="XTOC">
+      <img class="logo" src="../assets/brand/wordmark.svg" alt="XIndex">
       <div>
-        <div class="brand-sub">Navigate & Highlight X Articles</div>
+        <div class="brand-sub">X Article Reader, Highlights &amp; Bookmarks</div>
       </div>
     </div>
 
     <div class="headline">
-      <h1>Keep your place in every long read.</h1>
-      <div class="lead">Pin the article structure beside the reading column, jump between sections, and stay focused.</div>
+      <h1>Read long on X.<br>Keep what matters.</h1>
+      <div class="lead">A quiet reading map in X's right column with section highlight dots and persistent in-place marks.</div>
     </div>
 
     <div class="stage">
@@ -812,9 +840,9 @@
             <div class="article-title">A field guide to durable product thinking</div>
             <div class="article-meta">Long-form article with headings and sections</div>
             <p class="article-copy">A long article is easier to finish when the section you are reading stays visible.</p>
-            <p class="article-copy marked">Keep a <mark>visible structure</mark> beside the reading column.<span class="save-button">highlight</span></p>
-            <p class="article-more">The contents sit beside the article and do not cover the text.</p>
-            <p class="article-more">Highlight a sentence once. The mark is still there when you come back.</p>
+            <p class="article-copy marked">Keep a <mark>visible structure</mark> beside the reading column.<span class="save-button">Highlight</span></p>
+            <p class="article-more">The contents sit beside the article and mark every section you highlighted.</p>
+            <p class="article-more">Click any highlight to add a note, jump to Library, or return straight to this line later.</p>
           </div>
           <aside class="contents-card" aria-label="Article contents">
             <div class="contents-head">
@@ -825,15 +853,15 @@
               <span class="contents-more" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>
             </div>
             <div class="contents-list">
-              <div class="contents-item">A field guide to durable product thinking</div>
-              <div class="contents-item active">1. Start with the reader</div>
-              <div class="contents-item">2. Make structure visible</div>
-              <div class="contents-item">3. Keep useful passages</div>
-              <div class="contents-item">4. Export reusable context</div>
-              <div class="contents-item later">5. Return to the same place</div>
-              <div class="contents-item later">6. Tag a passage locally</div>
-              <div class="contents-item later">7. Leave the original page intact</div>
-              <div class="contents-item later">8. Open the library later</div>
+              <div class="contents-item"><span class="contents-item-label">A field guide to durable product thinking</span></div>
+              <div class="contents-item active"><span class="contents-item-label">1. Start with the reader</span><span class="contents-hl"><span class="contents-hl-dot"></span>2</span></div>
+              <div class="contents-item"><span class="contents-item-label">2. Make structure visible</span><span class="contents-hl"><span class="contents-hl-dot"></span></span></div>
+              <div class="contents-item"><span class="contents-item-label">3. Keep useful passages</span></div>
+              <div class="contents-item"><span class="contents-item-label">4. Export reusable context</span><span class="contents-hl"><span class="contents-hl-dot"></span></span></div>
+              <div class="contents-item later"><span class="contents-item-label">5. Return to the same place</span></div>
+              <div class="contents-item later"><span class="contents-item-label">6. Tag a passage locally</span></div>
+              <div class="contents-item later"><span class="contents-item-label">7. Leave the original page intact</span></div>
+              <div class="contents-item later"><span class="contents-item-label">8. Open the library later</span></div>
             </div>
           </aside>
         </div>
@@ -843,53 +871,53 @@
 
   <section class="asset screenshot library-slide" aria-label="Store screenshot: bookmarks">
     <div class="brand">
-      <img class="logo" src="../assets/brand/wordmark.svg" alt="XTOC">
-      <div><div class="brand-sub">Navigate & Highlight X Articles</div></div>
+      <img class="logo" src="../assets/brand/wordmark.svg" alt="XIndex">
+      <div><div class="brand-sub">X Article Reader, Highlights &amp; Bookmarks</div></div>
     </div>
     <div class="headline">
-      <h1>Bookmarks that stay useful.</h1>
-      <div class="lead">Import your X bookmarks in one click, add tags and notes, and let optional AI suggest tags and a summary.</div>
+      <h1>One library for every save.</h1>
+      <div class="lead">Import X bookmarks in one click, inspect linked highlights inside each article, and add tags or notes.</div>
     </div>
-    <div class="shot-frame"><img src="ui/library-bookmarks.png" alt="XTOC Library showing bookmarks"></div>
+    <div class="shot-frame"><img src="ui/library-bookmarks.png" alt="XIndex Library showing bookmarks"></div>
   </section>
 
   <section class="asset screenshot export-slide" aria-label="Store screenshot: export">
     <div class="brand">
-      <img class="logo" src="../assets/brand/wordmark.svg" alt="XTOC">
-      <div><div class="brand-sub">Navigate & Highlight X Articles</div></div>
+      <img class="logo" src="../assets/brand/wordmark.svg" alt="XIndex">
+      <div><div class="brand-sub">X Article Reader, Highlights &amp; Bookmarks</div></div>
     </div>
     <div class="headline">
       <h1>Ready for Obsidian.</h1>
-      <div class="lead">Search and tag your highlights, then export Markdown notes with properties, tags and quoted passages, or JSON.</div>
+      <div class="lead">Jump back to any passage on X, or export clean Markdown notes with YAML properties and quoted highlights.</div>
     </div>
-    <div class="shot-frame"><img src="ui/library-clips-export.png" alt="XTOC Library highlights with the export menu open"></div>
+    <div class="shot-frame"><img src="ui/library-clips-export.png" alt="XIndex Library highlights with the export menu open"></div>
   </section>
 
   <section class="asset marquee" aria-label="Chrome Web Store marquee promo tile">
     <div class="layout">
       <div>
         <div class="brand">
-          <img class="logo" src="../assets/brand/wordmark.svg" alt="XTOC">
+          <img class="logo" src="../assets/brand/wordmark.svg" alt="XIndex">
           <div>
-            <div class="brand-sub">Navigate & Highlight X Articles</div>
+            <div class="brand-sub">X Article Reader, Highlights &amp; Bookmarks</div>
           </div>
         </div>
-        <h1>Save what you read on X.</h1>
-        <div class="lead">Navigate long articles, highlight passages, save posts, import bookmarks, and export to Obsidian. Everything stays on your device.</div>
+        <h1>Index what you read on X.</h1>
+        <div class="lead">Reading map with highlight markers, in-place notes, local bookmarks, and Obsidian export. Everything stays on your device.</div>
         <div class="feature-row">
-          <span class="feature-chip">Pinned TOC</span>
-          <span class="feature-chip">Bookmark import</span>
+          <span class="feature-chip">Reading map</span>
+          <span class="feature-chip">In-place highlights</span>
           <span class="feature-chip">Obsidian export</span>
           <span class="feature-chip">Local-first</span>
         </div>
       </div>
 
-      <div class="shot-frame"><img src="ui/library-bookmarks.png" alt="XTOC Library showing bookmarks"></div>
+      <div class="shot-frame"><img src="ui/library-bookmarks.png" alt="XIndex Library showing bookmarks"></div>
     </div>
   </section>
 
   <section class="asset small" aria-label="Chrome Web Store small promo tile">
-    <div class="brand"><img class="logo" src="../assets/brand/wordmark.svg" alt="XTOC"></div>
+    <div class="brand"><img class="logo" src="../assets/brand/wordmark.svg" alt="XIndex"></div>
     <h1>Read long.<br>Keep what<br>matters.</h1>
     <div class="small-outline" aria-hidden="true">
       <div class="small-outline-head"><i></i><i></i><i></i></div>
@@ -898,7 +926,7 @@
       <div class="small-outline-row"><i></i><b style="width: 43px"></b></div>
       <span class="small-bookmark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></span>
     </div>
-    <p class="small-sub">TOC, highlights &amp; bookmarks for X</p>
+    <p class="small-sub">Reading map, highlights &amp; bookmarks</p>
   </section>
 
   <script>
