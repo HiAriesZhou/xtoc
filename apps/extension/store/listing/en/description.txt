@@ -11,7 +11,7 @@ Read
 Highlight and save
 • Select a passage and click "Highlight" to mark it directly in the article and store it locally with its source and surrounding context; highlights return when you reopen the article
 • Click any saved highlight on the page to edit its note, jump straight to it in Library, or remove it without leaving the article
-• Click "Open at highlight" from Library to return to the original article and scroll straight to that passage
+• Open a highlight's article link from Library (or click "Jump" on a linked highlight in a saved bookmark) to return to the original article and scroll straight to that passage
 • Save the post or article you are reading from the toolbar button, or import your X bookmarks from X's Bookmarks page in one click; XIndex only reads what the page loads and never changes your X bookmarks
 
 Organize and export
