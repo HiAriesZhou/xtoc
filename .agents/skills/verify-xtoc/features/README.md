@@ -6,5 +6,5 @@ Primary surface: built Chrome extension, using the local HTTPS X fixture. Second
 | --- | --- | --- |
 | Select, highlight, reload, view highlight | [Highlights](clips.md) | `verify.cjs run` |
 | Popup headings and pinned panel | [Navigation](navigation.md) | Additional browser journey; not proven by clip run |
-| Edit, export, delete clips | [Library](library.md) | Additional browser journey; clip run proves rendering only |
-| Landing, video and navigation | [Website](website.md) | Additional browser journey; not extension proof |
+| Edit, export, delete highlights | [Library](library.md) | Additional browser journey; highlight run proves rendering only |
+| Landing, interactive workbench and navigation | [Website](website.md) | Additional browser journey; not extension proof |

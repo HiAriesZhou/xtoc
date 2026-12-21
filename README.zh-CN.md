@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  <strong>跳到想读的章节，留下值得记住的原句。</strong><br>
+  <strong>深读 X 长文，留住重要内容。</strong><br>
   面向 X/Twitter 长文的本地优先阅读伴侣：阅读地图、原地高亮、本地资料库与 Obsidian 导出（原 XTOC）。
 </p>
 
@@ -107,5 +107,3 @@ XIndex 仅维护和验证 Chrome。解压构建位于 `dist/chromium`，使用 M
 ## 许可证
 
 MIT，详见 [LICENSE](LICENSE)。
-
-弹框提供独立的 Library、Analytics 和 Settings 入口。Library 管理书签和高亮；Analytics 的 Data & Sync 管理账号、CSV 导入、同步和账号数据删除。弹框显示最近保存及七日账号摘要，目录在文章页面显示。

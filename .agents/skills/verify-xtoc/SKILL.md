@@ -1,9 +1,9 @@
 ---
 name: verify-xtoc
-description: Verify XTOC's unpacked Chrome extension on local X-shaped HTTPS fixture pages and its secondary apps/web landing surface. Use for browser behavior checks, regression evidence, and local verification after changes; distinguish fixture proof from authenticated x.com validation.
+description: Verify XIndex's (formerly XTOC) unpacked Chrome extension on local X-shaped HTTPS fixture pages and its secondary apps/web landing surface. Use for browser behavior checks, regression evidence, and local verification after changes; distinguish fixture proof from authenticated x.com validation.
 ---
 
-# Verify XTOC
+# Verify XIndex
 
 ## Launch
 
