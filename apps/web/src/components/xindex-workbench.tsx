@@ -160,27 +160,74 @@ export function XIndexWorkbench({
     setPopoverNote(hl.note);
   }, []);
 
+  useEffect(() => {
+    if (!popoverId) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPopoverId(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [popoverId]);
+
   const handleSelectionCheck = useCallback(() => {
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || !articleBodyRef.current) {
       setPendingSelection(null);
       return;
     }
-    const text = sel.toString().trim().replace(/\s+/g, " ");
-    if (text.length < 14 || text.length > 320) {
+    const text = sel.toString().trim();
+    if (text.length < 14 || text.length > 320 || text.includes("\n")) {
       setPendingSelection(null);
       return;
     }
     const anchorEl =
       sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode?.parentElement;
-    if (!anchorEl || !articleBodyRef.current.contains(anchorEl)) {
+    const focusEl =
+      sel.focusNode instanceof Element ? sel.focusNode : sel.focusNode?.parentElement;
+    if (
+      !anchorEl ||
+      !focusEl ||
+      !articleBodyRef.current.contains(anchorEl) ||
+      !articleBodyRef.current.contains(focusEl)
+    ) {
       setPendingSelection(null);
       return;
     }
-    const secEl = anchorEl.closest("[data-section-id]");
-    const sectionId = secEl?.getAttribute("data-section-id") ?? demoSections[0].id;
+    const anchorParagraph = anchorEl.closest("p");
+    const focusParagraph = focusEl.closest("p");
+    if (!anchorParagraph || anchorParagraph !== focusParagraph) {
+      setPendingSelection(null);
+      return;
+    }
+    const secEl = anchorParagraph.closest("[data-section-id]");
+    const sectionId = secEl?.getAttribute("data-section-id");
+    if (!sectionId) {
+      setPendingSelection(null);
+      return;
+    }
+    const paraText = anchorParagraph.textContent ?? "";
+    const start = paraText.indexOf(text);
+    if (start === -1) {
+      setPendingSelection(null);
+      return;
+    }
+    const end = start + text.length;
+    const overlapsExisting = articleHighlights
+      .filter((h) => h.sectionId === sectionId)
+      .some((h) => {
+        const hStart = paraText.indexOf(h.text);
+        if (hStart === -1) return false;
+        const hEnd = hStart + h.text.length;
+        return start < hEnd && end > hStart;
+      });
+    if (overlapsExisting) {
+      setPendingSelection(null);
+      return;
+    }
     setPendingSelection({ text, sectionId });
-  }, []);
+  }, [articleHighlights]);
 
   const savePendingHighlight = useCallback(() => {
     if (!pendingSelection) return;
@@ -711,7 +758,25 @@ export function XIndexWorkbench({
             </div>
 
             <div className="xi-hl-list">
-              {filteredHighlights.length === 0 ? (
+              {highlights.length === 0 ? (
+                <div className="xi-empty-box">
+                  <p>No sample highlights left.</p>
+                  <button
+                    type="button"
+                    className="xi-btn-ghost"
+                    onClick={() => {
+                      setHighlights(initialDemoHighlights);
+                      setQuery("");
+                      setPopoverId(null);
+                      setEditingId(null);
+                      showToast("Restored sample highlights.");
+                    }}
+                  >
+                    <RotateCcw aria-hidden="true" size={14} />
+                    <span>Reset sample highlights</span>
+                  </button>
+                </div>
+              ) : filteredHighlights.length === 0 ? (
                 <div className="xi-empty-box">
                   <p>No sample highlights match &ldquo;{query}&rdquo;.</p>
                   <button type="button" className="xi-btn-ghost" onClick={() => setQuery("")}>

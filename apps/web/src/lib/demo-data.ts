@@ -174,8 +174,33 @@ export const sampleAnalyticsPreview = {
   ],
 };
 
-function yamlQuote(value: string) {
-  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+function yamlScalar(value: string): string {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : JSON.stringify(value);
+}
+
+function obsidianTag(tag: string): string {
+  const cleaned = tag
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/[^\p{L}\p{N}_/-]/gu, "");
+  if (!cleaned) return "";
+  return /^\d+$/.test(cleaned) ? `tag-${cleaned}` : cleaned;
+}
+
+function callout(type: string, title: string, text: string): string {
+  return [
+    `> [!${type}]${title ? ` ${title}` : ""}`,
+    ...text.split("\n").map((line) => `> ${line}`),
+  ].join("\n");
+}
+
+function articleBodyMarkdown(bookmark: DemoBookmark): string {
+  if (bookmark.id === DEMO_ARTICLE_ID) {
+    return demoSections
+      .map((sec) => [`### ${sec.title}`, ...sec.paragraphs].join("\n\n"))
+      .join("\n\n");
+  }
+  return bookmark.summary;
 }
 
 export function buildObsidianMarkdown(
@@ -183,42 +208,55 @@ export function buildObsidianMarkdown(
   highlights: DemoHighlight[]
 ): string {
   const allTags = Array.from(
-    new Set([
-      ...bookmark.tags,
-      ...highlights.flatMap((h) => h.tags),
-    ])
+    new Set(
+      [...bookmark.tags, ...highlights.flatMap((h) => h.tags)]
+        .map(obsidianTag)
+        .filter(Boolean)
+    )
   );
-  const lines = [
-    "---",
-    `title: ${yamlQuote(bookmark.title)}`,
-    `author: ${yamlQuote(bookmark.authorHandle)}`,
-    `source: ${yamlQuote(bookmark.url)}`,
-    `published: ${bookmark.publishedAt}`,
-    `saved: ${bookmark.savedAt}`,
-    `type: ${bookmark.type}`,
-    `tags: [${allTags.map((t) => yamlQuote(t)).join(", ")}]`,
-    `xtoc_id: ${bookmark.id}`,
-    "---",
-    "",
-    `# ${bookmark.title}`,
-    "",
-    bookmark.summary,
+  const frontmatterEntries: Array<[string, string | string[]]> = [
+    ["title", bookmark.title],
+    ["source", bookmark.url],
+    ["author", bookmark.authorHandle],
+    ["published", bookmark.publishedAt],
+    ["saved", bookmark.savedAt],
+    ["type", `x-${bookmark.type}`],
+    ["tags", allTags],
+    ["xtoc_id", bookmark.id],
   ];
+  const frontmatter = [
+    "---",
+    ...frontmatterEntries
+      .filter(([, value]) => (Array.isArray(value) ? value.length > 0 : Boolean(value)))
+      .map(([key, value]) =>
+        Array.isArray(value)
+          ? `${key}:\n${value.map((item) => `  - ${JSON.stringify(item)}`).join("\n")}`
+          : `${key}: ${yamlScalar(value)}`
+      ),
+    "---",
+  ].join("\n");
+
+  const sections: string[] = [frontmatter];
+  if (bookmark.summary) {
+    sections.push(callout("summary", "AI summary", bookmark.summary));
+  }
+  sections.push(`## Content\n\n${articleBodyMarkdown(bookmark)}`);
 
   if (highlights.length > 0) {
-    lines.push("", "## Highlights", "");
-    for (const hl of highlights) {
-      lines.push(`> ${hl.text}`);
+    const renderedHighlights = highlights.map((hl) => {
+      const parts = [callout("quote", "", hl.text)];
+      const tags = Array.from(new Set(hl.tags.map(obsidianTag).filter(Boolean)));
+      if (tags.length > 0) {
+        parts.push(tags.map((t) => `#${t}`).join(" "));
+      }
       if (hl.note) {
-        lines.push(`- Note: ${hl.note}`);
+        parts.push(hl.note);
       }
-      if (hl.tags.length > 0) {
-        lines.push(`- Tags: ${hl.tags.map((t) => `#${t}`).join(" ")}`);
-      }
-      lines.push("");
-    }
+      return parts.join("\n\n");
+    });
+    sections.push(`## Highlights\n\n${renderedHighlights.join("\n\n")}`);
   }
-  return lines.join("\n").trimEnd() + "\n";
+  return `${sections.join("\n\n")}\n`;
 }
 
 export function buildJsonExport(
@@ -240,15 +278,30 @@ export function buildJsonExport(
         .filter((b) => (byArticle.get(b.id)?.length ?? 0) > 0)
         .map((b) => ({
           id: b.id,
-          title: b.title,
           url: b.url,
-          author: b.authorHandle,
+          canonicalUrl: b.url,
+          title: b.title,
+          authorName: b.authorName,
+          authorHandle: b.authorHandle,
+          publishedAt: `${b.publishedAt}T00:00:00.000Z`,
+          platform: "x.com",
+          createdAt: `${b.savedAt}T00:00:00.000Z`,
+          updatedAt: `${b.savedAt}T00:00:00.000Z`,
           excerpts: (byArticle.get(b.id) ?? []).map((h) => ({
             id: h.id,
             text: h.text,
+            contextBefore: "",
+            contextAfter: "",
+            pageUrl: b.url,
+            selectionLength: h.text.length,
+            createdAt: h.createdAt,
+            updatedAt: h.createdAt,
+            source: "x.com",
+            root: b.type === "article" ? "longform" : "tweet",
+            startOffset: null,
+            endOffset: null,
             tags: h.tags,
             note: h.note,
-            createdAt: h.createdAt,
           })),
         })),
     },
