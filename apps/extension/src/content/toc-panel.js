@@ -4,7 +4,13 @@ import {
   isExtensionContextAvailable,
   isExtensionContextError
 } from './page-utils.js';
-import { TocTracker, markActiveItem, renderTocList } from './toc-view.js';
+import {
+  TocTracker,
+  applyTocHighlightCounts,
+  markActiveItem,
+  renderTocList
+} from './toc-view.js';
+import { areHighlightCountsEqual } from './reading-map-utils.js';
 
 // TOC Panel Class - manages floating pinnable panel
 export class TOCPanel {
@@ -24,6 +30,7 @@ export class TOCPanel {
     this.layoutResizeObserver = null;
     this.layoutResizeFrame = null;
     this.layoutSignature = null;
+    this.highlightCounts = [];
     this.tracker = new TocTracker({ getHeaders, onChange: (index) => this.highlight(index) });
     this.handleResize = () => {
       this.syncCurtainHeight();
@@ -306,14 +313,15 @@ export class TOCPanel {
     this.persistLocalState({ tocPanelPosition: this.position });
   }
 
-  show(toc) {
+  show(toc, highlightCounts = this.highlightCounts) {
     if (!this.panel) {
       this.create();
     }
 
+    this.highlightCounts = [...highlightCounts];
     // Update TOC content
     const body = this.panel.querySelector('.toc-panel-body');
-    body.innerHTML = renderTocList(toc);
+    body.innerHTML = renderTocList(toc, { highlightCounts: this.highlightCounts });
     if (!this.hasSavedPosition) {
       const placement = this.getArticleSidePlacement();
       this.position = { x: placement.x, y: placement.y };
@@ -335,6 +343,12 @@ export class TOCPanel {
     });
     this.tracker.start();
     this.onVisibilityChange(true);
+  }
+
+  setHighlightCounts(highlightCounts = []) {
+    if (areHighlightCountsEqual(this.highlightCounts, highlightCounts)) return;
+    this.highlightCounts = [...highlightCounts];
+    if (this.panel) applyTocHighlightCounts(this.panel, this.highlightCounts);
   }
 
   getArticleSidePlacement() {

@@ -1,5 +1,6 @@
 import { libraryTabs } from './ui.js';
 import { highlightGroups } from '../library/model.js';
+import { buildHighlightJumpUrl } from '../library/highlight-link.js';
 import { highlightFiles, zipFiles } from '../library/obsidian.js';
 import { splitClipTagInput } from '../library/tags.js';
 import { filterExcerptGroups, getSelectionState } from './clip-utils.js';
@@ -152,6 +153,8 @@ export function createHighlightsView(ctx) {
     const article =
       highlightGroups(ctx.state).find((group) => group.article.id === clip.articleId)?.article || {};
     const url = article.canonicalUrl || article.url;
+    const jumpUrl = buildHighlightJumpUrl(url, clip.id);
+    const linkUrl = jumpUrl || url;
     const drawer = ctx.openDrawer(`
       <header class="drawer-head">
         <span class="eyebrow">Highlight</span>
@@ -159,7 +162,7 @@ export function createHighlightsView(ctx) {
       </header>
       <form class="drawer-body" id="editForm">
         <blockquote class="quote">${esc(clip.text)}</blockquote>
-        ${url ? `<a class="source" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(article.title || 'Untitled')}${icon('external', 13)}</a>` : ''}
+        ${linkUrl ? `<a class="source" href="${esc(linkUrl)}" target="_blank" rel="noopener noreferrer" title="${esc(jumpUrl ? 'Jump to this highlight on X' : 'Open on X')}">${esc(article.title || 'Untitled')}${icon('external', 13)}</a>` : ''}
         <label class="field"><span>Tags</span><input class="input" name="tags" value="${esc((clip.tags || []).join(', '))}" placeholder="Separate with commas"></label>
         <label class="field"><span>Note</span><textarea class="input" name="note" rows="6">${esc(clip.note || '')}</textarea></label>
       </form>

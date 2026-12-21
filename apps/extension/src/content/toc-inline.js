@@ -1,6 +1,7 @@
 // Quiet article contents that looks like part of X: a module at the top of X's
 // right column on article pages, or a card beside the Focus mode column.
 import { areTocEntriesEqual } from './navigation-utils.js';
+import { areHighlightCountsEqual } from './reading-map-utils.js';
 import { INLINE_TOC_STYLES } from './toc-inline-styles.js';
 import {
   chooseTocPlacement,
@@ -10,7 +11,12 @@ import {
   pickAccentColor,
   pickTocTheme
 } from './toc-placement.js';
-import { TocTracker, markActiveItem, renderTocList } from './toc-view.js';
+import {
+  TocTracker,
+  applyTocHighlightCounts,
+  markActiveItem,
+  renderTocList
+} from './toc-view.js';
 
 export const INLINE_TOC_ID = 'xtoc-inline-toc';
 
@@ -88,6 +94,7 @@ export class InlineToc {
     this.root = null;
     this.placement = 'none';
     this.toc = [];
+    this.highlightCounts = [];
     this.collapsed = false;
     this.hideTimer = null;
     this.accentSampled = false;
@@ -101,9 +108,9 @@ export class InlineToc {
     return Boolean(this.host?.isConnected);
   }
 
-  // state: { toc, pageKind, prefs: { autoShow, collapsed }, poppedOut }.
+  // state: { toc, pageKind, prefs: { autoShow, collapsed }, poppedOut, highlightCounts }.
   // Idempotent: runs after every page change, resize and preference change.
-  update({ toc, pageKind, prefs, poppedOut }) {
+  update({ toc, pageKind, prefs, poppedOut, highlightCounts = this.highlightCounts }) {
     // The hide notice stays for its few seconds unless the reader leaves the article.
     if (this.hideTimer) {
       if (pageKind === 'article') return;
@@ -127,7 +134,13 @@ export class InlineToc {
 
     if (!this.host) this.create();
     const tocChanged = !areTocEntriesEqual(this.toc, toc);
-    if (tocChanged || !this.root.querySelector('.card')) this.renderCard(toc);
+    const countsChanged = !areHighlightCountsEqual(this.highlightCounts, highlightCounts);
+    if (tocChanged || !this.root.querySelector('.card')) {
+      this.renderCard(toc, highlightCounts);
+    } else if (countsChanged) {
+      this.highlightCounts = [...highlightCounts];
+      applyTocHighlightCounts(this.root, this.highlightCounts);
+    }
     this.setCollapsed(prefs.collapsed);
     this.applyTheme();
     if (placement === 'sidebar') this.placeInSidebar(sidebarList);
@@ -144,8 +157,9 @@ export class InlineToc {
     this.root.addEventListener('keydown', (event) => this.handleKeydown(event));
   }
 
-  renderCard(toc) {
+  renderCard(toc, highlightCounts = []) {
     this.toc = toc.map((entry) => ({ ...entry }));
+    this.highlightCounts = [...highlightCounts];
     const count = countSections(toc);
     this.root.innerHTML = `
       <style>${INLINE_TOC_STYLES}</style>
@@ -164,7 +178,7 @@ export class InlineToc {
           </div>
         </div>
         <div class="curtain"><div class="curtain-inner">
-          <div class="body" id="xtoc-inline-list">${renderTocList(toc)}</div>
+          <div class="body" id="xtoc-inline-list">${renderTocList(toc, { highlightCounts: this.highlightCounts })}</div>
         </div></div>
       </nav>`;
     this.tracker.reset();

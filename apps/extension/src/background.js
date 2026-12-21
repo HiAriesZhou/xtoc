@@ -1,6 +1,6 @@
 import { summary } from './analytics/metrics.js';
 import { viewAccount } from './analytics/view-account.js';
-import { bookmarkList, KEYS, readState, writeState, mutate, validId } from './library/model.js';
+import { bookmarkList, contentId, KEYS, readState, writeState, mutate, validId } from './library/model.js';
 import { aiInput, generateSuggestion, listModels, normalizeBaseUrl } from './library/ai.js';
 import { detectProvider, findProvider, parseModelList } from './library/ai-providers.js';
 import { applySeed, removeSeed, SEED_PATH } from './library/dev-seed.js';
@@ -293,6 +293,27 @@ async function dispatch(message, sender) {
     await writes;
     const state = await load();
     return Object.values(state.highlights).filter((highlight) => highlight.articleId === payload.articleId);
+  }
+  if (action === 'highlights:edit' || action === 'highlights:delete') {
+    if (!fromXPage(sender) || !validId(payload.id)) throw new Error('Not allowed.');
+    const pageArticleId = contentId(sender.url);
+    return transaction((state) => {
+      const existing = state.highlights[payload.id];
+      if (!existing) throw new Error('This item no longer exists.');
+      if (existing.articleId !== pageArticleId) throw new Error('Not allowed.');
+      if (action === 'highlights:edit') {
+        mutate(state, 'edit', {
+          type: 'highlight',
+          id: payload.id,
+          expectedUpdatedAt: payload.expectedUpdatedAt,
+          tags: payload.tags,
+          note: payload.note
+        });
+        return { highlight: state.highlights[payload.id] };
+      }
+      mutate(state, 'delete', { type: 'highlight', ids: [payload.id] });
+      return { deleted: payload.id };
+    });
   }
   if (action === 'library:capture' || action === 'library:saveClip' || action === 'library:saveHighlight') {
     if (!fromXPage(sender)) throw new Error('Saving must start on X.');

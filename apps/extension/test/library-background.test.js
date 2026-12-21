@@ -120,6 +120,40 @@ test('content scripts cannot read the library, configure AI, edit or delete', as
   );
 });
 
+test('highlights:edit and highlights:delete only allow the owning X article page', async () => {
+  const pageSender = { id: 'test-extension', url: 'https://x.com/example/status/999', tab: { id: 2 } };
+  const otherArticleSender = { id: 'test-extension', url: 'https://x.com/example/status/1', tab: { id: 1 } };
+  const evilSender = { id: 'test-extension', url: 'https://x.com.evil.test/example/status/999', tab: { id: 3 } };
+
+  // Cross-article and non-X senders are rejected.
+  assert.equal(
+    (await call('highlights:edit', { id: 'highlight_999', tags: ['nope'], note: 'nope' }, otherArticleSender)).ok,
+    false
+  );
+  assert.equal(
+    (await call('highlights:edit', { id: 'highlight_999', tags: ['nope'], note: 'nope' }, evilSender)).ok,
+    false
+  );
+  assert.equal(
+    (await call('highlights:delete', { id: 'highlight_999' }, otherArticleSender)).ok,
+    false
+  );
+
+  // Same-article X tab can edit tags/note and delete.
+  const edited = await call(
+    'highlights:edit',
+    { id: 'highlight_999', tags: ['reading', 'AI'], note: 'Key insight' },
+    pageSender
+  );
+  assert.equal(edited.ok, true);
+  assert.deepEqual(edited.data.highlight.tags, ['reading', 'AI']);
+  assert.equal(edited.data.highlight.note, 'Key insight');
+
+  const deleted = await call('highlights:delete', { id: 'highlight_999' }, pageSender);
+  assert.equal(deleted.ok, true);
+  assert.equal(local.twitterTocExcerpts.highlight_999, undefined);
+});
+
 test('import status is bounded and scoped; duplicate imports avoid storage writes', async () => {
   const payload = {
     article: { id: 'article_900', canonicalUrl: 'https://x.com/example/status/900', title: 'Fixture' },
