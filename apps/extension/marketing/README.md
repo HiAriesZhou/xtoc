@@ -23,7 +23,7 @@ capture the viewport at a device scale factor of 1, at exactly the output size. 
 
 | Variant | Output | Size | Upload copy |
 |---|---|---|---|
-| `screenshot` | `rendered/01-reading-1280x800.png` (illustrated) | 1280 × 800 | `store/assets/screenshots/01-x-toc-1280x800.png` |
+| `screenshot` | `rendered/01-reading-1280x800.png` (illustrated inline contents beside the article) | 1280 × 800 | `store/assets/screenshots/01-x-toc-1280x800.png` |
 | `library` | `rendered/02-bookmarks-1280x800.png` | 1280 × 800 | `store/assets/screenshots/02-bookmarks-1280x800.png` |
 | `export` | `rendered/03-export-1280x800.png` | 1280 × 800 | `store/assets/screenshots/03-export-1280x800.png` |
 | `marquee` | `rendered/marquee-1400x560.png` | 1400 × 560 | `store/assets/promo/marquee-1400x560.png` |
