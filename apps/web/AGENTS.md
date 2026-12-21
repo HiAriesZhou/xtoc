@@ -20,7 +20,7 @@ Never add secrets, tokens, webhook secrets, real credentials, private endpoints,
 
 - Check product copy against the released XTOC README, release, and current shipped implementation.
 - Do not present planned, experimental, typed-only, or private integrations as released features.
-- Keep privacy statements narrow and verifiable. Distinguish saved clip data from broader claims about all browser or website data.
+- Keep privacy statements narrow and verifiable. Distinguish saved highlight data from broader claims about all browser or website data.
 - Preserve the boundary between the website and extension apps, and keep source and store links current.
 
 ## Development and verification

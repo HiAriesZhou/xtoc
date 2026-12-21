@@ -1,6 +1,5 @@
-import { XtocExperience } from "@/components/xtoc-experience";
-import { pageMetadata } from "@/lib/seo";
-export const metadata = pageMetadata("clips");
+import { redirect } from "next/navigation";
+
 export default function Page() {
-  return <XtocExperience initialView="clips" />;
+  redirect("/highlights");
 }

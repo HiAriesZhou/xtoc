@@ -19,14 +19,14 @@ const displayFont = Libre_Caslon_Display({
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "XTOC | Navigate and Clip X Articles",
+    default: "XTOC | Navigate and Highlight X Articles",
     template: "%s | XTOC",
   },
   description:
-    "Jump between sections in long X articles, save useful passages locally, and export your clips as Markdown or JSON.",
+    "Jump between sections in long X articles, highlight useful passages in the article, and export them as Markdown or JSON.",
   openGraph: {
-    title: "XTOC | Navigate and Clip X Articles",
-    description: "Keep article structure visible. Save useful passages locally.",
+    title: "XTOC | Navigate and Highlight X Articles",
+    description: "Keep article structure visible. Highlight useful passages in the article.",
     type: "website",
     siteName: "XTOC",
     images: [{
@@ -44,8 +44,8 @@ export const metadata: Metadata = {
       url: "/images/x-toc-social-1280x640.png",
       alt: "XTOC demo: navigate an article with a collapsible pinned table of contents and save selected passages locally.",
     }],
-    title: "XTOC | Navigate and Clip X Articles",
-    description: "Keep article structure visible. Save useful passages locally.",
+    title: "XTOC | Navigate and Highlight X Articles",
+    description: "Keep article structure visible. Highlight useful passages in the article.",
   },
 };
 
@@ -70,7 +70,7 @@ export default function RootLayout({
           url: `${siteUrl}/`, applicationCategory: "BrowserApplication",
           operatingSystem: "Any (desktop Chrome)",
           softwareRequirements: "Desktop Chrome; supported X/Twitter long-form articles",
-          description: "A table of contents for X Articles with local clips, tags, notes, and Markdown or JSON export.",
+          description: "A table of contents for X Articles with local highlights, tags, notes, and Markdown or JSON export.",
           image: `${siteUrl}/images/x-toc-social-1280x640.png`,
           downloadUrl: "https://chromewebstore.google.com/detail/nbdgpckkcfkomnmdefinikjijgljgjfp",
           sameAs: ["https://github.com/HiAriesZhou/xtoc"],
