@@ -42,3 +42,9 @@ body { overflow-x: hidden; background: var(--xtoc-surface); }
 .sync-more, .sync-hint { margin-top: var(--xtoc-space-2); color: var(--xtoc-text-muted); font-size: var(--xtoc-text-xs); }
 
 .section-meta { color: var(--xtoc-text-muted); font-size: var(--xtoc-text-xs); margin-bottom: var(--xtoc-space-2); }
+.optional-module { padding-top: var(--xtoc-space-3); border-top: 1px solid var(--xtoc-border); }
+.optional-link { display: flex; align-items: center; gap: var(--xtoc-space-2); min-height: var(--xtoc-control-sm); color: var(--xtoc-text-muted); font-size: var(--xtoc-text-sm); text-decoration: none; }
+.optional-link:hover { color: var(--xtoc-accent); text-decoration: none; }
+.optional-title { font-weight: 600; color: var(--xtoc-text); }
+.optional-link:hover .optional-title { color: var(--xtoc-accent); }
+.optional-meta { margin-left: auto; font-size: var(--xtoc-text-xs); color: var(--xtoc-text-muted); }

@@ -183,6 +183,9 @@ export function digestMarkdown(account, options = {}) {
   return [
     '---',
     `title: ${JSON.stringify(`${handle} analytics ${start} – ${end}`)}`,
+    'type: "x-analytics-digest"',
+    ...(account.handle ? [`account: ${JSON.stringify(handle)}`] : []),
+    `saved: ${dayKey(d.today)}`,
     `period_start: ${start}`,
     `period_end: ${end}`,
     'source: "XTOC Analytics"',

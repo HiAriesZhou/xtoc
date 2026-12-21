@@ -4,6 +4,7 @@ import { viewAccount } from '../analytics/view-account.js';
 // interpret the numbers. All numbers come from src/analytics.
 import { createAnalyticsRepository } from '../analytics-db.js';
 import { ANALYTICS_KEYS, accountList } from '../analytics/store.js';
+import { createSampleAnalyticsAccount } from '../analytics/sample-data.js';
 import { postList, sortPosts, summary } from '../analytics/metrics.js';
 import { digestMarkdown, inboundLedger, interactionLedger } from '../analytics/insights.js';
 import { noteName } from '../library/obsidian.js';
@@ -47,7 +48,18 @@ export function createAnalyticsView(ctx) {
   const repository = createAnalyticsRepository({ storage: chrome.storage.local });
   let reloadId = 0;
   let loaded = null; // { data, prefs, sync }
-  const view = { accountId: '', days: 28, section: 'overview', sort: 'impressions', kind: 'post', limit: PAGE, ai: { loading: false, result: null } };
+  const view = { accountId: '', days: 28, section: 'overview', sort: 'impressions', kind: 'post', limit: PAGE, preview: false, ai: { loading: false, result: null } };
+  let sampleAccount = null;
+
+  function activeAccount(accounts, today = Date.now()) {
+    const real = accounts.find((a) => a.id === view.accountId);
+    if (real) return { account: real, isSample: false };
+    if (view.preview) {
+      if (!sampleAccount) sampleAccount = createSampleAnalyticsAccount(today);
+      return { account: sampleAccount, isSample: true };
+    }
+    return { account: null, isSample: false };
+  }
 
   async function reload() {
     const id = ++reloadId;
@@ -72,24 +84,26 @@ export function createAnalyticsView(ctx) {
       ${q.error || sync.error ? `<p class="a-sync is-error">${esc(q.error || sync.error)}</p>` : ''}`;
   }
 
-  function header(accounts) {
-    const account = accounts.find((a) => a.id === view.accountId);
+  function header(accounts, account, isSample) {
     const picker =
       accounts.length > 1
         ? `<select class="input input-sm" data-action="account" aria-label="Account">${accounts
             .map((a) => `<option value="${esc(a.id)}"${a.id === view.accountId ? ' selected' : ''}>@${esc(a.handle || a.id)}</option>`)
             .join('')}</select>`
-        : account?.handle
-          ? `<span class="subtle">@${esc(account.handle)}</span>`
-          : '';
+        : isSample
+          ? '<span class="badge">Sample preview</span>'
+          : account?.handle
+            ? `<span class="subtle">@${esc(account.handle)}</span>`
+            : '<span class="badge">Optional · X Premium</span>';
     const running = Boolean(loaded.sync.running);
+    const hasAccount = Boolean(account);
     return `
       <div class="page-top">
         <header class="page-head">
           <div class="page-title"><h1>Analytics</h1>${picker}</div>
           <div class="inline-actions">
-            ${accounts.length ? `<div class="segment" role="group" aria-label="Period">${PERIODS.map((d) => `<button type="button" data-days="${d}" aria-pressed="${view.days === d}">${d}D</button>`).join('')}</div>` : ''}
-            ${accounts.length ? `<button type="button" class="btn btn-secondary" data-action="digest">${icon('download')}Digest</button>` : ''}
+            ${hasAccount ? `<div class="segment" role="group" aria-label="Period">${PERIODS.map((d) => `<button type="button" data-days="${d}" aria-pressed="${view.days === d}">${d}D</button>`).join('')}</div>` : ''}
+            ${hasAccount ? `<button type="button" class="btn btn-secondary" data-action="digest">${icon('download')}Digest</button>` : ''}
             <button type="button" class="btn btn-secondary" data-action="pause-sync"${running ? '' : ' hidden'}>Pause sync</button>
             <button type="button" class="btn btn-primary" data-action="sync"${running ? ' disabled' : ''}>${running ? 'Syncing…' : 'Sync from X'}</button>
           </div>
@@ -103,12 +117,28 @@ export function createAnalyticsView(ctx) {
   }
 
   function empty() {
-    return `${emptyState(
-      'sparkles',
-      'See your X Analytics, explained',
-      'Requires X Premium. Sync opens X Analytics in a background tab of this browser, where you are signed in, and keeps a copy on this device. Sync uploads nothing.'
-    )}
-      <p class="hint a-empty-note">Sync checks history in date windows, prioritizing the last 56 daily totals. It continues in small batches until complete or paused. Enable updates every 6 hours in Data & Sync to keep recent data fresh.</p>`;
+    const running = Boolean(loaded.sync.running);
+    return `
+      <section class="a-empty-card">
+        ${emptyState(
+          'sparkles',
+          'Local X Analytics, only if you want it',
+          'Reading tools, highlights, and bookmarks work on any X account. If you have X Premium, Sync reads your own X Analytics pages locally in this browser and uploads nothing.'
+        )}
+        <div class="a-empty-actions">
+          <button type="button" class="btn btn-primary" data-action="sync"${running ? ' disabled' : ''}>${running ? 'Syncing…' : 'Sync from X'}</button>
+          <button type="button" class="btn btn-secondary" data-action="preview-sample">Preview sample data</button>
+        </div>
+        <p class="hint a-empty-note">Optional · Requires X Premium · Local only. Sync checks history in small date windows and stores everything in this browser’s IndexedDB.</p>
+      </section>`;
+  }
+
+  function sampleBanner() {
+    return `
+      <div class="a-sample-banner" role="status">
+        <span><strong>Sample preview</strong> · Synthetic data only. Nothing is saved to your browser.</span>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="exit-preview">Exit preview</button>
+      </div>`;
   }
 
   function render() {
@@ -119,27 +149,28 @@ export function createAnalyticsView(ctx) {
       return;
     }
     const accounts = accountList(loaded.data);
-    const account = accounts.find((a) => a.id === view.accountId);
+    const today = Date.now();
+    const { account, isSample } = activeAccount(accounts, today);
     if (!account) {
-      main.innerHTML = header(accounts) + empty();
+      main.innerHTML = header(accounts, null, false) + empty();
       return;
     }
-    const today = Date.now();
     const s = summary(account, { days: view.days, today });
     const posts = postList(account, { days: view.days, today, kind: 'all' });
     const shown = sortPosts(view.kind === 'all' ? posts : posts.filter((p) => p.kind === view.kind), view.sort);
     const originals = posts.filter(p => p.kind !== 'reply');
     const replies = posts.filter(p => p.kind === 'reply');
     const content = view.section === 'overview'
-      ? `${kpiTiles(s)}<div class="a-overview-grid">${trendCards(s)}<div class="a-side">${findingsCard(posts, s)}${funnelCard(s.current)}</div></div>${aiCard(view.ai, ctx.ai?.configured)}`
+      ? `${kpiTiles(s)}<div class="a-overview-grid">${trendCards(s)}<div class="a-side">${findingsCard(posts, s)}${funnelCard(s.current)}</div></div>${isSample ? '' : aiCard(view.ai, ctx.ai?.configured)}`
       : view.section === 'content'
         ? `<div class="a-grid-2">${performanceCard(originals)}${performanceCard(replies, 'Replies')}</div>${postsCard(account, shown, view)}${breakdownCard(posts)}`
         : view.section === 'interactions'
           ? `${ledgerCard(interactionLedger(account, { days: view.days, today }))}${inboundCard(inboundLedger(account, { days: view.days, today }), Boolean(account.inbound))}`
           : `${audienceCard(account)}${timingCard(account, posts)}`;
     main.innerHTML = `
-      ${header(accounts)}
+      ${header(accounts, account, isSample)}
       <div class="a-page">
+        ${isSample ? sampleBanner() : ''}
         <nav class="tabs a-tabs" aria-label="Analytics sections">${SECTIONS.map(([key,label]) => `<button type="button" data-section="${key}" aria-current="${view.section === key ? 'page' : 'false'}">${label}</button>`).join('')}</nav>
         <div class="a-period"><strong>${esc(s.start)} – ${esc(s.end)} · UTC</strong><span>${view.section === 'audience' ? 'Audience: latest captured X snapshot; its range is set on X.' : 'Complete days. Posts: captured lifetime results of content published in this window.'}</span></div>
         ${view.section === 'overview' ? coverageNote(s) : ''}
@@ -173,7 +204,8 @@ export function createAnalyticsView(ctx) {
   async function onClick(event) {
     const target = event.target.closest('[data-action], [data-days], [data-kind], [data-section], tr[data-post]');
     if (!target) return;
-    const account = accountList(loaded?.data || { accounts: {} }).find((a) => a.id === view.accountId);
+    const accounts = accountList(loaded?.data || { accounts: {} });
+    const { account, isSample } = activeAccount(accounts);
     if (target.dataset.section) {
       view.section = target.dataset.section;
       ctx.closeDrawer();
@@ -198,7 +230,18 @@ export function createAnalyticsView(ctx) {
       return;
     }
     const action = target.dataset.action;
-    if (action === 'sync') {
+    if (action === 'preview-sample') {
+      view.preview = true;
+      view.section = 'overview';
+      view.days = 28;
+      ctx.closeDrawer();
+      return render();
+    } else if (action === 'exit-preview') {
+      view.preview = false;
+      ctx.closeDrawer();
+      return render();
+    } else if (action === 'sync') {
+      view.preview = false;
       loaded.sync = { ...loaded.sync, running: true, error: null };
       render();
       await ctx.rpc('analytics:sync', { accountId: view.accountId });
@@ -211,9 +254,9 @@ export function createAnalyticsView(ctx) {
       render();
     } else if (action === 'digest' && account) {
       downloadDigest(account);
-    } else if (action === 'interpret' && account) {
+    } else if (action === 'interpret' && account && !isSample) {
       await interpret(account);
-    } else if (action === 'clear-account' && account) {
+    } else if (action === 'clear-account' && account && !isSample) {
       if (!confirm(`Delete XTOC's local analytics for @${account.handle || account.id}? X keeps its own data.`)) return;
       loaded = await ctx.rpc('analytics:clear', { accountId: account.id });
       view.accountId = '';

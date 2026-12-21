@@ -1,6 +1,7 @@
 import { libraryTabs } from './ui.js';
 import { bookmarkList } from '../library/model.js';
-import { bookmarkFiles, zipFiles } from '../library/obsidian.js';
+import { buildHighlightJumpUrl } from '../library/highlight-link.js';
+import { bookmarkFiles, noteName, zipFiles } from '../library/obsidian.js';
 import { normalizeClipTags, splitClipTagInput } from '../library/tags.js';
 import { getSelectionState } from './clip-utils.js';
 import { createDropdown } from './dropdown.js';
@@ -12,6 +13,7 @@ import {
   emptyState,
   bookmarkDate,
   esc,
+  formatDate,
   icon,
   iconButton,
   selectionActions,
@@ -57,7 +59,8 @@ function matches(bookmark, query) {
     bookmark.note,
     bookmark.summary,
     bookmark.markdown,
-    ...bookmark.tags
+    ...bookmark.tags,
+    ...(bookmark.highlights || []).flatMap((hl) => [hl.text, hl.note, ...(hl.tags || [])])
   ];
   return haystack.join(' ').toLowerCase().includes(query.toLowerCase().trim());
 }
@@ -89,6 +92,7 @@ export function createBookmarksView(ctx) {
           ${preview ? `<span class="row-text clamp-2">${esc(preview)}</span>` : ''}
           <span class="row-meta">
             <span class="badge">${bookmark.kind === 'post' ? 'Post' : 'Article'}</span>
+            ${bookmark.highlights?.length ? `<span class="badge badge-hl">${bookmark.highlights.length} ${bookmark.highlights.length === 1 ? 'highlight' : 'highlights'}</span>` : ''}
             ${author(bookmark) ? `<span>${esc(author(bookmark))}</span>` : ''}
             ${date.text ? `<span title="${date.title}">${esc(date.text)}</span>` : ''}
             ${bookmark.note ? `<span class="meta-icon" title="Has note">${icon('note', 13)}</span>` : ''}
@@ -153,9 +157,41 @@ export function createBookmarksView(ctx) {
     ctx.toast(ids.length === 1 ? 'Bookmark deleted.' : `${ids.length} bookmarks deleted.`);
   }
 
+  function exportOneMarkdown(bookmark) {
+    const files = bookmarkFiles(ctx.state, [bookmark.id]);
+    const content = Object.values(files)[0];
+    if (!content) return;
+    download(`${noteName(bookmark.title, bookmark.id)}.md`, content, 'text/markdown;charset=utf-8');
+  }
+
+  function renderLinkedHighlights(bookmark) {
+    const highlights = bookmark.highlights || [];
+    if (!highlights.length) return '';
+    const items = highlights
+      .map((hl) => {
+        const jumpUrl = buildHighlightJumpUrl(bookmark.url, hl.id);
+        return `
+          <div class="drawer-hl-item">
+            <p class="drawer-hl-quote clamp-3">${esc(hl.text)}</p>
+            ${hl.note ? `<p class="drawer-hl-note">${esc(hl.note)}</p>` : ''}
+            <div class="drawer-hl-meta">
+              <span>${esc(formatDate(hl.createdAt))}</span>
+              ${chips(hl.tags)}
+              ${jumpUrl ? `<a class="drawer-hl-jump" href="${esc(jumpUrl)}" target="_blank" rel="noopener noreferrer" title="Jump to this highlight on X">Jump${icon('external', 12)}</a>` : ''}
+            </div>
+          </div>`;
+      })
+      .join('');
+    return `
+      <section class="drawer-highlights" aria-label="Highlights">
+        <span class="eyebrow">Highlights (${highlights.length})</span>
+        <div class="drawer-hl-list">${items}</div>
+      </section>`;
+  }
+
   function renderAI(bookmark) {
     if (!ctx.ai.configured) {
-      return '<p class="hint"><a href="#settings">Set up AI</a> to suggest tags and a summary.</p>';
+      return '<p class="hint"><a href="../settings/index.html">Set up AI</a> to suggest tags and a summary.</p>';
     }
     const suggestion = view.suggestion?.id === bookmark.id ? view.suggestion : null;
     if (suggestion) {
@@ -196,6 +232,7 @@ export function createBookmarksView(ctx) {
         </div>
         ${bookmark.summary ? `<div class="summary"><span class="eyebrow">AI summary</span><p>${esc(bookmark.summary)}</p></div>` : ''}
         <div id="ai">${renderAI(bookmark)}</div>
+        ${renderLinkedHighlights(bookmark)}
         <label class="field"><span>Tags</span><input class="input" name="tags" value="${esc(bookmark.tags.join(', '))}" placeholder="Separate with commas"></label>
         <label class="field"><span>Note</span><textarea class="input" name="note" rows="5">${esc(bookmark.note)}</textarea></label>
         ${
@@ -206,7 +243,10 @@ export function createBookmarksView(ctx) {
       </form>
       <footer class="drawer-foot">
         <button class="btn btn-ghost-danger" type="button" data-action="delete-one">${icon('trash')}Delete</button>
-        <button class="btn btn-primary" type="submit" form="editForm">Save</button>
+        <div class="drawer-foot-actions">
+          <button class="btn btn-secondary" type="button" data-action="export-one" title="Export this article and its highlights as an Obsidian Markdown note">${icon('download')}Export .md</button>
+          <button class="btn btn-primary" type="submit" form="editForm">Save</button>
+        </div>
       </footer>`;
   }
 
@@ -277,6 +317,7 @@ export function createBookmarksView(ctx) {
     drawer.onclick = ctx.guard(async (event) => {
       const action = event.target.closest('[data-action]')?.dataset.action;
       if (action === 'delete-one') await deleteBookmarks([id]);
+      if (action === 'export-one') exportOneMarkdown(bookmark);
       if (action === 'ai-suggest') await suggest(bookmark);
       if (action === 'ai-cancel') await ctx.rpc('ai:cancel', { requestId: view.requestId });
       if (action === 'ai-dismiss') {
@@ -335,6 +376,9 @@ export function createBookmarksView(ctx) {
   }
 
   return {
+    open(id) {
+      if (main && ctx.state.bookmarks[id]) openDetail(id);
+    },
     render(container) {
       main = container;
       main.innerHTML = `

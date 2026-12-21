@@ -84,6 +84,17 @@ const ctx = {
     ctx.state = await rpc('library:load');
     renderCounts();
   },
+  openBookmark(id) {
+    if (!isLibrary || !id || !ctx.state.bookmarks[id]) return;
+    if (!ctx.confirmDiscard()) return;
+    if (currentRoute() !== 'bookmarks') {
+      lastRoute = 'bookmarks';
+      history.replaceState(null, '', '#bookmarks');
+      ctx.closeDrawer();
+      render();
+    }
+    views.bookmarks.open(id);
+  },
   render: () => render()
 };
 

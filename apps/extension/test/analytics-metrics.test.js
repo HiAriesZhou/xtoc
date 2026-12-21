@@ -171,6 +171,9 @@ test('digest and Markdown summarize the period without inventing data', () => {
   assert.ok(d.lines.some((line) => line.includes('do not track a visitor-to-follower path')));
   const md = digestMarkdown(account, { days: 7, today });
   assert.match(md, /^---\ntitle: "@example analytics 2026-10-19 – 2026-10-25"/);
+  assert.match(md, /\ntype: "x-analytics-digest"\n/);
+  assert.match(md, /\naccount: "@example"\n/);
+  assert.match(md, /\nsaved: 2026-10-26\n/);
   assert.match(md, /\| Impressions \| 700 \| 0% \|/);
   const empty = digest({ daily: {}, posts: {} }, { days: 7, today });
   assert.deepEqual(empty.lines, ['No analytics for this period yet. Sync from Analytics to load it.']);
