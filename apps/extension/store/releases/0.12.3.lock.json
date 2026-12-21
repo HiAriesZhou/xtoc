@@ -1,0 +1,41 @@
+{
+  "schema": "dashbye/lock/v1",
+  "version": "0.12.3",
+  "artifactSha256": "a3edfc506422cc348d5a42caf893744c871e41b4002df10a40836d1288a2cd34",
+  "releaseHash": "2379a57d42b572ef5730c9df483ed66d4ae6eb5286fe13fc4b2bb1d2c14f76f2",
+  "manifest": {
+    "version": "0.12.3",
+    "name": "XTOC: Navigate & Highlight X Articles",
+    "summary": "Navigate long X articles with a table of contents, and save posts, articles and passages to a local library you can export.",
+    "permissions": [
+      "activeTab",
+      "alarms",
+      "contextMenus",
+      "scripting",
+      "storage",
+      "unlimitedStorage"
+    ],
+    "optionalPermissions": [],
+    "hostPermissions": [
+      "https://twitter.com/*",
+      "https://x.com/*"
+    ],
+    "optionalHostPermissions": [
+      "https://*/*"
+    ],
+    "contentScriptMatches": [
+      "https://twitter.com/*",
+      "https://x.com/*"
+    ]
+  },
+  "resourceHashes": {
+    "assets/icon/icon-128.png": "6995d60d80251dd81bc8dbd3962704fd4fdfd6c97dd22cf682727bfd8d2e2a5d",
+    "assets/promo/marquee-1400x560.png": "898168f3051af69d552b2c5a8d646be6a2c45ec94d99dbfc7b192fec17e2526f",
+    "assets/promo/small-440x280.png": "e57f92ea0da4012c4574230bf137ad66c8fcd8b0479bd2ca893017eec338114b",
+    "assets/screenshots/01-x-toc-1280x800.png": "b7db381b0482759b0e0670998c5fe3c8ba76d2933ad8d08ef8ecbb4e010ede9c",
+    "assets/screenshots/02-bookmarks-1280x800.png": "54d674696f82de74868e96c848db62ff95c0aceffedc14de6606bed8a6eb357a",
+    "assets/screenshots/03-export-1280x800.png": "5a3aa005f9630f0f631085afc03dbdb4a56bfb0f039c427617a0263abee500fb",
+    "listing/en/description.txt": "856c8891f3564b8a0752ae0c0dda682aae75e935e0ceeade0f116f01b1c6fc27"
+  },
+  "recordedAt": "2026-12-21T04:47:59.411Z"
+}
