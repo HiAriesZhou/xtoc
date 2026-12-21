@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  XTOC 的公开网站。XTOC 是一个面向 X/Twitter 长文的阅读目录与轻量摘录浏览器扩展。
+  XTOC 的公开网站。XTOC 是一个面向 X/Twitter 长文的阅读目录与可在原文保留高亮的浏览器扩展。
 </p>
 
 <p align="center">
@@ -21,18 +21,18 @@
 
 ## 公开产品文案
 
-XTOC 为 X/Twitter 长文提供文章目录、可移动阅读面板和轻量本地摘录能力。
+XTOC 为 X/Twitter 长文提供文章目录、可移动阅读面板和在原文保留的本地高亮。
 
 公开文案应与已发布扩展能力保持一致：
 
 - 识别 X/Twitter 长文中的标题结构。
 - 在 Popup 中显示当前文章目录。
 - 阅读时固定并拖动浮动目录。
-- 选中文章文本后点击 `save to xtoc` 保存摘录。
-- 在 Options 页面查看已保存 clips。
-- 将全部或选中的 clips 导出为 Markdown 或 JSON。
-- 使用 `chrome.storage.local` 在本地保存 clips。
-- 不会把已保存 clips 发送到外部服务器。
+- 选中文章文本后点击 `highlight`。高亮会留在原文上。
+- 在 Library 的 Highlights 中查看已保存的高亮。
+- 将全部或选中的高亮导出为 Markdown 或 JSON。
+- 使用 `chrome.storage.local` 在本地保存高亮。
+- 不会把已保存的高亮发送到外部服务器。
 
 - 隐私政策: [xtoc.arieszhou.com/privacy](https://xtoc.arieszhou.com/privacy)
 

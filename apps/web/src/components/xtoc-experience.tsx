@@ -42,9 +42,9 @@ const articleSections = [
   },
   {
     title: "Turn insights into a personal library",
-    lead: "Some sentences change how you think about a problem. Those are the ones worth keeping. Select a passage in this article and save it to your demo clips.",
+    lead: "Some sentences change how you think about a problem. Those are the ones worth keeping. Select a passage in this article and highlight it in this demo.",
     quote: "Keep the passage that made you pause, along with the context that made it matter.",
-    body: "A saved passage is more useful when it stays connected to its source. In Clips, add a short note about why it matters. A deliberate collection can be more useful than hundreds of forgotten bookmarks.",
+    body: "A saved passage is more useful when it stays connected to its source. In Highlights, add a short note about why it matters. A deliberate collection can be more useful than hundreds of forgotten bookmarks.",
   },
   {
     title: "A calmer, more focused internet",
@@ -156,7 +156,7 @@ function RealTocPanel({ activeIndex, collapsed, onCollapse, onClose, onOpenClips
         <GripVertical className="drag-handle" aria-hidden="true" />
         <span className="toc-panel-title"><b>XTOC</b><span aria-hidden="true"> · </span>Contents</span>
         <span className="toc-panel-actions">
-          <button type="button" onClick={onOpenClips} aria-label="Open clips" title="Open clips"><Bookmark aria-hidden="true" /><span>Clips</span></button>
+          <button type="button" onClick={onOpenClips} aria-label="Open highlights" title="Open highlights"><Bookmark aria-hidden="true" /><span>Highlights</span></button>
           <button type="button" onClick={onCollapse} aria-label={collapsed ? "Expand table of contents" : "Collapse table of contents"} aria-expanded={!collapsed}><ChevronUp className="collapse-icon" aria-hidden="true" /></button>
           <button type="button" onClick={onClose} aria-label="Hide table of contents"><X aria-hidden="true" /></button>
         </span>
@@ -367,25 +367,25 @@ export function XtocExperience({ initialView }: { initialView: View }) {
     }, ...current]);
     setSelection("");
     window.getSelection()?.removeAllRanges();
-    setToast("Passage saved to Clips");
+    setToast("Passage highlighted");
   };
 
   const exportClips = (format: "markdown" | "json") => {
     const chosen = selectedClipIds.length ? clips.filter((clip) => selectedClipIds.includes(clip.id)) : clips;
     if (!chosen.length) return;
     const content = format === "json"
-      ? JSON.stringify({ demo: true, article: "The art of keeping your place.", clips: chosen }, null, 2)
+      ? JSON.stringify({ demo: true, article: "The art of keeping your place.", highlights: chosen }, null, 2)
       : `# The art of keeping your place.\n\nXTOC website demo · sample article\n\n${chosen.map((clip) => `> ${clip.text}\n\n${clip.note ? `Note: ${clip.note}\n` : ""}${clip.tags.length ? `Tags: ${clip.tags.join(", ")}\n` : ""}`).join("\n---\n\n")}`;
     const url = URL.createObjectURL(new Blob([content], { type: format === "json" ? "application/json" : "text/markdown" }));
     const anchor = document.createElement("a");
     anchor.href = url;
     const date = new Date().toISOString().slice(0, 10);
-    const prefix = selectedClipIds.length ? "x-twitter-selected-clips" : "x-twitter-clips";
+    const prefix = selectedClipIds.length ? "x-twitter-selected-highlights" : "x-twitter-highlights";
     anchor.download = `${prefix}-${date}.${format === "json" ? "json" : "md"}`;
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setExportOpen(false);
-    setToast("Demo clips exported");
+    setToast("Demo highlights exported");
   };
 
   const userClipCount = useMemo(() => clips.filter((clip) => !clip.sample).length, [clips]);
@@ -414,11 +414,11 @@ export function XtocExperience({ initialView }: { initialView: View }) {
   };
 
   const deleteSelectedClips = () => {
-    if (!selectedClipIds.length || !window.confirm(`Delete ${selectedClipIds.length} selected clip${selectedClipIds.length === 1 ? "" : "s"}?`)) return;
+    if (!selectedClipIds.length || !window.confirm(`Delete ${selectedClipIds.length} selected highlight${selectedClipIds.length === 1 ? "" : "s"}?`)) return;
     setClips((current) => current.filter((clip) => !selectedClipIds.includes(clip.id)));
     if (editorClipId && selectedClipIds.includes(editorClipId)) setEditorClipId(null);
     setSelectedClipIds([]);
-    setToast("Selected clips deleted");
+    setToast("Selected highlights deleted");
   };
 
   const openClipEditor = (clip: Clip) => {
@@ -462,17 +462,17 @@ export function XtocExperience({ initialView }: { initialView: View }) {
     const finalTags = pending && !draftTags.some((tag) => tag.toLowerCase() === pending.toLowerCase()) ? [...draftTags, pending] : draftTags;
     setClips((current) => current.map((clip) => clip.id === activeEditorClip.id ? { ...clip, tags: finalTags, note: draftNote.trim() } : clip));
     setEditorClipId(null);
-    setToast("Clip updated");
+    setToast("Highlight updated");
   };
 
   return (
     <div className={`playground-shell view-shell${view === "clips" ? " clips-mode" : ""}${view === "docs" ? " docs-mode" : ""}`}>
       <aside className="site-sidebar">
-        <button className="site-brand" onClick={() => openView("home")}><Image src="/wordmark.svg" alt="XTOC" width={132} height={32} priority /><small>TOC & Clips for X Articles</small></button>
+        <button className="site-brand" onClick={() => openView("home")}><Image src="/wordmark.svg" alt="XTOC" width={132} height={32} priority /><small>TOC & Highlights for X Articles</small></button>
         <nav aria-label="Primary navigation">
           <a href={viewPaths.home} aria-current={view === "home" ? "page" : undefined} className={view === "home" ? "active" : ""} onClick={(event) => navigateLink(event, "home")}><House aria-hidden="true" /><span>Home</span></a>
           <a href={viewPaths.article} aria-current={view === "article" ? "page" : undefined} className={view === "article" ? "active" : ""} onClick={(event) => navigateLink(event, "article")}><FileText aria-hidden="true" /><span>Article</span></a>
-          <a href={viewPaths.clips} aria-current={view === "clips" ? "page" : undefined} className={view === "clips" ? "active" : ""} onClick={(event) => navigateLink(event, "clips")}><Scissors aria-hidden="true" /><span>Clips</span>{userClipCount > 0 && <small>{userClipCount}</small>}</a>
+          <a href={viewPaths.clips} aria-current={view === "clips" ? "page" : undefined} className={view === "clips" ? "active" : ""} onClick={(event) => navigateLink(event, "clips")}><Scissors aria-hidden="true" /><span>Highlights</span>{userClipCount > 0 && <small>{userClipCount}</small>}</a>
           <a href={viewPaths.docs} aria-current={view === "docs" ? "page" : undefined} className={view === "docs" ? "active" : ""} onClick={(event) => navigateLink(event, "docs")}><BookOpen aria-hidden="true" /><span>Docs</span></a>
         </nav>
         <a className="chrome-cta" href={chromeStoreUrl} target="_blank" rel="noopener noreferrer"><Download aria-hidden="true" />Add to Chrome</a>
@@ -483,7 +483,7 @@ export function XtocExperience({ initialView }: { initialView: View }) {
         {view !== "docs" && (
           <header className={`playground-header${view !== "home" ? " detail-header" : ""}`}>
             {view !== "home" && <Link prefetch={false} className="header-back" href="/" onClick={(event) => navigateLink(event, "home")} aria-label="Back to timeline" title="Back to timeline"><ArrowLeft aria-hidden="true" /></Link>}
-            <div className="page-heading"><h1>{view === "home" ? "A timeline for better reading." : view === "clips" ? "Saved Clips" : "Article"}</h1>{view === "home" && <p>Interactive demo</p>}</div>
+            <div className="page-heading"><h1>{view === "home" ? "A timeline for better reading." : view === "clips" ? "Highlights" : "Article"}</h1>{view === "home" && <p>Interactive demo</p>}</div>
             {view === "clips" && <p className="page-header-note">Stored in this browser. Export anytime.</p>}
             {view === "article" && <button className="mobile-toc-toggle" onClick={() => setTocVisible((current) => !current)} aria-label="Toggle contents panel"><List aria-hidden="true" /></button>}
           </header>
@@ -494,33 +494,33 @@ export function XtocExperience({ initialView }: { initialView: View }) {
         {view === "home" && <div className="timeline">
           <article className="feed-post pinned-post"><p className="pinned-label"><Bookmark aria-hidden="true" /> Pinned</p><Image className="post-avatar" src="/logo.png" alt="" width={38} height={38} /><ProductAuthor /><p className="feed-copy">A map for the long reads you never finish.</p><p className="feed-muted">XTOC adds a table of contents to X Articles. Save passages locally with tags and notes, then export them as Markdown or JSON.</p><button ref={previewTrigger} className="product-film" onClick={() => setDemoOpen(true)} aria-label="Play the 40-second XTOC product film"><Image src="/videos/x-toc-poster.jpg" alt="An X article with the XTOC contents panel open" width={1920} height={1240} priority /><span className="film-play"><Play aria-hidden="true" /></span><span className="film-label">Watch XTOC in action · 0:40</span></button></article>
           <article className="feed-post"><Image className="post-avatar" src="/logo.png" alt="" width={38} height={38} /><ProductAuthor /><p className="feed-copy">A new article on reading with structure.</p><ArticleCover onOpen={() => openView("article")} /></article>
-          <article className="feed-post excerpt-post"><span className="post-avatar excerpt-avatar"><Scissors aria-hidden="true" /></span><p className="excerpt-meta">{userClipCount ? "You saved a clip" : "An excerpt worth keeping"} · Demo</p><blockquote>{clips[0]?.text ?? sampleClips[0].text}</blockquote><button className="text-action" onClick={() => openView("clips")}>Open in Clips <ArrowRight aria-hidden="true" /></button></article>
+          <article className="feed-post excerpt-post"><span className="post-avatar excerpt-avatar"><Scissors aria-hidden="true" /></span><p className="excerpt-meta">{userClipCount ? "You highlighted a passage" : "A passage worth keeping"} · Demo</p><blockquote>{clips[0]?.text ?? sampleClips[0].text}</blockquote><button className="text-action" onClick={() => openView("clips")}>Open in Highlights <ArrowRight aria-hidden="true" /></button></article>
           <article className="feed-post final-post"><Image className="post-avatar" src="/logo.png" alt="" width={38} height={38} /><ProductAuthor /><p className="feed-copy">A small tool for the moments when a long read deserves your full attention.</p><p className="feed-muted">An outline beside the article. Useful passages within reach. That’s XTOC.</p><a className="text-action" href={chromeStoreUrl} target="_blank" rel="noopener noreferrer">Take it to X <ArrowRight aria-hidden="true" /></a></article>
         </div>}
 
         {view === "article" && <article className="demo-article" onMouseUp={captureSelection} onKeyUp={captureSelection}>
-          <header className="article-lead" data-toc-index="0"><p>THE READING SERIES / 01</p><h2>The art of<br />keeping your place.</h2><div>How structure turns long reads into a calmer, more focused experience.</div><span className="article-byline"><Image src="/logo.png" alt="" width={36} height={36} /><span><b>XTOC</b><small>Sep 15, 2026 · 5 min read · Demo article</small></span></span><aside>Try the contents panel, then select a sentence to save it.</aside></header>
+          <header className="article-lead" data-toc-index="0"><p>THE READING SERIES / 01</p><h2>The art of<br />keeping your place.</h2><div>How structure turns long reads into a calmer, more focused experience.</div><span className="article-byline"><Image src="/logo.png" alt="" width={36} height={36} /><span><b>XTOC</b><small>Sep 15, 2026 · 5 min read · Demo article</small></span></span><aside>Try the contents panel, then select a sentence and highlight it.</aside></header>
           {articleSections.map((section, index) => <section className="article-section" data-toc-index={index + 1} key={section.title}><span>0{index + 1}</span><h3>{section.title}</h3><p>{section.lead}</p><blockquote>{section.quote}</blockquote><p>{section.body}</p></section>)}
-          <footer className="article-finish"><Scissors aria-hidden="true" /><h3>A good line is worth keeping.</h3><button onClick={() => openView("clips")}>Visit your Clips <ArrowRight aria-hidden="true" /></button></footer>
+          <footer className="article-finish"><Scissors aria-hidden="true" /><h3>A good line is worth keeping.</h3><button onClick={() => openView("clips")}>Visit your Highlights <ArrowRight aria-hidden="true" /></button></footer>
         </article>}
 
         {view === "clips" && <section className="clips-view">
-          <section className="clip-library" aria-label="Saved clip library">
+          <section className="clip-library" aria-label="Saved highlight library">
             <header className="clip-library-header">
               <div className="clip-library-title">
                 <h2>Your library</h2>
-                <div className="clip-library-stats" aria-label="Saved clip stats">
+                <div className="clip-library-stats" aria-label="Saved highlight stats">
                   <span><strong>{visibleClips.length ? 1 : 0}</strong> article{visibleClips.length ? "" : "s"}</span>
-                  <span><strong>{visibleClips.length}</strong> clip{visibleClips.length === 1 ? "" : "s"}</span>
+                  <span><strong>{visibleClips.length}</strong> highlight{visibleClips.length === 1 ? "" : "s"}</span>
                 </div>
               </div>
               <div className="clip-library-actions">
                 {selectedClipIds.length > 0 && <button className="selection-summary" type="button" title="Clear selection" onClick={() => setSelectedClipIds([])}><span aria-hidden="true">×</span><strong>{selectedClipIds.length} selected{hiddenSelectedCount > 0 ? ` · ${hiddenSelectedCount} hidden` : ""}</strong></button>}
                 <div className={`clip-export-dropdown${exportOpen ? " open" : ""}`} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setExportOpen(false); }}>
-                  <button className="clip-compact-button" type="button" disabled={!clips.length} aria-expanded={exportOpen} aria-haspopup="true" onClick={() => setExportOpen((current) => !current)}>{selectedClipIds.length ? `Export ${selectedClipIds.length} clip${selectedClipIds.length === 1 ? "" : "s"}` : "Export all"}</button>
+                  <button className="clip-compact-button" type="button" disabled={!clips.length} aria-expanded={exportOpen} aria-haspopup="true" onClick={() => setExportOpen((current) => !current)}>{selectedClipIds.length ? `Export ${selectedClipIds.length} highlight${selectedClipIds.length === 1 ? "" : "s"}` : "Export all"}</button>
                   <div className="clip-export-menu" role="menu">
-                    <button type="button" role="menuitem" onClick={() => exportClips("markdown")}>{selectedClipIds.length ? "Markdown" : "All clips as Markdown"}</button>
-                    <button type="button" role="menuitem" onClick={() => exportClips("json")}>{selectedClipIds.length ? "JSON" : "All clips as JSON"}</button>
+                    <button type="button" role="menuitem" onClick={() => exportClips("markdown")}>{selectedClipIds.length ? "Markdown" : "All highlights as Markdown"}</button>
+                    <button type="button" role="menuitem" onClick={() => exportClips("json")}>{selectedClipIds.length ? "JSON" : "All highlights as JSON"}</button>
                   </div>
                 </div>
                 {selectedClipIds.length > 0 && <button className="clip-compact-button danger" type="button" onClick={deleteSelectedClips}>Delete selected</button>}
@@ -532,17 +532,17 @@ export function XtocExperience({ initialView }: { initialView: View }) {
                 <input className={`clip-checkbox${someVisibleSelected ? " partial" : ""}`} type="checkbox" checked={allVisibleSelected} disabled={!visibleClipIds.length} onChange={(event) => toggleVisibleSelection(event.target.checked)} />
                 <span>{normalizedQuery ? "Select results" : "Select all"}</span>
               </label>
-              <div className="clip-search" role="search"><input type="search" autoComplete="off" aria-label="Search clips" placeholder="Search text, title, author, tags, or notes" value={query} onChange={(event) => setQuery(event.target.value)} /></div>
+              <div className="clip-search" role="search"><input type="search" autoComplete="off" aria-label="Search highlights" placeholder="Search text, title, author, tags, or notes" value={query} onChange={(event) => setQuery(event.target.value)} /></div>
             </div>
 
             <div className="clip-manager">
               {visibleClips.length ? <article className="article-clip-group">
                 <div className="article-group-header">
-                  {visibleClips.length > 1 ? <label className="group-select" title="Select clips in this article"><input className={`clip-checkbox${someVisibleSelected ? " partial" : ""}`} type="checkbox" checked={allVisibleSelected} onChange={(event) => toggleVisibleSelection(event.target.checked)} aria-label={`Select clips in ${demoArticle.title}`} /></label> : <span className="group-select-placeholder" aria-hidden="true" />}
+                  {visibleClips.length > 1 ? <label className="group-select" title="Select highlights in this article"><input className={`clip-checkbox${someVisibleSelected ? " partial" : ""}`} type="checkbox" checked={allVisibleSelected} onChange={(event) => toggleVisibleSelection(event.target.checked)} aria-label={`Select highlights in ${demoArticle.title}`} /></label> : <span className="group-select-placeholder" aria-hidden="true" />}
                   <div className="article-title-block">
                     <div className="article-title-row">
                       <h3><button className="article-title-link" type="button" onClick={() => openView("article")}><span>{demoArticle.title}</span><span className="external-link-mark" aria-hidden="true">↗</span></button></h3>
-                      <div className="article-meta-row"><span className="article-meta-pill">{demoArticle.authorName} ({demoArticle.authorHandle})</span><span className="article-meta-pill">{visibleClips.length} clip{visibleClips.length === 1 ? "" : "s"}</span></div>
+                      <div className="article-meta-row"><span className="article-meta-pill">{demoArticle.authorName} ({demoArticle.authorHandle})</span><span className="article-meta-pill">{visibleClips.length} highlight{visibleClips.length === 1 ? "" : "s"}</span></div>
                     </div>
                   </div>
                 </div>
@@ -552,13 +552,13 @@ export function XtocExperience({ initialView }: { initialView: View }) {
                     const isExpanded = expandedClipIds.includes(clip.id);
                     const canExpand = clip.text.length > 180 || clip.text.split("\n").length > 3;
                     return <li className={`clip-item${isSelected ? " is-selected" : ""}${editorClipId === clip.id ? " is-editing" : ""}${isExpanded ? " is-expanded" : ""}`} key={clip.id}>
-                      <label className="clip-select" title="Select clip"><input className="clip-checkbox" type="checkbox" checked={isSelected} onChange={(event) => toggleClipSelection(clip.id, event.target.checked)} aria-label="Select clip" /></label>
+                      <label className="clip-select" title="Select highlight"><input className="clip-checkbox" type="checkbox" checked={isSelected} onChange={(event) => toggleClipSelection(clip.id, event.target.checked)} aria-label="Select highlight" /></label>
                       <div className="clip-content">
                         <div className="clip-primary-row">
                           <blockquote>{clip.text}</blockquote>
                           <div className="clip-primary-actions">
                             <time dateTime={clip.createdAt} title={`Saved ${new Date(clip.createdAt).toLocaleString("en-US")}`}>{new Intl.DateTimeFormat("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(clip.createdAt))}</time>
-                            {canExpand && <button className="clip-text-action" type="button" aria-expanded={isExpanded} onClick={() => setExpandedClipIds((current) => isExpanded ? current.filter((id) => id !== clip.id) : [...current, clip.id])}>{isExpanded ? "Show less" : "Show full clip"}</button>}
+                            {canExpand && <button className="clip-text-action" type="button" aria-expanded={isExpanded} onClick={() => setExpandedClipIds((current) => isExpanded ? current.filter((id) => id !== clip.id) : [...current, clip.id])}>{isExpanded ? "Show less" : "Show full highlight"}</button>}
                             <button className="edit-clip-button" type="button" aria-expanded={editorClipId === clip.id} onClick={() => openClipEditor(clip)}>Edit</button>
                           </div>
                         </div>
@@ -570,22 +570,22 @@ export function XtocExperience({ initialView }: { initialView: View }) {
                     </li>;
                   })}
                 </ul>
-              </article> : <div className="clip-empty-state"><strong>{clips.length ? "No matching clips" : "No clips saved yet"}</strong><span>{clips.length ? "Try a different search term." : "Select text in a supported X Article and save your first clip."}</span></div>}
+              </article> : <div className="clip-empty-state"><strong>{clips.length ? "No matching highlights" : "No highlights yet"}</strong><span>{clips.length ? "Try a different search term." : "Select text in a supported X Article and highlight it."}</span></div>}
             </div>
           </section>
           <button className="reset-demo" onClick={() => { setClips(sampleClips); setSelectedClipIds([]); setExpandedClipIds([]); setQuery(""); setEditorClipId(null); setToast("Demo reset"); }}><RotateCcw aria-hidden="true" /> Reset demo collection</button>
           <p className="demo-boundary">Demo only. Refreshing resets this collection. Exports contain sample content and are separate from the extension’s export contract.</p>
         </section>}
-      <footer className="site-policy-footer"><Link href="/privacy">Privacy Policy</Link><span>Local clips · No telemetry · No uploads</span><a href="https://x.com/AriesZhou" target="_blank" rel="noopener noreferrer">By AriesZhou</a></footer>
+      <footer className="site-policy-footer"><Link href="/privacy">Privacy Policy</Link><span>Local highlights · No telemetry · No uploads</span><a href="https://x.com/AriesZhou" target="_blank" rel="noopener noreferrer">By AriesZhou</a></footer>
       </main>
 
       <aside className={`context-rail view-rail${view === "home" ? " home-context" : ""}${view === "article" && tocVisible ? " toc-open" : ""}${view === "clips" ? " clips-context" : ""}${view === "docs" ? " docs-rail" : ""}`} key={`${view}-rail`}>
-        {view === "docs" ? <DocsRail /> : view === "clips" ? null : view === "article" ? (tocVisible ? <RealTocPanel activeIndex={activeIndex} collapsed={tocCollapsed} onCollapse={() => setTocCollapsed((current) => !current)} onClose={() => setTocVisible(false)} onOpenClips={() => openView("clips")} onSelect={jumpToSection} /> : <button className="restore-toc" onClick={() => setTocVisible(true)}><List aria-hidden="true" /> Show contents</button>) : <><p className="rail-label">GET STARTED</p><p className="rail-number">01</p><h2>Read, with<br />an outline.</h2><p className="rail-lede">Open the article, choose a section,<br />save a sentence.</p><div className="rail-steps">{[["Start with the reader", "See how the outline appears next to the article."], ["Jump between sections", "Click a heading and go deeper instantly."], ["Save what matters", "Keep a sentence, build your own library."]].map(([title, body], index) => <button key={title} onClick={() => jumpToSection(index + 1)}><b>{index + 1}</b><span><strong>{title}</strong><p>{body}</p></span></button>)}</div><button className="rail-clips" onClick={() => openView("clips")}><span>YOUR DEMO CLIPS</span><div><b>{userClipCount}</b><p>{userClipCount ? "Your good lines are waiting." : "Save your first clip to see it here."}</p></div></button><blockquote className="rail-quote">“A well-structured read<br />goes further.”<cite>— XTOC</cite></blockquote><p className="rail-note">An interactive playground.<br />No installation needed to try.</p></>}
+        {view === "docs" ? <DocsRail /> : view === "clips" ? null : view === "article" ? (tocVisible ? <RealTocPanel activeIndex={activeIndex} collapsed={tocCollapsed} onCollapse={() => setTocCollapsed((current) => !current)} onClose={() => setTocVisible(false)} onOpenClips={() => openView("clips")} onSelect={jumpToSection} /> : <button className="restore-toc" onClick={() => setTocVisible(true)}><List aria-hidden="true" /> Show contents</button>) : <><p className="rail-label">GET STARTED</p><p className="rail-number">01</p><h2>Read, with<br />an outline.</h2><p className="rail-lede">Open the article, choose a section,<br />save a sentence.</p><div className="rail-steps">{[["Start with the reader", "See how the outline appears next to the article."], ["Jump between sections", "Click a heading and go deeper instantly."], ["Save what matters", "Keep a sentence, build your own library."]].map(([title, body], index) => <button key={title} onClick={() => jumpToSection(index + 1)}><b>{index + 1}</b><span><strong>{title}</strong><p>{body}</p></span></button>)}</div><button className="rail-clips" onClick={() => openView("clips")}><span>YOUR DEMO HIGHLIGHTS</span><div><b>{userClipCount}</b><p>{userClipCount ? "Your good lines are waiting." : "Highlight a sentence to see it here."}</p></div></button><blockquote className="rail-quote">“A well-structured read<br />goes further.”<cite>— XTOC</cite></blockquote><p className="rail-note">An interactive playground.<br />No installation needed to try.</p></>}
       </aside>
 
       {activeEditorClip && <aside className="clip-editor-popover" role="dialog" aria-modal="false" aria-labelledby="clip-editor-heading">
         <div className="clip-editor-header">
-          <div className="clip-editor-heading"><span id="clip-editor-heading">Edit clip</span><p>{activeEditorClip.text}</p></div>
+          <div className="clip-editor-heading"><span id="clip-editor-heading">Edit highlight</span><p>{activeEditorClip.text}</p></div>
           <button className="clip-icon-button" type="button" aria-label="Close editor" title="Close editor" onClick={requestCloseClipEditor}><X aria-hidden="true" /></button>
         </div>
         <form onSubmit={(event) => { event.preventDefault(); saveClipEditor(); }}>
@@ -600,8 +600,8 @@ export function XtocExperience({ initialView }: { initialView: View }) {
         </form>
       </aside>}
 
-      {selection && <div className="selection-action"><span>{selection.length} characters selected</span><button onMouseDown={(event) => event.preventDefault()} onClick={saveSelection}><Scissors aria-hidden="true" /> Save to XTOC</button></div>}
-      {toast && <div className="site-toast" role="status"><Check aria-hidden="true" />{toast}{toast.includes("saved") && <button onClick={() => openView("clips")}>View Clips</button>}</div>}
+      {selection && <div className="selection-action"><span>{selection.length} characters selected</span><button onMouseDown={(event) => event.preventDefault()} onClick={saveSelection}><Scissors aria-hidden="true" /> highlight</button></div>}
+      {toast && <div className="site-toast" role="status"><Check aria-hidden="true" />{toast}{toast.includes("highlighted") && <button onClick={() => openView("clips")}>View Highlights</button>}</div>}
       {demoOpen && <div className="demo-dialog-backdrop" onMouseDown={() => setDemoOpen(false)}><section ref={previewDialog} tabIndex={-1} className="product-film-dialog" role="dialog" aria-modal="true" aria-label="XTOC product film" onMouseDown={(event) => event.stopPropagation()}><header><span>XTOC / IN PRACTICE</span><button ref={previewClose} onClick={() => setDemoOpen(false)} aria-label="Close video"><X aria-hidden="true" /></button></header><video controls autoPlay playsInline preload="metadata" poster="/videos/x-toc-poster.jpg" aria-label="XTOC demonstration: article navigation, clipping, tags, notes, and export"><source src="/videos/x-toc-demo.mp4" type="video/mp4" /><track kind="captions" src="/videos/x-toc-demo.vtt" srcLang="en" label="English" />Your browser does not support video playback.</video><footer><a href={chromeStoreUrl} target="_blank" rel="noopener noreferrer">Get XTOC for desktop Chrome <Download aria-hidden="true" /></a><button onClick={() => { setDemoOpen(false); openView("article"); }}>Try it yourself <ArrowRight aria-hidden="true" /></button></footer></section></div>}
     </div>
   );

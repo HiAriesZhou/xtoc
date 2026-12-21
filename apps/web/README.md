@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  Public website for XTOC, a browser extension for reading navigation and lightweight clipping on X/Twitter long-form articles.
+  Public website for XTOC, a browser extension for reading navigation and in-article highlights on X/Twitter long-form articles.
 </p>
 
 <p align="center">
@@ -21,18 +21,18 @@ This repository contains the public landing page and public docs for XTOC.
 
 ## Public Product Copy
 
-XTOC adds a table of contents, a movable reading panel, and lightweight local clipping to X/Twitter long-form articles.
+XTOC adds a table of contents, a movable reading panel, and local highlights that stay on the article to X/Twitter long-form articles.
 
 Public-facing claims should stay aligned with the released extension:
 
 - Detect headings in X/Twitter long-form articles.
 - Show the current article table of contents in the popup.
 - Pin and drag a floating TOC panel while reading.
-- Save selected article text with `save to xtoc`.
-- Review saved clips in the Options page.
-- Export all or selected clips as Markdown or JSON.
-- Store saved clips locally with `chrome.storage.local`.
-- Do not send saved clips to an external server.
+- Select article text and choose `highlight`. The passage stays marked on the article.
+- Review saved highlights in Library.
+- Export all or selected highlights as Markdown or JSON.
+- Store saved highlights locally with `chrome.storage.local`.
+- Do not send saved highlights to an external server.
 
 - Privacy policy: [xtoc.arieszhou.com/privacy](https://xtoc.arieszhou.com/privacy)
 
