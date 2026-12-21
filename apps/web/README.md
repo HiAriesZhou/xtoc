@@ -1,10 +1,10 @@
 <h1 align="center">
-  <img src="public/wordmark.svg" width="280" alt="XTOC"><br>
+  <img src="public/wordmark.svg" width="240" alt="XIndex"><br>
   Landing Page
 </h1>
 
 <p align="center">
-  Public website for XTOC, a browser extension for reading navigation and in-article highlights on X/Twitter long-form articles.
+  Public website for XIndex (formerly XTOC), an open-source Chrome extension for Reading Map navigation, persistent in-place highlights, local bookmarks, and Obsidian Markdown export on X/Twitter long-form articles.
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
 
 ## Repository Role
 
-This repository contains the public landing page and public docs for XTOC.
+This directory contains the public landing page, interactive demo workbench, and public documentation for XIndex.
 
 - Extension source: <https://github.com/HiAriesZhou/xtoc>
 - Website source: <https://github.com/HiAriesZhou/xtoc/tree/main/apps/web>
@@ -21,20 +21,18 @@ This repository contains the public landing page and public docs for XTOC.
 
 ## Public Product Copy
 
-XTOC adds an inline table of contents, an optional floating panel, and local highlights that stay on the article to X/Twitter long-form articles.
+XIndex adds an inline Reading Map table of contents (with highlight dots per section), persistent in-place highlights with an anchored popover, a unified local bookmark library, and Obsidian Markdown or JSON export to X/Twitter long-form articles.
 
 Public-facing claims should stay aligned with the released extension:
 
-- Detect headings in X/Twitter long-form articles.
-- Show the contents in X's right column, or beside the article in Focus mode. Pop them out as a floating panel. The popup saves the current post and opens Library, Analytics and Settings; it does not list headings.
-- Select article text and choose `highlight`. The passage stays marked on the article.
-- Review saved highlights in Library.
-- Save the current post to Bookmarks, or import from X's Bookmarks page without changing those bookmarks.
-- Keep an optional local copy of the user's own X Analytics. That is not telemetry.
-- Export all or selected highlights as Markdown or JSON.
-- Store saved highlights locally with `chrome.storage.local`.
-- Do not send saved highlights to an external server.
-
+- Detect headings in X/Twitter long-form articles and show the Reading Map in X's right column, beside Focus mode, or popped out as a floating panel.
+- Select article text and choose `Highlight`. The passage stays marked on the article across reloads; clicking a mark opens an in-article popover to edit notes, open Library, or remove it.
+- Save the current post or article to Bookmarks, or import from X's Bookmarks page without modifying your X bookmarks.
+- Inspect an article and its linked highlights in one unified Library detail drawer and jump back to the exact highlight on X.
+- Export one article as Obsidian Markdown (`.md` with unified YAML frontmatter), or bulk-export selected or all items as a Markdown ZIP or JSON v1 archive.
+- Optional local X Analytics module for X Premium accounts (progressive disclosure, opt-in only, stored locally in IndexedDB, never telemetry).
+- Optional BYOK AI suggestions (off by default, runtime host permission scoped to the configured provider origin only).
+- Store saved highlights and bookmarks locally in `chrome.storage.local`; never upload them to a developer server.
 - Privacy policy: [xtoc.arieszhou.com/privacy](https://xtoc.arieszhou.com/privacy)
 
 ## Development
@@ -48,6 +46,6 @@ npm run build
 ## Content Guidelines
 
 - Keep this README as an entry point.
-- Keep public website copy aligned with the released XTOC extension.
+- Keep public website copy aligned with the released XIndex extension.
 - Keep unreleased planning in private docs.
 - Do not describe unreleased integrations as shipped product features.

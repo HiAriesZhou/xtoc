@@ -1,5 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -28 232 232" role="img" aria-labelledby="title">
-  <title id="title">X-TOC bird and table of contents mark</title>
-  <path fill="#172538" fill-rule="evenodd" d="M5 0H52C60 0 64 3 69 9L94 44Q100 52 106 44L132 9C138 1 143 0 151 0H195Q202 0 198 7L189 17Q187 19 182 19H153Q150 19 149 22Q147 25 152 25H181Q187 25 182 32L176 39Q174 41 170 41H146Q143 41 142 44Q140 46 145 46H167Q174 46 170 52L144 80Q138 88 144 96L198 169Q203 176 195 176H151Q140 176 132 166L106 132Q100 124 94 132L68 166Q60 176 52 176H5Q-3 176 2 169L56 96Q62 88 56 80L2 7Q-3 0 5 0ZM45.5 50L56 47.5C68 36 81 41 89 53C95 62 95 71 106 79C114 85 122 91 128 99C136 109 137 123 143 133L152 146C136 135 119 126 101 119C86 113 79 110 72 100C67 91 66 78 64 69C62 60 55 55 45.5 50Z"/>
-  <path fill="#087AFF" d="M164 0H195Q202 0 198 7L189 17Q187 19 182 19H151Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-labelledby="title">
+  <title id="title">XIndex mark</title>
+  <!-- Primary geometric X body -->
+  <path fill="#172538" d="M22 18h38c5 0 9 2.4 11.8 6.4L180 176c2.8 4-.1 9.6-5 9.6h-38c-5 0-9-2.4-11.8-6.4L17 27.6C14.2 23.6 17.1 18 22 18Z"/>
+  <path fill="#172538" d="M22 185.6h38c5 0 9-2.4 11.8-6.4l37.5-52.5-22.5-31.5L17 176c-2.8 4 .1 9.6 5 9.6Z"/>
+  <!-- Upper-right reading-map index bars -->
+  <rect fill="#087AFF" x="116" y="18" width="68" height="27" rx="7"/>
+  <rect fill="#172538" x="96" y="57" width="55" height="27" rx="7"/>
+  <rect fill="#F59E0B" x="159" y="57" width="25" height="27" rx="7"/>
 </svg>
