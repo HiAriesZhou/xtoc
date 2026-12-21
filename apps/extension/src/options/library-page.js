@@ -9,12 +9,12 @@ import { createAnalyticsView } from './analytics-view.js';
 const moduleName = location.pathname.split('/')[1];
 const isLibrary = moduleName === 'library';
 const ROUTES = isLibrary ? ['bookmarks', 'highlights'] : moduleName === 'analytics' ? ['analytics', 'data'] : ['settings'];
-document.title = `XTOC ${moduleName[0].toUpperCase() + moduleName.slice(1)}`;
+document.title = `XIndex ${moduleName[0].toUpperCase() + moduleName.slice(1)}`;
 document.body.insertAdjacentHTML('afterbegin', `
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="global-nav">
-    <a class="brand" href="../library/index.html" aria-label="XTOC Library"><img id="brandIcon" alt="" width="24" height="24">XTOC</a>
-    <nav aria-label="XTOC">
+    <a class="brand" href="../library/index.html" aria-label="XIndex Library"><img id="brandIcon" alt="" width="24" height="24">XIndex</a>
+    <nav aria-label="XIndex">
       <a href="../library/index.html" ${isLibrary ? 'aria-current="page"' : ''}>Library</a>
       <a href="../analytics/index.html" ${moduleName === 'analytics' ? 'aria-current="page"' : ''}>Analytics</a>
     </nav>
@@ -36,7 +36,7 @@ let toastTimer = null;
 
 async function rpc(action, payload = {}) {
   const response = await chrome.runtime.sendMessage({ action, payload });
-  if (!response?.ok) throw new Error(response?.error || 'XTOC is unavailable. Reload this page.');
+  if (!response?.ok) throw new Error(response?.error || 'XIndex is unavailable. Reload this page.');
   return response.data;
 }
 

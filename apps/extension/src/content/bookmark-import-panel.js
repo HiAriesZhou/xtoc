@@ -88,7 +88,7 @@ export function initBookmarkImport() {
   const host = document.createElement('div');
   host.id = 'xtoc-library-capture';
   const shadow = host.attachShadow({ mode: 'open' });
-  shadow.innerHTML = `<style>${STYLE}</style><div class="pill" role="region" aria-label="XTOC bookmark import"></div>`;
+  shadow.innerHTML = `<style>${STYLE}</style><div class="pill" role="region" aria-label="XIndex bookmark import"></div>`;
   const pill = shadow.querySelector('.pill');
   const state = { phase: 'idle', reason: '', added: 0, duplicates: 0, failed: 0, lastError: '' };
   let paused = false;

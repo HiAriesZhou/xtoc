@@ -257,7 +257,7 @@ export function createAnalyticsView(ctx) {
     } else if (action === 'interpret' && account && !isSample) {
       await interpret(account);
     } else if (action === 'clear-account' && account && !isSample) {
-      if (!confirm(`Delete XTOC's local analytics for @${account.handle || account.id}? X keeps its own data.`)) return;
+      if (!confirm(`Delete XIndex's local analytics for @${account.handle || account.id}? X keeps its own data.`)) return;
       loaded = await ctx.rpc('analytics:clear', { accountId: account.id });
       view.accountId = '';
       await reload();

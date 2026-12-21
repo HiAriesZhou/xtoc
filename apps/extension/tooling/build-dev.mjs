@@ -21,8 +21,8 @@ export const DEV_BUILD_DIR = devBuildDir(root);
 const DEV_ICON_SOURCE = path.join(root, 'tooling', 'dev-icons');
 const DEV_SEED_SOURCE = path.join(root, 'tooling', 'dev-seed.json');
 export const DEV_SEED_TARGET = 'dev/seed.json'; // must match SEED_PATH in src/library/dev-seed.js
-const DEV_NAME = 'XTOC (Development)';
-const DEV_TITLE = 'XTOC DEV';
+const DEV_NAME = 'XIndex (Development)';
+const DEV_TITLE = 'XIndex DEV';
 
 export const DEV_ICONS = Object.freeze({
   16: 'dev-icons/logo-16.png',

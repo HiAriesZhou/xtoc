@@ -1,8 +1,8 @@
 {
   "private": true,
   "name": "twitter-toc-extension",
-  "description": "Navigate long X articles with a table of contents, and save posts, articles and passages to a local library you can export.",
-  "version": "0.12.3",
+  "description": "Table of contents, persistent in-place highlights, local bookmarks and Obsidian export for X/Twitter (XIndex, formerly XTOC).",
+  "version": "0.13.0",
   "license": "MIT",
   "type": "module",
   "author": {
