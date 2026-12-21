@@ -1,10 +1,10 @@
 <h1 align="center">
-  <img src="public/wordmark.svg" width="280" alt="XTOC"><br>
+  <img src="public/wordmark.svg" width="240" alt="XIndex"><br>
   Landing Page
 </h1>
 
 <p align="center">
-  XTOC 的公开网站。XTOC 是一个面向 X/Twitter 长文的阅读目录与可在原文保留高亮的浏览器扩展。
+  XIndex（原 XTOC）的公开网站。XIndex 是一款面向 X/Twitter 长文的 Chrome 扩展，提供文章内 Reading Map 目录、原文持久高亮、本地书签库和 Obsidian Markdown 导出。
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
 
 ## 仓库定位
 
-本仓库用于维护 XTOC 的公开 landing page 和公开文档。
+本目录用于维护 XIndex 的公开官网、交互式演示工作台和公开文档。
 
 - 扩展源码：<https://github.com/HiAriesZhou/xtoc>
 - 网站源码：<https://github.com/HiAriesZhou/xtoc/tree/main/apps/web>
@@ -21,21 +21,19 @@
 
 ## 公开产品文案
 
-XTOC 为 X/Twitter 长文提供文章内目录、可选的浮动目录，以及留在原文上的本地高亮。
+XIndex 为 X/Twitter 长文提供文章内 Reading Map 目录（含章节高亮圆点）、原文持久高亮与锚定弹层、统一本地书签库，以及 Obsidian Markdown 或 JSON 导出。
 
 公开文案应与已发布扩展能力保持一致：
 
-- 识别 X/Twitter 长文中的标题结构。
-- 目录显示在 X 右侧栏，Focus mode 下显示在正文旁边，也可以弹出为浮动目录。Popup 用来保存当前帖子，并打开 Library、Analytics 和 Settings，不列出标题。
-- 选中文章文本后点击 `highlight`。高亮会留在原文上。
-- 在 Library 的 Highlights 中查看已保存的高亮。
-- 把当前帖子保存到 Bookmarks，或从 X 书签页导入。导入不会修改 X 上的书签。
-- 可以选择在本地保存你自己的 X Analytics。这不是使用统计。
-- 将全部或选中的高亮导出为 Markdown 或 JSON。
-- 使用 `chrome.storage.local` 在本地保存高亮。
-- 不会把已保存的高亮发送到外部服务器。
-
-- 隐私政策： [xtoc.arieszhou.com/privacy](https://xtoc.arieszhou.com/privacy)
+- 识别 X/Twitter 长文中的标题结构，在 X 右侧栏、Focus mode 侧边或弹出式浮动面板中展示 Reading Map 目录。
+- 选中文章文本后点击 `Highlight`，高亮会留在原文上并在刷新后自动恢复；点击原文高亮可打开弹层编辑备注、跳到 Library 或移除。
+- 把当前帖子或文章保存到 Bookmarks，或从 X 书签页导入且不修改你在 X 上的书签。
+- 在统一 Library 详情抽屉中同时查看文章正文与关联高亮，并支持一键跳回原文对应高亮位置。
+- 支持单篇文章导出为含统一 YAML frontmatter 的 Obsidian Markdown（`.md`），或批量导出为 Markdown ZIP / JSON v1。
+- 面向 X Premium 的本地 Analytics 为可选次级模块，默认渐进隐藏，仅在用户主动同步后存于本地 IndexedDB，绝非使用统计。
+- 可选 BYOK AI 建议默认关闭，仅在启用时为所配置服务商域名申请运行时权限。
+- 高亮与书签保存在本地 `chrome.storage.local`，不上传到开发者服务器。
+- 隐私政策：[xtoc.arieszhou.com/privacy](https://xtoc.arieszhou.com/privacy)
 
 ## 开发
 
@@ -48,6 +46,6 @@ npm run build
 ## 内容规范
 
 - README 保持为入口页。
-- 公开网站文案应与已发布的 XTOC 扩展能力一致。
+- 公开网站文案应与已发布的 XIndex 扩展能力一致。
 - 未发布规划保留在私有文档中。
 - 不把未发布集成描述为已上线产品功能。

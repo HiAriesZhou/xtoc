@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { DM_Sans, Libre_Caslon_Display } from "next/font/google";
 import "./globals.css";
-import { siteUrl } from "@/lib/seo";
+import { chromeStoreUrl, extensionRepoUrl, siteUrl } from "@/lib/seo";
 
 const uiFont = DM_Sans({
   subsets: ["latin"],
@@ -19,33 +19,39 @@ const displayFont = Libre_Caslon_Display({
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "XTOC | Navigate and Highlight X Articles",
-    template: "%s | XTOC",
+    default: "XIndex | Reading Map, Highlights & Local Library for X Articles",
+    template: "%s | XIndex",
   },
   description:
-    "Jump between sections in long X articles, highlight useful passages in the article, and export them as Markdown or JSON.",
+    "XIndex (formerly XTOC) adds a Reading Map table of contents, persistent in-place highlights, local bookmarks, and Obsidian Markdown or JSON export to X Articles.",
   openGraph: {
-    title: "XTOC | Navigate and Highlight X Articles",
-    description: "Keep article structure visible. Highlight useful passages in the article.",
+    title: "XIndex | Reading Map, Highlights & Local Library for X Articles",
+    description:
+      "Navigate long X articles with a Reading Map, keep persistent in-place highlights, and export your local library to Obsidian Markdown or JSON.",
     type: "website",
-    siteName: "XTOC",
-    images: [{
-      url: "/images/x-toc-social-1280x640.png",
-      width: 1280,
-      height: 640,
-      type: "image/png",
-      alt: "XTOC demo: navigate an article with a collapsible pinned table of contents and save selected passages locally.",
-    }],
+    siteName: "XIndex",
+    images: [
+      {
+        url: "/images/x-toc-social-1280x640.png",
+        width: 1280,
+        height: 640,
+        type: "image/png",
+        alt: "XIndex (formerly XTOC): Reading Map, persistent in-place highlights, and local library for X Articles.",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     creator: "@AriesZhou",
-    images: [{
-      url: "/images/x-toc-social-1280x640.png",
-      alt: "XTOC demo: navigate an article with a collapsible pinned table of contents and save selected passages locally.",
-    }],
-    title: "XTOC | Navigate and Highlight X Articles",
-    description: "Keep article structure visible. Highlight useful passages in the article.",
+    images: [
+      {
+        url: "/images/x-toc-social-1280x640.png",
+        alt: "XIndex (formerly XTOC): Reading Map, persistent in-place highlights, and local library for X Articles.",
+      },
+    ],
+    title: "XIndex | Reading Map, Highlights & Local Library for X Articles",
+    description:
+      "Navigate long X articles with a Reading Map, keep persistent in-place highlights, and export your local library to Obsidian Markdown or JSON.",
   },
 };
 
@@ -64,18 +70,28 @@ export default function RootLayout({
         <link rel="manifest" href="/favicon/site.webmanifest" />
       </head>
       <body className={`${uiFont.variable} ${displayFont.variable}`}>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
-          "@context": "https://schema.org", "@type": "SoftwareApplication",
-          "@id": `${siteUrl}/#software`, name: "XTOC",
-          url: `${siteUrl}/`, applicationCategory: "BrowserApplication",
-          operatingSystem: "Any (desktop Chrome)",
-          softwareRequirements: "Desktop Chrome; supported X/Twitter long-form articles",
-          description: "A table of contents for X Articles with local highlights, tags, notes, and Markdown or JSON export.",
-          image: `${siteUrl}/images/x-toc-social-1280x640.png`,
-          downloadUrl: "https://chromewebstore.google.com/detail/nbdgpckkcfkomnmdefinikjijgljgjfp",
-          sameAs: ["https://github.com/HiAriesZhou/xtoc"],
-          author: { "@type": "Person", name: "AriesZhou", url: "https://x.com/AriesZhou" },
-        }).replace(/</g, "\\u003c") }} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "SoftwareApplication",
+              "@id": `${siteUrl}/#software`,
+              name: "XIndex",
+              alternateName: "XTOC",
+              url: `${siteUrl}/`,
+              applicationCategory: "BrowserApplication",
+              operatingSystem: "Any (desktop Chrome)",
+              softwareRequirements: "Desktop Chrome; supported X/Twitter long-form articles",
+              description:
+                "A Reading Map table of contents, persistent in-place highlights, local bookmarks, and Obsidian Markdown or JSON export for X Articles.",
+              image: `${siteUrl}/images/x-toc-social-1280x640.png`,
+              downloadUrl: chromeStoreUrl,
+              sameAs: [extensionRepoUrl],
+              author: { "@type": "Person", name: "AriesZhou", url: "https://x.com/AriesZhou" },
+            }).replace(/</g, "\\u003c"),
+          }}
+        />
         {children}
       </body>
     </html>
