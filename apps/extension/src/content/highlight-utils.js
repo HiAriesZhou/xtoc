@@ -54,3 +54,22 @@ export function findHighlightPosition(source, highlight) {
       );
   return { start, end: start + target.length };
 }
+
+// Route identity ignores #hash fragments (such as #xindex-hl=<id> jumps) so
+// in-page highlight jump hashes do not trigger a full article teardown.
+export function routeKeyFromUrl(rawUrl) {
+  const value = String(rawUrl || '');
+  try {
+    const parsed = new URL(value);
+    return `${parsed.origin}${parsed.pathname}${parsed.search}`;
+  } catch {
+    return value.split('#')[0];
+  }
+}
+
+export function allAppliedMarksPresent(appliedIds, renderedIds) {
+  const expected = [...new Set((appliedIds || []).filter(Boolean))];
+  const present = new Set((renderedIds || []).filter(Boolean));
+  if (!expected.length) return present.size === 0;
+  return expected.every((id) => present.has(id));
+}

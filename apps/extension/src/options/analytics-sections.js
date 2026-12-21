@@ -317,7 +317,10 @@ export function aiCard(aiState, configured) {
   return card('AI reading', `${result}<p class="hint">Optional. Sends only this period’s aggregate numbers to your AI provider: no post text, handles or notes.</p>`, { actions: button });
 }
 
-function postDetailBlock(account, post, detail) {
+function postDetailBlock(account, post, detail, { isSample = false } = {}) {
+  if (isSample) {
+    return '<p class="hint">Sample post. Sync your own X Analytics to inspect hourly details on X.</p>';
+  }
   const link = `<a class="source" href="https://x.com/i/account_analytics/content/${encodeURIComponent(post.id)}" target="_blank" rel="noopener noreferrer">${esc(detail ? 'Refresh from this post’s X analytics' : 'Open this post’s X analytics to add hourly detail')} ${icon('external', 13)}</a>`;
   if (!detail) return link;
   const points = postDetailSeries(detail.first48, 'Impressions');
@@ -346,7 +349,7 @@ function postDetailBlock(account, post, detail) {
   return parts.join('') + link;
 }
 
-export function postDrawer(account, post, detail = null) {
+export function postDrawer(account, post, detail = null, { isSample = false } = {}) {
   const m = post.metrics || {};
   const curve = growthCurve(post);
   const life = halfLife(post);
@@ -377,11 +380,11 @@ export function postDrawer(account, post, detail = null) {
     </header>
     <div class="drawer-body">
       <blockquote class="quote">${esc(post.text || '(no text)')}</blockquote>
-      <a class="source" href="${esc(postUrl(account, post))}" target="_blank" rel="noopener noreferrer">${esc(postDate(post.createdAt))} ${icon('external', 13)}</a>
+      ${isSample ? `<p class="subtle">${esc(postDate(post.createdAt))} · Sample post</p>` : `<a class="source" href="${esc(postUrl(account, post))}" target="_blank" rel="noopener noreferrer">${esc(postDate(post.createdAt))} ${icon('external', 13)}</a>`}
       ${post.multiple !== null && post.multiple !== undefined ? `<p>${esc(`${format(post.multiple, 'multiple')} the median impressions at 48–50 hours across ${post.baselineCount} earlier ${post.kind === 'reply' ? 'replies' : 'posts'} with matching-age captures.`)}</p>` : ''}
       <dl class="a-stats">${stats.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
       ${growth}
-      ${postDetailBlock(account, post, detail)}
+      ${postDetailBlock(account, post, detail, { isSample })}
     </div>`;
 }
 

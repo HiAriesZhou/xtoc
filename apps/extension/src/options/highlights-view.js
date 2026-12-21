@@ -212,14 +212,12 @@ export function createHighlightsView(ctx) {
       openDetail(id);
       ctx.toast('Saved.');
     });
-    drawer.querySelector('[data-action="delete-one"]').onclick = ctx.guard(() => deleteClips([id]));
-    drawer.querySelector('[data-action="export-one"]').onclick = ctx.guard(() =>
-      exportOneMarkdown(clip, article, bookmark)
-    );
-    drawer.querySelector('[data-action="open-bookmark"]')?.addEventListener(
-      'click',
-      ctx.guard(() => ctx.openBookmark?.(clip.articleId))
-    );
+    drawer.onclick = ctx.guard(async (event) => {
+      const action = event.target.closest('[data-action]')?.dataset.action;
+      if (action === 'delete-one') await deleteClips([id]);
+      if (action === 'export-one') exportOneMarkdown(clip, article, bookmark);
+      if (action === 'open-bookmark') ctx.openBookmark?.(clip.articleId);
+    });
     renderList();
   }
 
@@ -299,6 +297,7 @@ export function createHighlightsView(ctx) {
       if (view.openId && ctx.isDrawerOpen() && ctx.state.highlights[view.openId]) {
         openDetail(view.openId);
       } else {
+        if (view.openId && ctx.isDrawerOpen()) ctx.closeDrawer();
         view.openId = '';
         renderList();
       }

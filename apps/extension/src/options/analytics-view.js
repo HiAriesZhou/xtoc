@@ -65,6 +65,10 @@ export function createAnalyticsView(ctx) {
     const id = ++reloadId;
     const next = await ctx.rpc('analytics:load');
     const accounts = accountList(next.data);
+    if (accounts.length && view.preview) {
+      view.preview = false;
+      ctx.closeDrawer();
+    }
     const remembered = (await chrome.storage.local.get('xtocAnalyticsViewAccount')).xtocAnalyticsViewAccount;
     view.accountId = viewAccount(accounts, { query:new URLSearchParams(location.search).get('account'), remembered, current:view.accountId });
     await chrome.storage.local.set({ xtocAnalyticsViewAccount:view.accountId });
@@ -103,7 +107,7 @@ export function createAnalyticsView(ctx) {
           <div class="page-title"><h1>Analytics</h1>${picker}</div>
           <div class="inline-actions">
             ${hasAccount ? `<div class="segment" role="group" aria-label="Period">${PERIODS.map((d) => `<button type="button" data-days="${d}" aria-pressed="${view.days === d}">${d}D</button>`).join('')}</div>` : ''}
-            ${hasAccount ? `<button type="button" class="btn btn-secondary" data-action="digest">${icon('download')}Digest</button>` : ''}
+            ${hasAccount && !isSample ? `<button type="button" class="btn btn-secondary" data-action="digest">${icon('download')}Digest</button>` : ''}
             <button type="button" class="btn btn-secondary" data-action="pause-sync"${running ? '' : ' hidden'}>Pause sync</button>
             <button type="button" class="btn btn-primary" data-action="sync"${running ? ' disabled' : ''}>${running ? 'Syncing…' : 'Sync from X'}</button>
           </div>
@@ -226,7 +230,7 @@ export function createAnalyticsView(ctx) {
     }
     if (target.dataset.post && account) {
       const post = postList(account, { days: 3650 }).find((p) => p.id === target.dataset.post);
-      if (post) ctx.openDrawer(postDrawer(account, post, account.postDetails?.[post.id] || null));
+      if (post) ctx.openDrawer(postDrawer(account, post, account.postDetails?.[post.id] || null, { isSample }));
       return;
     }
     const action = target.dataset.action;
@@ -252,7 +256,7 @@ export function createAnalyticsView(ctx) {
     } else if (action === 'more-posts') {
       view.limit += PAGE;
       render();
-    } else if (action === 'digest' && account) {
+    } else if (action === 'digest' && account && !isSample) {
       downloadDigest(account);
     } else if (action === 'interpret' && account && !isSample) {
       await interpret(account);
@@ -260,6 +264,7 @@ export function createAnalyticsView(ctx) {
       if (!confirm(`Delete XIndex's local analytics for @${account.handle || account.id}? X keeps its own data.`)) return;
       loaded = await ctx.rpc('analytics:clear', { accountId: account.id });
       view.accountId = '';
+      view.preview = false;
       await reload();
       render();
     }
@@ -274,6 +279,7 @@ export function createAnalyticsView(ctx) {
       for (const file of files) {
         if (file.size > MAX_CSV_BYTES) throw new Error(`${file.name} is larger than 10 MB.`);
         const result = await ctx.rpc('analytics:importCsv', { text: await file.text(), accountId: view.accountId });
+        view.preview = false;
         ctx.toast(result.kind === 'content' ? `Imported ${result.posts} posts from ${file.name}.` : `Imported ${result.days} days from ${file.name}.`);
       }
     } finally {

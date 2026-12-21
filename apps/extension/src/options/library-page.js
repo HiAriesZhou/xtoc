@@ -68,6 +68,10 @@ const ctx = {
     return true;
   },
   openDrawer(html) {
+    drawer.onclick = null;
+    drawer.onchange = null;
+    drawer.oninput = null;
+    drawer.onkeydown = null;
     drawer.innerHTML = html;
     drawer.hidden = false;
     ctx.dirty = false;
@@ -77,6 +81,10 @@ const ctx = {
   isDrawerOpen: () => !drawer.hidden,
   closeDrawer() {
     drawer.hidden = true;
+    drawer.onclick = null;
+    drawer.onchange = null;
+    drawer.oninput = null;
+    drawer.onkeydown = null;
     drawer.innerHTML = '';
     ctx.dirty = false;
   },
@@ -122,6 +130,10 @@ function renderCounts() {
 
 function render() {
   const route = currentRoute();
+  main.onclick = null;
+  main.onchange = null;
+  main.oninput = null;
+  main.onkeydown = null;
   main.classList.toggle('main-analytics', route === 'analytics');
   document.querySelector('.viz-tip')?.setAttribute('hidden', '');
   if (isLibrary) chrome.storage.local.set({ xtocLibraryRoute: route });
