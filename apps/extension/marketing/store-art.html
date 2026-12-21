@@ -139,7 +139,6 @@
 
     .browser,
     .options-window,
-    .floating-panel,
     .promo-panel {
       border: 1px solid rgba(118, 134, 150, 0.24);
       background: rgba(255, 255, 255, 0.92);
@@ -157,14 +156,12 @@
     }
 
     .screenshot .article-page {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 28px;
+      align-items: start;
       width: 100%;
-      padding-right: 430px;
-    }
-
-    .screenshot .article-title,
-    .screenshot .article-meta,
-    .screenshot .selection {
-      max-width: 650px;
+      padding: 26px 28px 22px;
     }
 
     .chrome-bar {
@@ -219,166 +216,108 @@
       font-weight: 700;
     }
 
-    .article-line {
-      height: 10px;
-      margin-top: 18px;
-      border-radius: 999px;
-      background: #edf1f5;
-    }
-
-    .article-line.short {
-      width: 70%;
-    }
-
-    .selection {
-      margin-top: 20px;
-      border-radius: 16px;
-      background: #ffe56a;
-      color: #0f1419;
+    .article-copy,
+    .article-more {
+      margin: 16px 0 0;
+      color: var(--ink);
       font-size: 17px;
-      font-weight: 700;
+      font-weight: 650;
       line-height: 1.45;
-      padding: 15px 16px;
+    }
+
+    .article-more { margin-top: 12px; }
+
+    .article-copy.marked {
+      position: relative;
+      padding-right: 108px;
+    }
+
+    .article-copy mark {
+      padding: 0 0.04em;
+      border-radius: 0.12em;
+      background: rgba(255, 212, 0, 0.45);
+      color: inherit;
     }
 
     .save-button {
+      position: absolute;
+      right: 0;
+      top: 50%;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      margin-top: 14px;
+      justify-content: center;
+      height: 32px;
+      padding: 0 14px;
+      border: 1px solid rgb(207, 217, 222);
       border-radius: 999px;
       background: var(--ink);
       color: white;
-      font-size: 15px;
-      font-weight: 840;
-      padding: 10px 15px;
-      box-shadow: 0 16px 30px rgba(15, 20, 25, 0.22);
+      font-size: 13px;
+      font-weight: 700;
+      transform: translateY(-50%);
     }
 
-    .floating-panel {
-      position: absolute;
-      right: 20px;
-      bottom: 20px;
-      width: 190px;
+    .contents-card {
       overflow: hidden;
-      border-radius: 18px;
-      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #fff;
     }
 
-    .screenshot .floating-panel {
-      top: 62px;
-      right: 34px;
-      bottom: auto;
-      width: 360px;
-      padding: 0;
-    }
-
-    .panel-head {
-      position: relative;
+    .contents-head {
       display: flex;
       align-items: center;
-      gap: 6px;
-      min-height: 50px;
-      padding: 10px 11px;
-      border-bottom: 1px solid var(--soft);
-      background: linear-gradient(180deg, #ffffff 0%, #f4f9fd 100%);
-      box-shadow: 0 3px 10px rgba(15, 20, 25, 0.05);
+      gap: 8px;
+      min-height: 48px;
+      padding: 8px 8px 4px 16px;
     }
 
-    .panel-head::after {
-      content: "";
-      position: absolute;
-      right: 14px;
-      bottom: -2px;
-      left: 14px;
-      height: 2px;
-      border-radius: 999px;
-      background: linear-gradient(90deg, transparent, var(--line) 18%, var(--blue) 50%, var(--line) 82%, transparent);
-      opacity: 0.62;
-    }
-
-    .panel-drag,
-    .panel-icon {
-      display: grid;
-      place-items: center;
-      width: 28px;
-      height: 28px;
-      flex: 0 0 28px;
-      border-radius: 7px;
+    .contents-title,
+    .contents-count {
       color: var(--muted);
+      font-weight: 700;
+      line-height: 20px;
     }
 
-    .panel-drag svg,
-    .panel-icon svg {
+    .contents-title { font-size: 15px; }
+    .contents-count { font-size: 13px; font-weight: 500; }
+
+    .contents-chevron {
       width: 16px;
       height: 16px;
-    }
-
-    .panel-actions {
-      display: flex;
-      align-items: center;
-      gap: 1px;
-    }
-
-    .panel-icon.clips {
-      display: flex;
-      width: auto;
-      padding: 0 6px;
-      gap: 4px;
-      font-size: 11px;
-      font-weight: 760;
-    }
-
-    .screenshot .floating-panel .panel-title {
-      flex: 1;
-      font-size: 16px;
-      text-align: center;
-    }
-
-    .panel-brand-accent { color: var(--blue); }
-
-    .panel-curtain {
-      padding: 8px 0 10px;
-      background: rgba(255, 255, 255, 0.97);
-    }
-
-    .screenshot .floating-panel .toc-item {
-      position: relative;
-      margin: 0 8px;
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 14px;
-    }
-
-    .screenshot .floating-panel .toc-item.active {
-      background: #eaf5fd;
-    }
-
-    .screenshot .floating-panel .toc-item.active::before {
-      content: "";
-      position: absolute;
-      inset: 8px auto 8px 0;
-      width: 3px;
-      border-radius: 999px;
-      background: var(--blue);
-    }
-
-    .panel-title {
-      font-size: 15px;
-      font-weight: 880;
-    }
-
-    .toc-item {
-      margin-top: 10px;
+      margin-left: auto;
       color: var(--muted);
-      font-size: 12px;
-      font-weight: 760;
-      line-height: 1.25;
     }
 
-    .toc-item.active {
-      color: var(--blue-strong);
+    .contents-more {
+      display: grid;
+      width: 32px;
+      height: 32px;
+      place-items: center;
+      color: var(--muted);
     }
+
+    .contents-more svg,
+    .contents-chevron { display: block; }
+
+    .contents-item {
+      overflow: hidden;
+      padding: 7px 16px;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 20px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .contents-item.active {
+      box-shadow: inset 2px 0 0 var(--blue);
+      color: var(--ink);
+      font-weight: 650;
+    }
+
+    .contents-list { padding-bottom: 8px; }
 
     .options-window {
       overflow: hidden;
@@ -812,14 +751,18 @@
     body[data-variant="social"] .stage { margin-top: 24px; }
     body[data-variant="social"] .browser { height: 350px; }
     body[data-variant="social"] .chrome-bar { height: 32px; }
-    body[data-variant="social"] .article-page { padding-top: 20px; }
-    body[data-variant="social"] .article-title { font-size: 25px; }
+    body[data-variant="social"] .screenshot .article-page { padding: 16px 20px 12px; gap: 18px; grid-template-columns: minmax(0, 1fr) 300px; }
+    body[data-variant="social"] .article-title { font-size: 24px; }
     body[data-variant="social"] .article-meta { margin-top: 8px; }
-    body[data-variant="social"] .article-line { margin-top: 12px; height: 7px; }
-    body[data-variant="social"] .article-line.short { display: none; }
-    body[data-variant="social"] .selection { margin-top: 12px; padding: 12px 16px; }
-    body[data-variant="social"] .floating-panel { top: 22px; }
-    body[data-variant="social"] .save-button { margin-top: 12px; }
+    body[data-variant="social"] .article-copy { margin-top: 10px; font-size: 15px; }
+    body[data-variant="social"] .contents-item { padding: 5px 14px; font-size: 13px; }
+    body[data-variant="social"] .contents-head { min-height: 40px; }
+    .count-social { display: none; }
+    body[data-variant="social"] .count-full { display: none; }
+    body[data-variant="social"] .count-social { display: inline; }
+    body[data-variant="social"] .article-more,
+    body[data-variant="social"] .contents-item.later { display: none; }
+    body[data-variant="social"] .article-copy.marked { padding-right: 100px; }
     body[data-variant="small"] { min-width: 440px; min-height: 280px; }
     body[data-variant="small"] .small { display: block; }
     .small { width: 440px; height: 280px; padding: 26px 28px; }
@@ -864,33 +807,35 @@
           <span class="url">x.com/example/article</span>
         </div>
         <div class="article-page">
-          <div class="article-kicker">X Article</div>
-          <div class="article-title">A field guide to durable product thinking</div>
-          <div class="article-meta">Long-form article with headings and sections</div>
-          <div class="article-line"></div>
-          <div class="article-line short"></div>
-          <div class="selection">Good long-form reading starts with a visible structure: where you are, what comes next, and how to return.</div>
-          <div class="save-button">highlight</div>
-          <div class="floating-panel">
-            <div class="panel-head">
-              <span class="panel-drag" aria-hidden="true">
-                <svg viewBox="0 0 16 16" fill="currentColor"><circle cx="5" cy="3" r="1.2"/><circle cx="11" cy="3" r="1.2"/><circle cx="5" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/><circle cx="5" cy="13" r="1.2"/><circle cx="11" cy="13" r="1.2"/></svg>
-              </span>
-              <div class="panel-title"><span class="panel-brand-accent">XTOC</span> · Contents</div>
-              <div class="panel-actions" aria-hidden="true">
-                <span class="panel-icon clips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Library</span></span>
-                <span class="panel-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 15 6-6 6 6"/></svg></span>
-                <span class="panel-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></span>
-              </div>
-            </div>
-            <div class="panel-curtain">
-              <div class="toc-item">A field guide to durable product thinking</div>
-              <div class="toc-item active">1. Start with the reader</div>
-              <div class="toc-item">2. Make structure visible</div>
-              <div class="toc-item">3. Keep useful passages</div>
-              <div class="toc-item">4. Export reusable context</div>
-            </div>
+          <div class="reading-column">
+            <div class="article-kicker">X Article</div>
+            <div class="article-title">A field guide to durable product thinking</div>
+            <div class="article-meta">Long-form article with headings and sections</div>
+            <p class="article-copy">A long article is easier to finish when the section you are reading stays visible.</p>
+            <p class="article-copy marked">Keep a <mark>visible structure</mark> beside the reading column.<span class="save-button">highlight</span></p>
+            <p class="article-more">The contents sit beside the article and do not cover the text.</p>
+            <p class="article-more">Highlight a sentence once. The mark is still there when you come back.</p>
           </div>
+          <aside class="contents-card" aria-label="Article contents">
+            <div class="contents-head">
+              <span class="contents-title">Contents</span>
+              <span class="contents-count count-full">9 sections</span>
+              <span class="contents-count count-social">5 sections</span>
+              <svg class="contents-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+              <span class="contents-more" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>
+            </div>
+            <div class="contents-list">
+              <div class="contents-item">A field guide to durable product thinking</div>
+              <div class="contents-item active">1. Start with the reader</div>
+              <div class="contents-item">2. Make structure visible</div>
+              <div class="contents-item">3. Keep useful passages</div>
+              <div class="contents-item">4. Export reusable context</div>
+              <div class="contents-item later">5. Return to the same place</div>
+              <div class="contents-item later">6. Tag a passage locally</div>
+              <div class="contents-item later">7. Leave the original page intact</div>
+              <div class="contents-item later">8. Open the library later</div>
+            </div>
+          </aside>
         </div>
       </div>
     </div>
