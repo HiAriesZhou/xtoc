@@ -18,13 +18,20 @@ Organize and export
 • Search, filter by tag, add tags and notes, select and delete
 • Export as Obsidian-style Markdown (one note per post or article, with properties, tags and quoted highlights), or export highlights as JSON
 
+Your own X Analytics
+• For an X Premium account: a local reading of the analytics X already shows you, including trends, posts, replies and audience. It does not measure how you use XTOC
+• Sync from X opens X's analytics pages in a background tab in this browser, where you are signed in. XTOC keeps the responses X returns and closes that tab. It does not send its own requests and needs no API key
+• If sync stops working, import the account and content CSVs exported from X Analytics
+• Manual unless you opt in to a daily sync when you visit X, or a background update every six hours. Existing choices are not upgraded
+• History stays on this device. Highlight exports do not include it, and you can delete one account from Analytics
+
 Optional AI (off by default)
 • Suggest up to three tags and a short summary for a bookmark using your own provider API key
 • Runs only when you click it. Only that bookmark's saved text and your existing tag names are sent, directly to the provider you choose; your notes are never sent. Nothing changes until you apply the suggestion
 • The key is kept for the browser session, or, if you choose, encrypted on this device. It is never synced or exported
 
 Privacy
-Highlights, bookmarks, tags, notes and settings are stored locally in your browser. XTOC has no account, no telemetry and no cloud storage. Exports are created only when you request them.
+Highlights, bookmarks, tags, notes, settings and your own X Analytics history are stored locally in your browser. XTOC has no account, no telemetry and no cloud storage. Exports are created only when you request them.
 
 Works on x.com and twitter.com. The table of contents depends on headings being present in the article. It appears on its own for articles with at least two sections when X shows its right column, or in Focus mode when there is room beside the article; otherwise open it from the toolbar. Bookmark import saves the text X shows in the list, which may be a preview of a long post.
 

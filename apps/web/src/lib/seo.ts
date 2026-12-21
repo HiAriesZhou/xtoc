@@ -6,7 +6,7 @@ export const viewMeta = {
   home: { title: "XTOC | Table of Contents & Highlights for X Articles", description: "XTOC adds a table of contents to X Articles. Save passages locally with tags and notes, then highlight passages in the article and export them as Markdown or JSON." },
   article: { title: "Interactive Article Demo | XTOC", description: "Try XTOC article navigation and local highlights with a sample article." },
   clips: { title: "Highlights Demo | XTOC", description: "Try the XTOC Highlights workflow with sample content, separate from your extension data." },
-  docs: { title: "How to Use XTOC | X Article TOC & Highlights", description: "Learn how to open the XTOC outline, navigate X Articles, save passages locally, add tags and notes, and export Markdown or JSON." },
+  docs: { title: "How to Use XTOC | X Article TOC & Highlights", description: "Learn how the contents appear beside an X article, how to highlight a passage in place, and how to export Markdown or JSON." },
 } as const;
 export type SiteView = keyof typeof viewPaths;
 export function pageMetadata(view: SiteView): Metadata {
