@@ -82,7 +82,7 @@ function splitParagraphByHighlights(
   return pieces;
 }
 
-export function XIndexWorkbench({
+export function XtocWorkbench({
   initialTab = "article",
   compact = false,
 }: {
@@ -395,10 +395,10 @@ export function XIndexWorkbench({
   return (
     <section
       className={`xi-wb ${theme === "lights-out" ? "is-dark" : ""} ${compact ? "is-compact" : ""}`}
-      aria-label="Interactive XIndex workspace preview"
+      aria-label="Interactive XTOC workspace preview"
     >
       <div className="xi-wb-bar">
-        <div className="xi-wb-tabs" role="tablist" aria-label="XIndex surfaces">
+        <div className="xi-wb-tabs" role="tablist" aria-label="XTOC surfaces">
           <button
             type="button"
             role="tab"
@@ -481,10 +481,10 @@ export function XIndexWorkbench({
           <div className="xi-article-grid">
             <article className="xi-article-col" ref={articleBodyRef} onMouseUp={handleSelectionCheck}>
               <div className="xi-article-meta">
-                <span className="xi-article-avatar" aria-hidden="true">XI</span>
+                <span className="xi-article-avatar" aria-hidden="true">XT</span>
                 <div>
-                  <strong>XIndex Notes</strong>
-                  <span>@xindex_demo · Dec 10 · Sample X Article</span>
+                  <strong>XTOC Notes</strong>
+                  <span>@xtoc_demo · Dec 10 · Sample X Article</span>
                 </div>
                 <button
                   type="button"
@@ -729,7 +729,7 @@ export function XIndexWorkbench({
                   className="xi-btn-ghost"
                   onClick={() => {
                     triggerDownload(
-                      "xindex-sample-highlights.md",
+                      "xtoc-sample-highlights.md",
                       buildObsidianMarkdown(demoBookmarks[0], articleHighlights),
                       "text/markdown;charset=utf-8"
                     );
@@ -744,7 +744,7 @@ export function XIndexWorkbench({
                   className="xi-btn-ghost"
                   onClick={() => {
                     triggerDownload(
-                      "xindex-sample-export.json",
+                      "xtoc-sample-export.json",
                       buildJsonExport(demoBookmarks, highlights),
                       "application/json;charset=utf-8"
                     );
@@ -1011,7 +1011,7 @@ export function XIndexWorkbench({
                 <span className="xi-analytics-badge">Optional X Premium module</span>
                 <h3>Local Analytics stays out of your way until you opt in</h3>
                 <p>
-                  XIndex is built for reading first. If you have X Premium and want to keep a local
+                  XTOC is built for reading first. If you have X Premium and want to keep a local
                   copy of your own X Analytics history in IndexedDB, you can connect it from the
                   Analytics page in Chrome. No telemetry is ever sent to a server.
                 </p>

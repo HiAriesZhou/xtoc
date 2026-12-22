@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { pageMetadata } from "@/lib/seo";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
-import { XIndexWorkbench } from "@/components/xindex-workbench";
+import { XtocWorkbench } from "@/components/xtoc-workbench";
 
 export const metadata = pageMetadata("clips");
 
@@ -22,7 +22,7 @@ export default function Page() {
               </Link>
             </p>
           </div>
-          <XIndexWorkbench initialTab="highlights" />
+          <XtocWorkbench initialTab="highlights" />
         </div>
       </main>
       <SiteFooter />

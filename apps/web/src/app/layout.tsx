@@ -19,24 +19,24 @@ const displayFont = Libre_Caslon_Display({
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "XIndex | Reading Map, Highlights & Local Library for X Articles",
-    template: "%s | XIndex",
+    default: "XTOC | X Article Table of Contents, Highlights, Bookmarks & Obsidian",
+    template: "%s | XTOC",
   },
   description:
-    "XIndex (formerly XTOC) adds a Reading Map table of contents, persistent in-place highlights, local bookmarks, and Obsidian Markdown or JSON export to X Articles.",
+    "XTOC is a local-first Chrome extension for X/Twitter Articles: inline table of contents (Reading Map), persistent in-place highlights, local bookmarks, and Obsidian Markdown export.",
   openGraph: {
-    title: "XIndex | Reading Map, Highlights & Local Library for X Articles",
+    title: "XTOC | X Article Table of Contents, Highlights, Bookmarks & Obsidian",
     description:
-      "Navigate long X articles with a Reading Map, keep persistent in-place highlights, and export your local library to Obsidian Markdown or JSON.",
+      "XTOC is a local-first Chrome extension for X/Twitter Articles: inline Reading Map table of contents, persistent in-place highlights, local bookmarks, and Obsidian Markdown export.",
     type: "website",
-    siteName: "XIndex",
+    siteName: "XTOC",
     images: [
       {
         url: "/images/x-toc-social-1280x640.png",
         width: 1280,
         height: 640,
         type: "image/png",
-        alt: "XIndex (formerly XTOC): Reading Map, persistent in-place highlights, and local library for X Articles.",
+        alt: "XTOC: inline Reading Map table of contents, persistent in-place highlights, local bookmarks, and Obsidian export for X Articles.",
       },
     ],
   },
@@ -46,12 +46,12 @@ export const metadata: Metadata = {
     images: [
       {
         url: "/images/x-toc-social-1280x640.png",
-        alt: "XIndex (formerly XTOC): Reading Map, persistent in-place highlights, and local library for X Articles.",
+        alt: "XTOC: inline Reading Map table of contents, persistent in-place highlights, local bookmarks, and Obsidian export for X Articles.",
       },
     ],
-    title: "XIndex | Reading Map, Highlights & Local Library for X Articles",
+    title: "XTOC | X Article Table of Contents, Highlights, Bookmarks & Obsidian",
     description:
-      "Navigate long X articles with a Reading Map, keep persistent in-place highlights, and export your local library to Obsidian Markdown or JSON.",
+      "XTOC is a local-first Chrome extension for X/Twitter Articles: inline Reading Map table of contents, persistent in-place highlights, local bookmarks, and Obsidian Markdown export.",
   },
 };
 
@@ -77,17 +77,23 @@ export default function RootLayout({
               "@context": "https://schema.org",
               "@type": "SoftwareApplication",
               "@id": `${siteUrl}/#software`,
-              name: "XIndex",
-              alternateName: "XTOC",
+              name: "XTOC",
               url: `${siteUrl}/`,
               applicationCategory: "BrowserApplication",
               operatingSystem: "Any (desktop Chrome)",
               softwareRequirements: "Desktop Chrome; supported X/Twitter long-form articles",
               description:
-                "A Reading Map table of contents, persistent in-place highlights, local bookmarks, and Obsidian Markdown or JSON export for X Articles.",
+                "XTOC is a local-first Chrome extension for X/Twitter Articles: inline table of contents (Reading Map), persistent in-place highlights, local bookmarks, and Obsidian Markdown export.",
+              featureList: [
+                "Inline Reading Map table of contents for X Articles with amber highlight dots",
+                "Persistent in-place text highlights with notes restored across reloads",
+                "Unified local Library for highlights and imported X bookmarks",
+                "Obsidian Markdown (.md / ZIP with YAML frontmatter) and JSON v1 export",
+                "Opt-in local X Analytics stored in browser IndexedDB",
+              ],
               image: `${siteUrl}/images/x-toc-social-1280x640.png`,
               downloadUrl: chromeStoreUrl,
-              sameAs: [extensionRepoUrl],
+              sameAs: [extensionRepoUrl, chromeStoreUrl],
               author: { "@type": "Person", name: "AriesZhou", url: "https://x.com/AriesZhou" },
             }).replace(/</g, "\\u003c"),
           }}

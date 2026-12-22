@@ -11,9 +11,8 @@ export function SiteHeader({ active }: { active: ActiveNav }) {
   return (
     <header className="xi-nav-wrap">
       <div className="xi-nav">
-        <Link href="/" className="xi-brand" aria-label="XIndex home">
-          <Image src="/wordmark.svg" alt="XIndex" width={116} height={30} priority />
-          <span className="xi-brand-formerly">formerly XTOC</span>
+        <Link href="/" className="xi-brand" aria-label="XTOC home">
+          <Image src="/wordmark.svg" alt="XTOC" width={110} height={30} priority />
         </Link>
 
         <nav className="xi-nav-links" aria-label="Primary navigation">
@@ -37,7 +36,7 @@ export function SiteHeader({ active }: { active: ActiveNav }) {
             target="_blank"
             rel="noopener noreferrer"
             className="xi-icon-link"
-            aria-label="XIndex source code on GitHub"
+            aria-label="XTOC source code on GitHub"
           >
             <Github aria-hidden="true" size={18} />
             <span className="xi-hide-sm">GitHub</span>
@@ -47,7 +46,7 @@ export function SiteHeader({ active }: { active: ActiveNav }) {
             target="_blank"
             rel="noopener noreferrer"
             className="xi-btn-primary xi-btn-sm"
-            aria-label="Add XIndex to desktop Chrome from the Chrome Web Store"
+            aria-label="Add XTOC to desktop Chrome from the Chrome Web Store"
           >
             <Download aria-hidden="true" size={15} />
             <span className="xi-desktop-label">Add to Chrome</span>
@@ -65,8 +64,7 @@ export function SiteFooter() {
       <div className="xi-footer-inner">
         <div className="xi-footer-brand">
           <div className="xi-footer-brand-row">
-            <Image src="/wordmark.svg" alt="XIndex" width={104} height={27} />
-            <span className="xi-brand-formerly">formerly XTOC</span>
+            <Image src="/wordmark.svg" alt="XTOC" width={99} height={27} />
           </div>
           <p>
             Local-first reading tools for X Articles. Reading Map, persistent in-place highlights,

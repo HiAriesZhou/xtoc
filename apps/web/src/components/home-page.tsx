@@ -13,20 +13,20 @@ import {
 } from "lucide-react";
 import { chromeStoreUrl, extensionRepoUrl } from "@/lib/seo";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
-import { XIndexWorkbench } from "@/components/xindex-workbench";
+import { XtocWorkbench } from "@/components/xtoc-workbench";
 
 const workflowSteps = [
   {
     index: "01",
     icon: ListTree,
     title: "See the Reading Map beside every long X article",
-    body: "Open any X Article with two or more sections. XIndex renders a native-feeling table of contents at the top of X's right column, or in the margin in Focus mode. Collapse it, pop it out as a movable panel, and spot annotated sections at a glance through amber highlight dots.",
+    body: "Open any X Article with two or more sections. XTOC renders a native-feeling table of contents at the top of X's right column, or in the margin in Focus mode. Collapse it, pop it out as a movable panel, and spot annotated sections at a glance through amber highlight dots.",
   },
   {
     index: "02",
     icon: Highlighter,
     title: "Highlight passages in place and keep them on the page",
-    body: "Select text and click Highlight. XIndex marks the passage directly in the article and restores it from local storage when you reload or return later. Click any mark to open the anchored popover to edit a note, remove it, or jump to your Library.",
+    body: "Select text and click Highlight. XTOC marks the passage directly in the article and restores it from local storage when you reload or return later. Click any mark to open the anchored popover to edit a note, remove it, or jump to your Library.",
   },
   {
     index: "03",
@@ -64,17 +64,17 @@ const permissionFacts = [
 const storePreviews = [
   {
     src: "/screenshots/chrome-store-screenshot-1280x800.png",
-    alt: "XIndex Reading Map with amber highlight dots and persistent in-place highlights inside an X Article",
+    alt: "XTOC Reading Map with amber highlight dots and persistent in-place highlights inside an X Article",
     label: "Reading Map + In-place Highlights",
   },
   {
     src: "/screenshots/bookmarks-1280x800.png",
-    alt: "XIndex Library unified detail drawer showing saved article and linked highlights with Export .md",
+    alt: "XTOC Library unified detail drawer showing saved article and linked highlights with Export .md",
     label: "Unified Library & Bookmarks",
   },
   {
     src: "/screenshots/export-1280x800.png",
-    alt: "XIndex Obsidian Markdown and JSON export menu in Highlights",
+    alt: "XTOC Obsidian Markdown and JSON export menu in Highlights",
     label: "Obsidian Markdown & JSON Export",
   },
 ];
@@ -88,12 +88,12 @@ export function HomePage() {
         <section className="xi-hero">
           <div className="xi-container xi-hero-grid">
             <div className="xi-hero-copy">
-              <p className="xi-eyebrow">Chrome Extension · Formerly XTOC</p>
+              <p className="xi-eyebrow">Chrome Extension · Local-First</p>
               <h1>Turn long X articles into a quiet, local reading library.</h1>
               <p className="xi-hero-lead">
-                XIndex adds a Reading Map table of contents, persistent in-place highlights with
-                notes, local bookmarks, and one-click Obsidian Markdown export to X Articles. Zero
-                account, zero telemetry.
+                XTOC is a local-first Chrome extension for X/Twitter Articles: inline Reading Map
+                table of contents, persistent in-place highlights with notes, local bookmarks, and
+                one-click Obsidian Markdown export. Zero account, zero telemetry.
               </p>
               <div className="xi-hero-actions">
                 <a
@@ -101,7 +101,7 @@ export function HomePage() {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="xi-btn-primary"
-                  aria-label="Add XIndex to desktop Chrome from the Chrome Web Store"
+                  aria-label="Add XTOC to desktop Chrome from the Chrome Web Store"
                 >
                   <Download aria-hidden="true" size={16} />
                   <span>Add to Chrome</span>
@@ -167,7 +167,7 @@ export function HomePage() {
                 Lights out.
               </p>
             </div>
-            <XIndexWorkbench initialTab="article" />
+            <XtocWorkbench initialTab="article" />
           </div>
         </section>
 
@@ -202,7 +202,7 @@ export function HomePage() {
           <div className="xi-container">
             <div className="xi-section-head">
               <p className="xi-eyebrow">Inside Chrome</p>
-              <h2>What XIndex looks like in practice</h2>
+              <h2>What XTOC looks like in practice</h2>
               <p>
                 Real extension views rendered from the same source used for the Chrome Web Store
                 listing, with mock sample content.
@@ -235,7 +235,7 @@ export function HomePage() {
                 <p className="xi-eyebrow">Local-First Privacy</p>
                 <h2>Narrow permissions. Verifiable claims.</h2>
                 <p>
-                  XIndex has no account system, no remote sync server, and no usage telemetry. Read
+                  XTOC has no account system, no remote sync server, and no usage telemetry. Read
                   the complete permission breakdown or inspect the open-source code directly.
                 </p>
                 <div className="xi-privacy-links">
@@ -274,7 +274,7 @@ export function HomePage() {
           <div className="xi-container xi-cta-inner">
             <div>
               <h2>Read long on X. Keep what matters.</h2>
-              <p>Install XIndex for desktop Chrome, or read the short guide first.</p>
+              <p>Install XTOC for desktop Chrome, or read the short guide first.</p>
             </div>
             <div className="xi-cta-actions">
               <a

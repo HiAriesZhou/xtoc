@@ -5,14 +5,14 @@ import styles from "./privacy.module.css";
 
 const title = "Privacy Policy";
 const description =
-  "How XIndex (formerly XTOC) uses Chrome permissions and stores highlights, bookmarks, and optional local analytics on your device, with no telemetry.";
+  "How XTOC uses Chrome permissions and stores highlights, bookmarks, and optional local analytics on your device, with no telemetry.";
 
 export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/privacy" },
-  openGraph: { title: "Privacy Policy | XIndex", description, url: "/privacy" },
-  twitter: { title: "Privacy Policy | XIndex", description, creator: "@AriesZhou" },
+  openGraph: { title: "Privacy Policy | XTOC", description, url: "/privacy" },
+  twitter: { title: "Privacy Policy | XTOC", description, creator: "@AriesZhou" },
 };
 
 export default function PrivacyPage() {
@@ -25,25 +25,25 @@ export default function PrivacyPage() {
           <h1>Privacy Policy</h1>
           <p className={styles.lead}>
             Your highlights, bookmarks, and notes stay in your browser unless you request optional
-            AI suggestions from a provider you configure. XIndex (formerly XTOC) has no telemetry,
+            AI suggestions from a provider you configure. XTOC has no telemetry,
             no uploads to the developer, and no automatic cloud sync.
           </p>
-          <p className={styles.updated}>Last updated: December 21, 2026 · Extension policy</p>
+          <p className={styles.updated}>Last updated: December 22, 2026 · Extension policy</p>
         </div>
 
         <section className={styles.section} aria-labelledby="scope">
           <h2 id="scope">01 / What this policy covers</h2>
           <p>
-            This policy describes the XIndex browser extension (formerly XTOC), maintained by Aries
-            (HiAriesZhou). XIndex provides an inline Reading Map table of contents and persistent
+            This policy describes the XTOC browser extension, maintained by Aries
+            (HiAriesZhou). XTOC provides an inline Reading Map table of contents and persistent
             in-place highlights for supported X.com and Twitter.com long-form articles, a local
             bookmark library with Obsidian Markdown and JSON export, and an optional local copy of
-            your own X Analytics. You do not need a separate XIndex account.
+            your own X Analytics. You do not need a separate XTOC account.
           </p>
         </section>
 
         <section className={styles.section} aria-labelledby="content">
-          <h2 id="content">02 / What XIndex reads and saves</h2>
+          <h2 id="content">02 / What XTOC reads and saves</h2>
           <p>
             The extension reads article headings and page content to build the Reading Map, navigate
             sections, and let you select a passage. It responds to scrolling, text selection, and
@@ -51,21 +51,21 @@ export default function PrivacyPage() {
             developer.
           </p>
           <p>
-            When you choose to highlight a passage, XIndex stores the selected text, nearby text for
+            When you choose to highlight a passage, XTOC stores the selected text, nearby text for
             context, the source URL, article title, available author and publication information,
             and save timestamps. Tags and notes you add are also stored. Panel position, visibility,
-            and highlight preferences are saved locally. When you open that article again, XIndex
+            and highlight preferences are saved locally. When you open that article again, XTOC
             uses this local copy to mark the passage on the page and show highlight indicators on
             the Reading Map. That mark is not uploaded.
           </p>
           <p>
             Saving the current post or article, or importing from X&apos;s Bookmarks page, stores
             the text X shows, the URL, and the author and time when they are available. Import reads
-            only what that page has loaded and does not change your X bookmarks. XIndex remembers
+            only what that page has loaded and does not change your X bookmarks. XTOC remembers
             your X handle and recent bookmark IDs so a later import of the same list can stop early.
           </p>
           <p>
-            If you opt in to sync Analytics, XIndex opens X&apos;s own analytics pages and your
+            If you opt in to sync Analytics, XTOC opens X&apos;s own analytics pages and your
             Mentions timeline in an inactive tab in this browser while you are signed in to X. It
             keeps a local copy of the responses X returns: account metrics, post metrics and text,
             audience breakdowns, and the handles and times of replies and mentions. It does not send
@@ -78,7 +78,7 @@ export default function PrivacyPage() {
             <p>
               These Chrome Web Store data categories describe interactions and content that the
               extension handles to provide its features. Local processing is still data processing.
-              Reading headings or saving a selection does not mean that XIndex uploads your activity
+              Reading headings or saving a selection does not mean that XTOC uploads your activity
               or article content.
             </p>
           </div>
@@ -93,7 +93,7 @@ export default function PrivacyPage() {
                 Saves highlights, bookmarks, article metadata, tags, notes, analytics sync
                 preferences, and display preferences in <code>chrome.storage.local</code> inside
                 your local browser profile. Your own X Analytics history is kept in the
-                extension&apos;s IndexedDB. XIndex does not use Chrome sync storage.
+                extension&apos;s IndexedDB. XTOC does not use Chrome sync storage.
               </dd>
             </div>
             <div>
@@ -120,7 +120,7 @@ export default function PrivacyPage() {
             <div>
               <dt><code>scripting</code></dt>
               <dd>
-                After install or update, re-injects XIndex&apos;s own script into X and Twitter tabs
+                After install or update, re-injects XTOC&apos;s own script into X and Twitter tabs
                 that are already open so they keep working without a reload. It is limited to those
                 two sites and does not inject remote code.
               </dd>
@@ -136,7 +136,7 @@ export default function PrivacyPage() {
               <dt>X / Twitter access</dt>
               <dd>
                 Article access and content scripts are limited to <code>https://x.com/*</code> and{" "}
-                <code>https://twitter.com/*</code>. This lets XIndex read supported articles,
+                <code>https://twitter.com/*</code>. This lets XTOC read supported articles,
                 display the Reading Map, save what you choose, and, when you sync, read the
                 analytics pages X loads. Optional AI separately requests host access only for the
                 provider origin you configure.
@@ -150,9 +150,9 @@ export default function PrivacyPage() {
           <p>
             The extension includes no usage telemetry, advertising trackers, or remote error
             reporting. It does not upload article content, saved highlights, bookmarks, analytics
-            history, tags, notes, or usage activity to the developer. There is no XIndex backend or
+            history, tags, notes, or usage activity to the developer. There is no XTOC backend or
             automatic cross-device synchronization. The Analytics page is a local view of data X
-            already showed you; it is not analytics about how you use XIndex.
+            already showed you; it is not analytics about how you use XTOC.
           </p>
           <p>
             <strong>Opt-in AI suggestions:</strong> If you enable AI and configure an external
@@ -169,7 +169,7 @@ export default function PrivacyPage() {
           </p>
           <p>
             Normal requests made by X/Twitter and Chrome&apos;s extension distribution and update
-            services are separate from XIndex&apos;s local processing.
+            services are separate from XTOC&apos;s local processing.
           </p>
         </section>
 
@@ -178,7 +178,7 @@ export default function PrivacyPage() {
           <p>
             Saved data stays in your local browser profile until you delete it or remove the
             extension&apos;s local data. There is no automatic expiry or server-side copy held by
-            XIndex.
+            XTOC.
           </p>
           <ul>
             <li>
@@ -189,7 +189,7 @@ export default function PrivacyPage() {
               and bookmark exports do not include Analytics history.
             </li>
             <li>
-              <strong>Remove local extension data:</strong> Uninstalling XIndex removes its local
+              <strong>Remove local extension data:</strong> Uninstalling XTOC removes its local
               extension storage, including settings. Export anything you want to keep first.
             </li>
             <li>
@@ -199,7 +199,7 @@ export default function PrivacyPage() {
             </li>
           </ul>
           <p>
-            Downloaded exports are separate files. Deleting highlights or uninstalling XIndex does
+            Downloaded exports are separate files. Deleting highlights or uninstalling XTOC does
             not delete those files or copies you have shared or backed up. You control where they
             go.
           </p>
@@ -236,7 +236,7 @@ export default function PrivacyPage() {
             above identifies the latest revision.
           </p>
           <p>
-            <Link href="/docs">Read how XIndex works</Link>
+            <Link href="/docs">Read how XTOC works</Link>
           </p>
         </section>
       </main>
