@@ -1,6 +1,6 @@
 # Marketing sources
 
-How XIndex's (formerly XTOC) store images and social card are made. What actually gets uploaded lives in
+How XTOC's store images and social card are made. What actually gets uploaded lives in
 [`../store`](../store); brand sources (logo, wordmark) live in [`../assets/brand`](../assets/brand).
 
 | Path | Contents |
@@ -56,7 +56,7 @@ This is separate from `tooling/dev-seed.json`, the 20 sample highlights that the
 
 To load the fixture into a test profile:
 
-1. Open `chrome://extensions/`, find **XIndex**, choose **Details**, then **Extension options** (the Library).
+1. Open `chrome://extensions/`, find **XTOC**, choose **Details**, then **Extension options** (the Library).
 2. Open DevTools on that page and confirm the console runs in the extension context:
 
    ```js

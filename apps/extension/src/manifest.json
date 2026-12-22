@@ -2,8 +2,8 @@
   "$schema": "https://json.schemastore.org/chrome-manifest.json",
   "manifest_version": 3,
   "version": "0.13.0",
-  "name": "XIndex: X Article Reader, Highlights & Bookmarks",
-  "description": "Table of contents, persistent in-place highlights, local bookmarks and Obsidian export for X/Twitter (formerly XTOC).",
+  "name": "XTOC: X Article Table of Contents, Highlights, Bookmarks & Obsidian",
+  "description": "Local-first X/Twitter article reader: inline reading map, persistent in-place highlights, local bookmarks and Obsidian export.",
   "icons": {
     "16": "icons/logo-16.png",
     "32": "icons/logo-32.png",
@@ -18,7 +18,7 @@
       "128": "icons/logo-128.png"
     },
     "default_popup": "popup/index.html",
-    "default_title": "XIndex"
+    "default_title": "XTOC"
   },
   "options_page": "settings/index.html",
   "permissions": [

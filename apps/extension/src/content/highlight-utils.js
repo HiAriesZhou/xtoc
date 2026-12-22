@@ -55,7 +55,7 @@ export function findHighlightPosition(source, highlight) {
   return { start, end: start + target.length };
 }
 
-// Route identity ignores #hash fragments (such as #xindex-hl=<id> jumps) so
+// Route identity ignores #hash fragments (such as #xtoc-hl=<id> jumps) so
 // in-page highlight jump hashes do not trigger a full article teardown.
 export function routeKeyFromUrl(rawUrl) {
   const value = String(rawUrl || '');

@@ -1,7 +1,6 @@
 import { safeUrl, validId } from './model.js';
 
-export const HIGHLIGHT_HASH_PREFIX = '#xindex-hl=';
-const LEGACY_HASH_PREFIX = '#xtoc-hl=';
+export const HIGHLIGHT_HASH_PREFIX = '#xtoc-hl=';
 
 // Builds a shareable/local jump URL pointing to a saved highlight on X.
 export function buildHighlightJumpUrl(baseUrl, highlightId) {
@@ -19,14 +18,8 @@ export function parseHighlightJumpId(urlOrHash) {
   const hashIndex = urlOrHash.indexOf('#');
   if (hashIndex === -1) return '';
   const hash = urlOrHash.slice(hashIndex);
-  let raw = '';
-  if (hash.startsWith(HIGHLIGHT_HASH_PREFIX)) {
-    raw = hash.slice(HIGHLIGHT_HASH_PREFIX.length);
-  } else if (hash.startsWith(LEGACY_HASH_PREFIX)) {
-    raw = hash.slice(LEGACY_HASH_PREFIX.length);
-  } else {
-    return '';
-  }
+  if (!hash.startsWith(HIGHLIGHT_HASH_PREFIX)) return '';
+  const raw = hash.slice(HIGHLIGHT_HASH_PREFIX.length);
   try {
     const decoded = decodeURIComponent(raw);
     return validId(decoded) ? decoded : '';

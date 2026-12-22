@@ -22,19 +22,19 @@ listing:
   matureContent: false
 privacy:
   singlePurpose: >-
-    XIndex (formerly XTOC) is a local-first reading companion for X/Twitter. It
+    XTOC is a local-first Chrome extension for X/Twitter Articles. It
     builds an interactive table of contents with section highlight indicators
     for long-form articles, lets users highlight passages in place and save
     articles and posts to a local library they can organize and export, and
     keeps a local copy of the user's own X Analytics when they choose to sync it.
   permissionJustifications:
-    contextMenus: Adds the “Show Table of Contents” right-click command on x.com and twitter.com, which opens XIndex's article navigation.
+    contextMenus: Adds the “Show Table of Contents” right-click command on x.com and twitter.com, which opens XTOC's article navigation.
     activeTab: Allows the popup, when opened by the user, to identify the active tab, verify that it is an X/Twitter page, and send it navigation and save commands.
-    storage: Stores saved highlights, bookmarks, article metadata, tags, notes, panel position and visibility, bookmark import progress (the user's X handle and recent bookmark IDs, so repeat imports can stop early), analytics sync preferences and checkpoints, and non-secret AI preferences in chrome.storage.local. The user's own X Analytics history stays in the extension's IndexedDB. The optional AI key stays in chrome.storage.session for the current session, or, only if the user enables “Remember on this device”, AES-GCM-encrypted in the extension's own IndexedDB. XIndex does not use sync storage or upload library or analytics data.
+    storage: Stores saved highlights, bookmarks, article metadata, tags, notes, panel position and visibility, bookmark import progress (the user's X handle and recent bookmark IDs, so repeat imports can stop early), analytics sync preferences and checkpoints, and non-secret AI preferences in chrome.storage.local. The user's own X Analytics history stays in the extension's IndexedDB. The optional AI key stays in chrome.storage.session for the current session, or, only if the user enables “Remember on this device”, AES-GCM-encrypted in the extension's own IndexedDB. XTOC does not use sync storage or upload library or analytics data.
     unlimitedStorage: Saved article and post text can exceed the default local storage quota. This permission only raises the local quota and grants no access to any website.
-    scripting: After XIndex is installed or updated, re-injects its own bundled content script into x.com and twitter.com tabs that are already open, so they keep working without a reload. It is limited to those two hosts and never injects remote code.
+    scripting: After XTOC is installed or updated, re-injects its own bundled content script into x.com and twitter.com tabs that are already open, so they keep working without a reload. It is limited to those two hosts and never injects remote code.
     alarms: Schedules continuation of an X Analytics sync the user started, and the daily or six-hour sync only after the user opts in. Alarms do not run by default and are cleared when sync is paused.
-  hostPermissionJustification: Required access is limited to https://x.com/* and https://twitter.com/* so XIndex can read article headings and the post or article the user chooses to save or import, show the in-page contents, and save selected passages locally. When the user syncs analytics, the same access lets XIndex open X's own analytics and mentions pages in a background tab and keep a local copy of the responses X returns. XIndex does not send its own requests to X. The optional https://*/* host permission is requested at runtime only when the user connects an AI provider, and only for that provider's API origin, so XIndex can send the user's request to it; it is removed when the user removes the key.
+  hostPermissionJustification: Required access is limited to https://x.com/* and https://twitter.com/* so XTOC can read article headings and the post or article the user chooses to save or import, show the in-page contents, and save selected passages locally. When the user syncs analytics, the same access lets XTOC open X's own analytics and mentions pages in a background tab and keep a local copy of the responses X returns. XTOC does not send its own requests to X. The optional https://*/* host permission is requested at runtime only when the user connects an AI provider, and only for that provider's API origin, so XTOC can send the user's request to it; it is removed when the user removes the key.
   remoteCode:
     uses: false
     justification: null
