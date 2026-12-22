@@ -122,7 +122,7 @@ export function createBookmarksView(ctx) {
         : emptyState(
             'bookmarks',
             'No bookmarks yet',
-            'Save a post from the XIndex popup, or import your X bookmarks.'
+            'Save a post from the XTOC popup, or import your X bookmarks.'
           );
     // With a selection, the toolbar switches to selection mode in place (same height).
     main.querySelector('.toolbar').classList.toggle('is-selecting', view.selected.size > 0);

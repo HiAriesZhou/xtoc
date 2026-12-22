@@ -38,7 +38,7 @@ let tocPrefs = normalizeTocPrefs();
 let resizeFrame = null;
 const pendingPrefWrites = new Set(); // this tab's writes, to skip their echoes
 
-const RECONNECT_MESSAGE = 'Reload this page to reconnect XIndex.';
+const RECONNECT_MESSAGE = 'Reload this page to reconnect XTOC.';
 
 function refreshTOC() {
   const { toc, headers } = extractTOC();
@@ -90,7 +90,7 @@ async function saveTocPrefs(patch) {
     await chrome.storage.local.set({ [TOC_PREFS_KEY]: next });
   } catch (error) {
     if (isExtensionContextError(error)) inlineToc?.showStatus(RECONNECT_MESSAGE);
-    else console.error('[XIndex] Saving contents preferences failed:', error);
+    else console.error('[XTOC] Saving contents preferences failed:', error);
   }
 }
 

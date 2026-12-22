@@ -58,5 +58,5 @@ test('highlight link helpers reject unsafe URLs and fall back on invalid highlig
     'https://x.com/alice/status/12345'
   );
   assert.equal(parseHighlightJumpId('#other=highlight_1'), '');
-  assert.equal(parseHighlightJumpId('#xindex-hl=invalid space'), '');
+  assert.equal(parseHighlightJumpId('#xtoc-hl=invalid space'), '');
 });

@@ -46,17 +46,17 @@ test('missing quotes are ignored instead of applying a wrong highlight', () => {
   assert.equal(findHighlightPosition('Current article text.', { text: 'Old article text' }), null);
 });
 
-test('routeKeyFromUrl ignores hash changes like #xindex-hl jumps while tracking route changes', () => {
+test('routeKeyFromUrl ignores hash changes like #xtoc-hl jumps while tracking route changes', () => {
   assert.equal(
-    routeKeyFromUrl('https://x.com/alice/status/123#xindex-hl=highlight_1'),
+    routeKeyFromUrl('https://x.com/alice/status/123#xtoc-hl=highlight_1'),
     routeKeyFromUrl('https://x.com/alice/status/123')
   );
   assert.equal(
-    routeKeyFromUrl('https://x.com/alice/status/123#xindex-hl=highlight_1'),
-    routeKeyFromUrl('https://x.com/alice/status/123#xindex-hl=highlight_2')
+    routeKeyFromUrl('https://x.com/alice/status/123#xtoc-hl=highlight_1'),
+    routeKeyFromUrl('https://x.com/alice/status/123#xtoc-hl=highlight_2')
   );
   assert.notEqual(
-    routeKeyFromUrl('https://x.com/alice/status/123?tab=1#xindex-hl=highlight_1'),
+    routeKeyFromUrl('https://x.com/alice/status/123?tab=1#xtoc-hl=highlight_1'),
     routeKeyFromUrl('https://x.com/alice/status/123')
   );
   assert.notEqual(

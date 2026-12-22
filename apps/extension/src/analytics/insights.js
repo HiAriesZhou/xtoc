@@ -188,7 +188,7 @@ export function digestMarkdown(account, options = {}) {
     `saved: ${dayKey(d.today)}`,
     `period_start: ${start}`,
     `period_end: ${end}`,
-    'source: "XIndex Analytics"',
+    'source: "XTOC Analytics"',
     'tags:',
     '  - "x-analytics"',
     '---',
