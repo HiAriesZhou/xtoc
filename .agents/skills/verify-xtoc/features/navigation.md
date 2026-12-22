@@ -6,7 +6,7 @@ Inline contents (X right-column module and Focus mode card), popup TOC, heading 
 
 ## How to get to it (user POV)
 
-Open a long-form article: the contents module appears in X's right column (or beside the column in Focus mode) without opening XIndex. Use its headings, collapse it, and use its `⋯` menu. From the toolbar popup, choose a heading or pop the contents out; drag the floating panel's header, collapse/expand and close it.
+Open a long-form article: the contents module appears in X's right column (or beside the column in Focus mode) without opening XTOC. Use its headings, collapse it, and use its `⋯` menu. From the toolbar popup, choose a heading or pop the contents out; drag the floating panel's header, collapse/expand and close it.
 
 ## Inline contents fixture
 

@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for your interest in XIndex (formerly XTOC).
+Thanks for your interest in XTOC.
 
 ## Before You Start
 
@@ -31,7 +31,7 @@ Load `dist/chromium` from `chrome://extensions/` with Developer mode enabled.
 
 ## 贡献说明
 
-欢迎为 XIndex（原 XTOC）提交改进。
+欢迎为 XTOC 提交改进。
 
 - 保持项目聚焦在 X/Twitter 长文阅读：文章内阅读地图、原地持久高亮、本地书签、Obsidian/JSON 导出，以及可选的本地 X Analytics。
 - 弹窗（Popup）保持轻量，只放快捷入口、当前页保存/导入、最近保存和简要摘要。
