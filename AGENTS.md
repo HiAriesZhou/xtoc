@@ -1,11 +1,11 @@
-# XIndex Agent Rules
+# XTOC Agent Rules
 
 ## Repository role
 
-- This is the public monorepo for the XIndex (formerly XTOC) browser extension and website at `github.com/HiAriesZhou/xtoc` (renamed from `x-toc`; the old URL redirects, and the profile release-notification payload keeps `x-toc`). This repository carries no portfolio-specific files.
-- XIndex provides local-first X/Twitter reading tools (a long-form article table of contents, persistent in-place highlights, and bookmarks) and opt-in analytics for the user's own X account, read from X's own analytics pages.
+- This is the public monorepo for the XTOC browser extension and website at `github.com/HiAriesZhou/xtoc` (renamed from `x-toc`; the old URL redirects, and the profile release-notification payload keeps `x-toc`). This repository carries no portfolio-specific files.
+- XTOC provides local-first X/Twitter reading tools (a long-form article table of contents, persistent in-place highlights, and bookmarks) and opt-in analytics for the user's own X account, read from X's own analytics pages.
 - Keep this repository small, implementation-led, and safe for users, contributors, extension reviewers, and the public.
-- This is not the product-planning home for XIndex and is not the source repository for Bookmark Assistant, Bookmark Assistant Pro, or LiteContext.
+- This is not the product-planning home for XTOC and is not the source repository for Bookmark Assistant, Bookmark Assistant Pro, or LiteContext.
 
 ## App boundaries
 
@@ -28,7 +28,7 @@
 ## Before changing files
 
 - Read these rules, check `git status`, and preserve all user changes. Do not overwrite or reformat unrelated work.
-- Identify whether the request concerns XIndex code, public maintenance documentation, or private/product material, then route it accordingly.
+- Identify whether the request concerns XTOC code, public maintenance documentation, or private/product material, then route it accordingly.
 - Audit the relevant README, package scripts, manifest/build configuration, tests, and implementation before describing behavior.
 - Do not push, publish, deploy, create a release, or update a browser-store listing unless the user explicitly requests that action. Local commits follow the commit rule below.
 - An authorization level the user grants at the start of a task is that explicit request for every action inside it. Levels: implement only; up to a pull request; up to merge, tag and GitHub Release; up to a browser-store draft. Short replies later ("ok", "go", "提交") never extend the level; an action beyond it needs its own request naming that action. Submitting a store version for review stays with the user unless they delegate it explicitly.
@@ -53,15 +53,15 @@ npm run build:zip
 - There is currently no lint script. Do not report lint as passed and do not run `npm run lint`. Add lint tooling only when that is part of the requested implementation work.
 - `npm run build` bundles background/content scripts and runs `tooling/build-pages.mjs` to emit the separate Library, Analytics, Settings and popup native ES-module pages. Legacy `options/index.html` hashes redirect to their module. Verify every emitted page and its relative imports.
 - `npm run build` creates the Chrome Manifest V3 build in `dist/chromium`. `dist/` and generated ZIP files are build artifacts and must stay untracked.
-- `build:dev` runs `build`, then writes a local-only debug copy to the repository-root `dist/chromium-dev` (a fixed path: Chrome derives the unpacked extension ID and its storage from it) with the name `XIndex (Development)` and the icons from `tooling/dev-icons/`. Use it for local Chrome load-unpacked debugging only; never package, upload, or submit it. Regenerate dev icons with `node tooling/generate-dev-icons.mjs` after changing `src/icons/`; a test fails when they are stale.
+- `build:dev` runs `build`, then writes a local-only debug copy to the repository-root `dist/chromium-dev` (a fixed path: Chrome derives the unpacked extension ID and its storage from it) with the name `XTOC (Development)` and the icons from `tooling/dev-icons/`. Use it for local Chrome load-unpacked debugging only; never package, upload, or submit it. Regenerate dev icons with `node tooling/generate-dev-icons.mjs` after changing `src/icons/`; a test fails when they are stale.
 - Extension.js 3.7 adds a bridge script for each `world: MAIN` content script but never emits it; `public/content_scripts/content-2.js` is the placeholder at that path (`test/main-world-bridge.test.js`), and `build:zip` refuses a manifest that names a missing file. Adding or reordering content scripts changes the expected path.
 - `build:zip` builds Chrome and writes `release/xtoc-chrome-v<version>.zip` for store upload. It verifies archive integrity, the release version and Manifest V3, and refuses development branding or dev-only files. Packaging does not authorize uploading.
 
 ## Release package cleanup
 
-- After successfully publishing a new version, clean up older XIndex/XTOC release ZIPs automatically so `release/` retains only the current version's packages (and older root-level `v<version>.zip` files from before `release/` existed can be removed the same way). Do not wait for a separate cleanup request.
+- After successfully publishing a new version, clean up older XTOC release ZIPs automatically so `release/` retains only the current version's packages (and older root-level `v<version>.zip` files from before `release/` existed can be removed the same way). Do not wait for a separate cleanup request.
 - Before cleanup, verify the retained ZIPs exist, pass an archive integrity check, and contain a manifest with the intended release version. A version bump or build alone does not trigger post-release cleanup.
-- Remove only confirmed older XIndex/XTOC release packages; preserve unrelated archives, dependencies, and user changes. Prefer recoverable removal and report the removed versions and recovery location.
+- Remove only confirmed older XTOC release packages; preserve unrelated archives, dependencies, and user changes. Prefer recoverable removal and report the removed versions and recovery location.
 - Release ZIPs remain ignored build artifacts. Do not commit or force-add them, and do not delete historical Git tags, GitHub Releases, or remote release assets as part of local cleanup.
 
 ## Browser boundaries and manual validation
@@ -84,7 +84,7 @@ npm run build:zip
 
 - Describe only behavior verified in the current implementation. Types, drafts, mocks, and plans are not proof that a feature ships.
 - Do not publish private strategy, unpublished roadmaps, competitive analysis, internal sequencing, speculative integrations, or unreleased capability claims.
-- Keep XIndex focused on X/Twitter: reading tools (navigation, highlights, bookmarks) and insights into the user's own X account from data the user provides or loads. The table of contents is one reading tool, not the product's boundary.
+- Keep XTOC focused on X/Twitter: reading tools (navigation, highlights, bookmarks) and insights into the user's own X account from data the user provides or loads. The table of contents is one reading tool, not the product's boundary.
 - Compute insights locally and deterministically, with tests. AI may only interpret computed results, opt-in and after user confirmation; it never produces the numbers.
 
 ## UI conventions

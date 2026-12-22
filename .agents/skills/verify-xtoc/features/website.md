@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-Landing navigation, interactive XIndex workbench (Reading Map, in-place highlights, Library drawer, Obsidian/JSON export preview, Default/Lights out toggle), documentation, privacy page, mobile/desktop layout and keyboard focus. Source: `apps/web/src/components/home-page.tsx`, `apps/web/src/components/xindex-workbench.tsx`, `apps/web/src/components/docs-view.tsx`, and `apps/web/src/app`.
+Landing navigation, interactive XTOC workbench (Reading Map, in-place highlights, Library drawer, Obsidian/JSON export preview, Default/Lights out toggle), documentation, privacy page, mobile/desktop layout and keyboard focus. Source: `apps/web/src/components/home-page.tsx`, `apps/web/src/components/xtoc-workbench.tsx`, `apps/web/src/components/docs-view.tsx`, and `apps/web/src/app`.
 
 ## How to get to it (user POV)
 

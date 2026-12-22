@@ -1,9 +1,9 @@
 ---
 name: release-xtoc
-description: Prepares XIndex (formerly XTOC) Chrome Web Store drafts with DashBye after the release commit is merged and tagged. Use only when the user has authorized a Chrome Web Store draft; submitting for review stays with the user.
+description: Prepares XTOC Chrome Web Store drafts with DashBye after the release commit is merged and tagged. Use only when the user has authorized a Chrome Web Store draft; submitting for review stays with the user.
 ---
 
-# XIndex store draft
+# XTOC store draft
 
 Run from `apps/extension/`, with `NO_PROXY=127.0.0.1,localhost` when the shell has a proxy. Chrome Web Store is the only maintained store target. The merge, tag and GitHub Release come first and follow `AGENTS.md`.
 
