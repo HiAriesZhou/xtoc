@@ -1,10 +1,10 @@
 <h1 align="center">
-  <img src="public/wordmark.svg" width="240" alt="XIndex"><br>
+  <img src="public/wordmark.svg" width="240" alt="XTOC"><br>
   Landing Page
 </h1>
 
 <p align="center">
-  Public website for XIndex (formerly XTOC), an open-source Chrome extension for Reading Map navigation, persistent in-place highlights, local bookmarks, and Obsidian Markdown export on X/Twitter long-form articles.
+  Public website for XTOC, an open-source, local-first Chrome extension for X/Twitter Articles: inline Reading Map table of contents, persistent in-place highlights, local bookmarks, and Obsidian Markdown export.
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
 
 ## Repository Role
 
-This directory contains the public landing page, interactive demo workbench, and public documentation for XIndex.
+This directory contains the public landing page, interactive demo workbench, and public documentation for XTOC.
 
 - Extension source: <https://github.com/HiAriesZhou/xtoc>
 - Website source: <https://github.com/HiAriesZhou/xtoc/tree/main/apps/web>
@@ -21,7 +21,7 @@ This directory contains the public landing page, interactive demo workbench, and
 
 ## Public Product Copy
 
-XIndex adds an inline Reading Map table of contents (with highlight dots per section), persistent in-place highlights with an anchored popover, a unified local bookmark library, and Obsidian Markdown or JSON export to X/Twitter long-form articles.
+XTOC adds an inline Reading Map table of contents (with highlight dots per section), persistent in-place highlights with an anchored popover, a unified local bookmark library, and Obsidian Markdown or JSON export to X/Twitter long-form articles.
 
 Public-facing claims should stay aligned with the released extension:
 
@@ -46,6 +46,6 @@ npm run build
 ## Content Guidelines
 
 - Keep this README as an entry point.
-- Keep public website copy aligned with the released XIndex extension.
+- Keep public website copy aligned with the released XTOC extension.
 - Keep unreleased planning in private docs.
 - Do not describe unreleased integrations as shipped product features.

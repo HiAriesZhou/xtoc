@@ -44,7 +44,7 @@ export const demoSections: DemoSection[] = [
     id: "sec-reading-map",
     title: "Keep a Reading Map beside the prose",
     paragraphs: [
-      "An inline table of contents turns a wall of text into a navigable map. XIndex places the Reading Map at the top of X's right column, or in the margin beside Focus mode, matching X's own theme without covering a single word.",
+      "An inline table of contents turns a wall of text into a navigable map. XTOC places the Reading Map at the top of X's right column, or in the margin beside Focus mode, matching X's own theme without covering a single word.",
       "As you mark key sentences, each heading in the Reading Map lights up with an amber highlight dot so you can scan where your notes live before scrolling.",
     ],
   },
@@ -52,7 +52,7 @@ export const demoSections: DemoSection[] = [
     id: "sec-highlights",
     title: "Highlight in place, never lose context",
     paragraphs: [
-      "Selecting any passage lets you highlight it directly on the page. When you reload or revisit the article weeks later, XIndex restores every mark from local browser storage.",
+      "Selecting any passage lets you highlight it directly on the page. When you reload or revisit the article weeks later, XTOC restores every mark from local browser storage.",
       "Click any highlight on the page to edit a short note, remove the mark, or jump straight to that passage inside your local Library.",
     ],
   },
@@ -60,7 +60,7 @@ export const demoSections: DemoSection[] = [
     id: "sec-library",
     title: "One unified library, owned locally",
     paragraphs: [
-      "Highlights and saved posts belong together. Opening an article in XIndex Library shows its metadata, full saved text, and every linked highlight in one detail drawer, ready to jump back to the exact line on X.",
+      "Highlights and saved posts belong together. Opening an article in XTOC Library shows its metadata, full saved text, and every linked highlight in one detail drawer, ready to jump back to the exact line on X.",
       "Export a single article as an Obsidian-ready Markdown note with clean YAML frontmatter, or export your full library as a Markdown ZIP or JSON archive. Everything stays in your browser.",
     ],
   },
@@ -70,9 +70,9 @@ export const demoBookmarks: DemoBookmark[] = [
   {
     id: DEMO_ARTICLE_ID,
     title: "The art of keeping your place on X",
-    authorName: "XIndex Notes",
-    authorHandle: "@xindex_demo",
-    url: "https://x.com/xindex_demo/article/203901120001",
+    authorName: "XTOC Notes",
+    authorHandle: "@xtoc_demo",
+    url: "https://x.com/xtoc_demo/article/203901120001",
     type: "article",
     publishedAt: "2026-12-10",
     savedAt: "2026-12-18",
@@ -136,7 +136,7 @@ export const initialDemoHighlights: DemoHighlight[] = [
     id: "hl-demo-3",
     articleId: DEMO_ARTICLE_ID,
     sectionId: "sec-highlights",
-    text: "When you reload or revisit the article weeks later, XIndex restores every mark from local browser storage.",
+    text: "When you reload or revisit the article weeks later, XTOC restores every mark from local browser storage.",
     tags: ["local-first"],
     note: "No account or cloud sync needed to keep marks on the page.",
     createdAt: "2026-12-18T09:28:00.000Z",
@@ -155,7 +155,7 @@ export const initialDemoHighlights: DemoHighlight[] = [
 ];
 
 export const sampleAnalyticsPreview = {
-  account: "@xindex_demo",
+  account: "@xtoc_demo",
   range: "Last 7 days (sample)",
   metrics: [
     { label: "Impressions", value: "48.2K", delta: "+14.2%" },

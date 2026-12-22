@@ -1,10 +1,10 @@
 <h1 align="center">
-  <img src="public/wordmark.svg" width="240" alt="XIndex"><br>
+  <img src="public/wordmark.svg" width="240" alt="XTOC"><br>
   Landing Page
 </h1>
 
 <p align="center">
-  XIndex（原 XTOC）的公开网站。XIndex 是一款面向 X/Twitter 长文的 Chrome 扩展，提供文章内 Reading Map 目录、原文持久高亮、本地书签库和 Obsidian Markdown 导出。
+  XTOC 的公开网站。XTOC 是一款面向 X/Twitter 长文的本地优先 Chrome 扩展，提供文章内 Reading Map 目录、原文持久高亮、本地书签库和 Obsidian Markdown 导出。
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
 
 ## 仓库定位
 
-本目录用于维护 XIndex 的公开官网、交互式演示工作台和公开文档。
+本目录用于维护 XTOC 的公开官网、交互式演示工作台和公开文档。
 
 - 扩展源码：<https://github.com/HiAriesZhou/xtoc>
 - 网站源码：<https://github.com/HiAriesZhou/xtoc/tree/main/apps/web>
@@ -21,7 +21,7 @@
 
 ## 公开产品文案
 
-XIndex 为 X/Twitter 长文提供文章内 Reading Map 目录（含章节高亮圆点）、原文持久高亮与锚定弹层、统一本地书签库，以及 Obsidian Markdown 或 JSON 导出。
+XTOC 为 X/Twitter 长文提供文章内 Reading Map 目录（含章节高亮圆点）、原文持久高亮与锚定弹层、统一本地书签库，以及 Obsidian Markdown 或 JSON 导出。
 
 公开文案应与已发布扩展能力保持一致：
 
@@ -46,6 +46,6 @@ npm run build
 ## 内容规范
 
 - README 保持为入口页。
-- 公开网站文案应与已发布的 XIndex 扩展能力一致。
+- 公开网站文案应与已发布的 XTOC 扩展能力一致。
 - 未发布规划保留在私有文档中。
 - 不把未发布集成描述为已上线产品功能。

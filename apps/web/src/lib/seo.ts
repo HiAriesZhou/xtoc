@@ -15,24 +15,24 @@ export const viewPaths = {
 
 export const viewMeta = {
   home: {
-    title: "XIndex | Reading Map, Highlights & Local Library for X Articles",
+    title: "XTOC | X Article Table of Contents, Highlights, Bookmarks & Obsidian",
     description:
-      "XIndex (formerly XTOC) adds a Reading Map table of contents, persistent in-place highlights, local bookmarks, and Obsidian Markdown or JSON export to X Articles. 100% local in Chrome.",
+      "XTOC is a local-first Chrome extension for X/Twitter Articles: inline table of contents (Reading Map), persistent in-place highlights, local bookmarks, and Obsidian Markdown export.",
   },
   article: {
-    title: "Interactive Reading Map & Highlights Demo | XIndex",
+    title: "Interactive Reading Map & Highlights Demo | XTOC",
     description:
-      "Try XIndex on a sample X article: navigate headings with highlight dots, highlight passages in place, edit notes in the popover, and jump back from your library.",
+      "Try XTOC on a sample X article: navigate headings with highlight dots, highlight passages in place, edit notes in the popover, and jump back from your library.",
   },
   clips: {
-    title: "Highlights & Library Demo | XIndex",
+    title: "Highlights & Library Demo | XTOC",
     description:
-      "Try the XIndex Highlights and unified Library workflow with sample content, separate from your browser extension data.",
+      "Try the XTOC Highlights and unified Library workflow with sample content, separate from your browser extension data.",
   },
   docs: {
-    title: "How XIndex Works | Reading Map, Highlights & Obsidian Export",
+    title: "How XTOC Works | Reading Map, Highlights & Obsidian Export",
     description:
-      "Learn how XIndex builds an inline Reading Map on X articles, restores in-place highlights, organizes bookmarks locally, and exports Obsidian Markdown or JSON.",
+      "Learn how XTOC builds an inline Reading Map table of contents on X articles, restores in-place highlights, organizes bookmarks locally, and exports Obsidian Markdown or JSON.",
   },
 } as const;
 
@@ -50,13 +50,13 @@ export function pageMetadata(view: SiteView): Metadata {
       description,
       url: viewPaths[view],
       type: "website",
-      siteName: "XIndex",
+      siteName: "XTOC",
       images: [
         {
           url: "/images/x-toc-social-1280x640.png",
           width: 1280,
           height: 640,
-          alt: "XIndex (formerly XTOC): Reading Map, persistent in-place highlights, and local library for X Articles",
+          alt: "XTOC: inline Reading Map table of contents, persistent in-place highlights, local bookmarks, and Obsidian export for X Articles",
         },
       ],
     },

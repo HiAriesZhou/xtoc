@@ -16,12 +16,12 @@ const steps = [
   {
     icon: ListTree,
     title: "1. Open a supported X Article",
-    body: "Visit any long-form article on x.com or twitter.com with two or more sections. XIndex inserts the Reading Map at the top of X's right column, or beside the prose in Focus mode, matching X's Default or Lights out theme.",
+    body: "Visit any long-form article on x.com or twitter.com with two or more sections. XTOC inserts the Reading Map at the top of X's right column, or beside the prose in Focus mode, matching X's Default or Lights out theme.",
   },
   {
     icon: Highlighter,
     title: "2. Highlight passages in place",
-    body: "Select text in the article and choose Highlight. XIndex marks the passage on the page and saves it locally with surrounding context, author metadata, and timestamp. Clicking any mark opens a popover to edit notes, open Library, or remove the highlight.",
+    body: "Select text in the article and choose Highlight. XTOC marks the passage on the page and saves it locally with surrounding context, author metadata, and timestamp. Clicking any mark opens a popover to edit notes, open Library, or remove the highlight.",
   },
   {
     icon: BookMarked,
@@ -62,19 +62,19 @@ export function DocsPageView() {
               ))}
             </nav>
             <div className="xi-docs-aside-note">
-              <p>XIndex was formerly named XTOC. Existing Chrome Web Store installs and local data migrate automatically without losing highlights or bookmarks.</p>
+              <p>XTOC stores all highlights and bookmarks locally in Chrome. No account, no telemetry, and no cloud sync.</p>
             </div>
           </aside>
 
           <div className="xi-docs-content">
             <section className="xi-docs-sec" id="start">
-              <p className="xi-eyebrow">How XIndex works</p>
+              <p className="xi-eyebrow">How XTOC works</p>
               <h1>Read long X articles with structure. Keep what matters locally.</h1>
               <p className="xi-docs-lead">
-                XIndex (formerly XTOC) is an open-source Chrome extension for X/Twitter Articles. It
-                adds an inline Reading Map, persistent in-place highlights, local bookmarks, and
-                Obsidian Markdown or JSON export, with an optional local Analytics module for X
-                Premium accounts.
+                XTOC is a local-first, open-source Chrome extension for X/Twitter Articles. It adds
+                an inline Reading Map table of contents, persistent in-place highlights, local
+                bookmarks, and Obsidian Markdown or JSON export, with an optional local Analytics
+                module for X Premium accounts.
               </p>
               <div className="xi-hero-actions">
                 <a
@@ -145,7 +145,7 @@ export function DocsPageView() {
                   <h3>Optional BYOK AI suggestions</h3>
                   <p>
                     AI tag and summary suggestions are off by default. When you configure an
-                    OpenAI-compatible endpoint, XIndex requests host access only for that provider
+                    OpenAI-compatible endpoint, XTOC requests host access only for that provider
                     origin and keeps your API key in session storage or AES-GCM encrypted IndexedDB.
                   </p>
                 </article>
@@ -161,7 +161,7 @@ export function DocsPageView() {
                   <h3>Quiet until you opt in</h3>
                   <p>
                     If you do not use X Premium Analytics, you can ignore the Analytics tab
-                    completely. When you choose to connect it, XIndex opens X&apos;s own analytics
+                    completely. When you choose to connect it, XTOC opens X&apos;s own analytics
                     pages in an inactive tab while you are signed in and keeps a local history in
                     IndexedDB. It is your own account data on this device, never usage telemetry and
                     never uploaded.
@@ -172,9 +172,9 @@ export function DocsPageView() {
 
             <section className="xi-docs-sec" id="boundaries">
               <p className="xi-eyebrow">04 / Current boundaries</p>
-              <h2>What XIndex does today</h2>
+              <h2>What XTOC does today</h2>
               <p>
-                XIndex targets desktop Chrome on supported <code>x.com</code> and{" "}
+                XTOC targets desktop Chrome on supported <code>x.com</code> and{" "}
                 <code>twitter.com</code> long-form articles and posts. Heading navigation depends on
                 headings present in the article.
               </p>
@@ -182,7 +182,7 @@ export function DocsPageView() {
                 <LockKeyhole aria-hidden="true" size={18} />
                 <div>
                   <p>
-                    Saved highlights and bookmarks stay in <code>chrome.storage.local</code>; XIndex
+                    Saved highlights and bookmarks stay in <code>chrome.storage.local</code>; XTOC
                     does not sync to a cloud server, run on arbitrary web pages, or collect usage
                     analytics.
                   </p>
@@ -212,11 +212,11 @@ export function DocsPageView() {
                   </p>
                 </article>
                 <article className="xi-doc-card">
-                  <h3>Will upgrading from XTOC keep my existing data?</h3>
+                  <h3>Does XTOC keep my data across updates?</h3>
                   <p>
-                    Yes. XIndex keeps the same Chrome Web Store item ID and the same local storage
+                    Yes. XTOC keeps the same Chrome Web Store item ID and the same local storage
                     keys, so existing highlights, bookmarks, settings, and exports continue working
-                    without migration steps.
+                    across updates without migration steps.
                   </p>
                 </article>
                 <article className="xi-doc-card">

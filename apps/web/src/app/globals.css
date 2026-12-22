@@ -130,19 +130,6 @@ textarea:focus-visible,
   min-width: 0;
 }
 
-.xi-brand-formerly {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: var(--soft);
-  color: var(--muted-strong);
-  font-size: 0.72rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
 .xi-nav-links {
   display: flex;
   align-items: center;
