@@ -1,0 +1,41 @@
+{
+  "schema": "dashbye/lock/v1",
+  "version": "0.13.1",
+  "artifactSha256": "5ea291d6f5cd6a823f1acc5b9a5cfa610cc0abcba54fc9e218b36d921d6718a1",
+  "releaseHash": "7544a59c04391b8ddfa2c0958627d31870f05aabfcd61408b960a92f68fbca0b",
+  "manifest": {
+    "version": "0.13.1",
+    "name": "XTOC: X Article Table of Contents, Highlights, Bookmarks & Obsidian",
+    "summary": "Local-first X/Twitter article reader: inline reading map, persistent in-place highlights, local bookmarks and Obsidian export.",
+    "permissions": [
+      "activeTab",
+      "alarms",
+      "contextMenus",
+      "scripting",
+      "storage",
+      "unlimitedStorage"
+    ],
+    "optionalPermissions": [],
+    "hostPermissions": [
+      "https://twitter.com/*",
+      "https://x.com/*"
+    ],
+    "optionalHostPermissions": [
+      "https://*/*"
+    ],
+    "contentScriptMatches": [
+      "https://twitter.com/*",
+      "https://x.com/*"
+    ]
+  },
+  "resourceHashes": {
+    "assets/icon/icon-128.png": "6995d60d80251dd81bc8dbd3962704fd4fdfd6c97dd22cf682727bfd8d2e2a5d",
+    "assets/promo/marquee-1400x560.png": "5def10507b8e5aeaacd1eb3fd8c467274e96c57e5057aadd9e2fdaedc0ca1fd4",
+    "assets/promo/small-440x280.png": "a559cf0e44de6e2b70d536c2545cc4971650d8946a48e84c927262f47a77ae09",
+    "assets/screenshots/01-x-toc-1280x800.png": "1eafd259b266baa8a041303abe0b48b4873bd5c4be0e16024d7702729063cb1f",
+    "assets/screenshots/02-bookmarks-1280x800.png": "73c387bde48e2278c798e17d5639d9b2ada21a1b15a8baae8237a442c5eed2f1",
+    "assets/screenshots/03-export-1280x800.png": "24a3fdd141a5458eb7545be6b6e2f0fb168a41c3218ea4a058fd29b6ba228fad",
+    "listing/en/description.txt": "e483a2af23169f6cdad450715cdb9464aa9b66201c2d99fe731b22b4c3b879a5"
+  },
+  "recordedAt": "2026-12-23T07:51:07.993Z"
+}
