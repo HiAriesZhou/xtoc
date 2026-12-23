@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/chrome-manifest.json",
   "manifest_version": 3,
-  "version": "0.13.0",
+  "version": "0.13.1",
   "name": "XTOC: X Article Table of Contents, Highlights, Bookmarks & Obsidian",
   "description": "Local-first X/Twitter article reader: inline reading map, persistent in-place highlights, local bookmarks and Obsidian export.",
   "icons": {
