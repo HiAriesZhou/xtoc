@@ -2,7 +2,7 @@
   "private": true,
   "name": "twitter-toc-extension",
   "description": "Local-first X/Twitter article reader: inline reading map, persistent in-place highlights, local bookmarks and Obsidian export.",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "license": "MIT",
   "type": "module",
   "author": {
