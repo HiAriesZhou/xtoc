@@ -2,7 +2,7 @@
 // record per X account. Newer captures win for the same day, hour or post,
 // because X keeps updating recent numbers. Inputs are never mutated.
 import { OPERATIONS } from './operations.js';
-import { dayKey } from './parse.js';
+import { dayKey } from './time.js';
 
 export const ANALYTICS_KEYS = {
   data: 'xtocAnalytics',

@@ -1,6 +1,8 @@
 // Fallback import of X Analytics CSV exports (account overview and content),
 // for when the page capture stops working. Column names follow X's exports;
 // content dates have no time of day, so those posts are marked dayOnly.
+import { dayKey } from './time.js';
+
 const MAX_TEXT = 1000;
 const MAX_ROWS = 5000;
 const NO_ROWS = 'No rows could be read. XTOC reads X’s English-format dates such as “Sat, Oct 24, 2026”.';
@@ -117,7 +119,7 @@ export function parseAnalyticsCsv(text) {
     const days = {};
     for (const record of records) {
       const ms = utcDay(record.Date);
-      if (ms !== null) days[new Date(ms).toISOString().slice(0, 10)] = metricsOf(record);
+      if (ms !== null) days[dayKey(ms)] = metricsOf(record);
     }
     if (!Object.keys(days).length) throw new Error(NO_ROWS);
     return { kind: 'overview', days };

@@ -1,10 +1,9 @@
 // Synthetic, read-only sample account for previewing Analytics without X Premium.
 // Lives strictly in memory; never written to IndexedDB or chrome.storage.
 
-const DAY_MS = 86400000;
+import { DAY_MS, dayKey, hourKey, utcToday } from './time.js';
+
 const HOUR_MS = 3600000;
-const dayKey = (ms) => new Date(ms).toISOString().slice(0, 10);
-const hourKey = (ms) => new Date(ms).toISOString().slice(0, 13);
 
 const SAMPLE_POSTS = [
   {
@@ -157,7 +156,7 @@ const SAMPLE_POSTS = [
 ];
 
 export function createSampleAnalyticsAccount(now = Date.now()) {
-  const anchorDay = Date.parse(`${dayKey(now)}T00:00:00Z`);
+  const anchorDay = utcToday(now);
   const daily = {};
   const hourly = {};
 

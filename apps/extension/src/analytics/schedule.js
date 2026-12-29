@@ -1,12 +1,13 @@
 import { OPERATIONS, ANALYTICS_ORIGIN, contentUrl, MENTIONS_URL } from './operations.js';
-export const DAY = 86400000;
+import { DAY_MS, dayKey, utcToday } from './time.js';
+export const DAY = DAY_MS;
 export const SYNC_INTERVAL = 6 * 3600000;
 export const CONTINUE_DELAY = 15 * 60000;
 export const BATCH_PAGES = 8;
 export const BATCH_MS = 120000;
 export const ALARM_NAME = 'xtoc-analytics-sync';
-export const isoDay = ms => new Date(ms).toISOString().slice(0, 10);
-export const utcToday = now => Date.parse(`${isoDay(now)}T00:00:00Z`);
+export const isoDay = dayKey;
+export { utcToday };
 export function daysBetween(from, to) {
   const first = Date.parse(from), last = Date.parse(to);
   if (!Number.isFinite(first) || !Number.isFinite(last) || first > last || last - first > 366 * DAY) return [];

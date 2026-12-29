@@ -1,7 +1,7 @@
 // Higher-level readings built on metrics.js: who replies pay off with, how
 // fast posts grow, posting cadence, and a plain-language weekly digest.
-import { dayKey } from './parse.js';
-import { DAY_MS, periodBounds, dayRange, derived, median, postList, rate, sum, summary, totals } from './metrics.js';
+import { DAY_MS, dayKey } from './time.js';
+import { periodBounds, dayRange, derived, median, postList, rate, sum, summary, totals } from './metrics.js';
 
 const WEEK_MS = 7 * DAY_MS;
 

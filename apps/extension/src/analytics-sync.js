@@ -2,7 +2,7 @@
 // event that advances the queue. MV3 restarts can safely replay the last task.
 import { ANALYTICS_KEYS } from './analytics/store.js';
 import { MENTION_OPERATIONS, isPremiumRedirect, isAnalyticsPage } from './analytics/operations.js';
-import { ALARM_NAME, BATCH_MS, BATCH_PAGES, CONTINUE_DELAY, DAY, SYNC_INTERVAL, coverageFor, isoDay, planSync, refinements, retryDelay, syncMode } from './analytics/schedule.js';
+import { ALARM_NAME, BATCH_MS, BATCH_PAGES, CONTINUE_DELAY, DAY, SYNC_INTERVAL, coverageFor, isoDay, planSync, refinements, retryDelay, syncMode, utcToday } from './analytics/schedule.js';
 const OWN_TAB = 'xtocAnalyticsOwnedTab';
 const MAX_DAILY_PAGES = 48;
 const samePage = (actual, expected) => {
@@ -82,11 +82,12 @@ export function createAnalyticsSync({ storage, session, repository, tabs, alarms
     if (!run) return;
     const q = queue(s, run.accountId);
     if (!q.pending.length || run.pages >= BATCH_PAGES || now() - run.startedAt >= BATCH_MS) return finish(s);
-    const today = isoDay(now());
+    const at = now();
+    const today = isoDay(at);
     if (s.budget?.day !== today) s.budget = { day: today, pages: 0 };
     if (s.budget.pages >= MAX_DAILY_PAGES) {
       await finish(s);
-      q.nextAttemptAt = Date.parse(`${today}T00:00:00Z`) + DAY;
+      q.nextAttemptAt = utcToday(at) + DAY;
       q.error = 'Daily page budget reached. Saved progress resumes tomorrow.';
       s.error = q.error; await save(s); await schedule(s); return;
     }
@@ -137,9 +138,10 @@ export function createAnalyticsSync({ storage, session, repository, tabs, alarms
     q.paused = false; q.continue = true; q.error = null;
     s.activeAccountId = id; s.trigger = trigger; s.lastAttemptAt = new Date(now()).toISOString(); s.error = null;
     await save(s);
-    const today = isoDay(now());
+    const at = now();
+    const today = isoDay(at);
     if (s.budget?.day === today && s.budget.pages >= MAX_DAILY_PAGES) {
-      q.nextAttemptAt = Date.parse(`${today}T00:00:00Z`) + DAY;
+      q.nextAttemptAt = utcToday(at) + DAY;
       q.error = 'Daily page budget reached. Saved progress resumes tomorrow.';
       s.error = q.error; s.running = false; s.active = null;
       await save(s); await schedule(s); return { running: false };

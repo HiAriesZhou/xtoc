@@ -2,6 +2,8 @@
 // follow the Relay queries in X's web client (see operations.js); every field is
 // optional here, because X can change them and a partial capture is still useful.
 import { MENTION_OPERATIONS, OPERATIONS, POST_DETAIL_OPERATIONS } from './operations.js';
+import { dayKey, hourKey } from './time.js';
+export { dayKey, hourKey };
 
 // XTOC metric names, shared by days, hours and posts.
 export const METRICS = [
@@ -86,9 +88,6 @@ export function toMs(value) {
   const ms = Date.parse(value);
   return Number.isFinite(ms) ? ms : null;
 }
-
-export const dayKey = (ms) => new Date(ms).toISOString().slice(0, 10);
-export const hourKey = (ms) => new Date(ms).toISOString().slice(0, 13);
 
 const viewerUser = (body) => {
   const result = body?.data?.viewer_v2?.user_results?.result;
