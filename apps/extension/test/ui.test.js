@@ -707,3 +707,92 @@ test('analytics CSV hints link to #data and charts/posts expose keyboard accessi
   assert.match(heatHtml, /<details class="viz-table">/);
   assert.match(heatHtml, /<td>Mon<\/td><td>09:00<\/td><td>42<\/td>/);
 });
+
+test('in-flight Analytics and Data async actions do not overwrite main after route switches', async () => {
+  const prevChrome = globalThis.chrome;
+  const prevLocation = globalThis.location;
+  const prevDocument = globalThis.document;
+  globalThis.chrome = {
+    storage: {
+      local: { async get() { return {}; }, async set() {} },
+      onChanged: { addListener() {} }
+    }
+  };
+  globalThis.location = { href: 'chrome-extension://test/analytics/index.html#analytics', hash: '#analytics', search: '' };
+  globalThis.document = {
+    querySelector: () => null,
+    createElement: () => ({ value: '', textContent: '', className: '', hidden: false, style: {}, setAttribute() {} }),
+    body: { append() {}, appendChild() {} }
+  };
+  try {
+    const { createAnalyticsView } = await import('../src/options/analytics-view.js');
+    const { createDataView } = await import('../src/options/data-view.js');
+    let resolvePause;
+    let resolveDataLoad;
+    const main = {
+      innerHTML: '',
+      contains() { return false; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      addEventListener() {}
+    };
+    const analyticsCtx = {
+      ai: { configured: false },
+      toast() {},
+      closeDrawer() {},
+      guard: (fn) => fn,
+      isDrawerOpen: () => false,
+      async rpc(action) {
+        if (action === 'analytics:pause') {
+          await new Promise((r) => { resolvePause = r; });
+          return {};
+        }
+        return { data: { accounts: {} }, sync: { running: true, accounts: {} }, prefs: { mode: 'manual' } };
+      }
+    };
+    const analyticsView = createAnalyticsView(analyticsCtx);
+    await analyticsView.render(main);
+    assert.match(main.innerHTML, /data-action="pause-sync"/);
+
+    // Start pause-sync on #analytics, then switch to #data before it resolves.
+    const pausing = main.onclick({ target: { closest() { return { dataset: { action: 'pause-sync' } }; } } });
+    globalThis.location.hash = '#data';
+    main.innerHTML = '<section id="data-view-sentinel"></section>';
+    resolvePause();
+    await pausing;
+    assert.equal(
+      main.innerHTML,
+      '<section id="data-view-sentinel"></section>',
+      'Late Analytics render must not overwrite #data DOM'
+    );
+
+    // Sibling: start Data refresh on #data, then switch back to #analytics before it resolves.
+    const touched = [];
+    const dataMain = {
+      innerHTML: '',
+      querySelector(sel) {
+        touched.push(sel);
+        return { hidden: false, disabled: false, value: '', textContent: '', replaceChildren() {} };
+      }
+    };
+    const dataCtx = {
+      toast() {},
+      guard: (fn) => fn,
+      async rpc() {
+        await new Promise((r) => { resolveDataLoad = r; });
+        return { data: { accounts: {} }, sync: { running: false, accounts: {} }, prefs: { mode: 'manual' } };
+      }
+    };
+    const dataView = createDataView(dataCtx);
+    const refreshing = dataView.render(dataMain);
+    globalThis.location.hash = '#analytics';
+    touched.length = 0;
+    resolveDataLoad();
+    await refreshing;
+    assert.deepEqual(touched, [], 'Late Data refresh must not touch #analytics controls');
+  } finally {
+    globalThis.chrome = prevChrome;
+    globalThis.location = prevLocation;
+    globalThis.document = prevDocument;
+  }
+});

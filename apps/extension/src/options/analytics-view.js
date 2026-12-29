@@ -50,6 +50,7 @@ export function createAnalyticsView(ctx) {
   let loaded = null; // { data, prefs, sync }
   const view = { accountId: '', days: 28, section: 'overview', sort: 'impressions', kind: 'post', limit: PAGE, preview: false, ai: { loading: false, result: null } };
   let sampleAccount = null;
+  const isAnalyticsRoute = () => Boolean(main) && (!location.hash || location.hash === '#analytics');
 
   function activeAccount(accounts, today = Date.now()) {
     const real = accounts.find((a) => a.id === view.accountId);
@@ -111,7 +112,7 @@ export function createAnalyticsView(ctx) {
             ${hasAccount ? `<div class="segment" role="group" aria-label="Period">${PERIODS.map((d) => `<button type="button" data-days="${d}" aria-pressed="${view.days === d}">${d}D</button>`).join('')}</div>` : ''}
             ${hasAccount && !isSample ? `<button type="button" class="btn btn-secondary" data-action="digest">${icon('download')}Digest</button>` : ''}
             <button type="button" class="btn btn-secondary" data-action="pause-sync"${running ? '' : ' hidden'}>Pause sync</button>
-            ${hasAccount || running ? `<button type="button" class="btn btn-primary" data-action="sync"${running ? ' disabled' : ''}>${running ? 'Syncing…' : 'Sync from X'}</button>` : ''}
+            ${hasAccount ? `<button type="button" class="btn btn-primary" data-action="sync"${running ? ' disabled' : ''}>${running ? 'Syncing…' : 'Sync from X'}</button>` : ''}
           </div>
         </header>
         <div class="a-sync-wrap">${syncWrap(loaded.sync, hasAccount)}</div>
@@ -145,6 +146,7 @@ export function createAnalyticsView(ctx) {
   }
 
   function render() {
+    if (!isAnalyticsRoute()) return;
     const focused = main.contains(document.activeElement) ? document.activeElement : null;
     const focusSelector = focused?.dataset.days ? `[data-days="${focused.dataset.days}"]` : focused?.dataset.kind ? `[data-kind="${focused.dataset.kind}"]` : focused?.dataset.action ? `[data-action="${focused.dataset.action}"]` : null;
     if (!loaded) {
@@ -226,7 +228,12 @@ export function createAnalyticsView(ctx) {
     }
     if (target.dataset.post && account) {
       const post = postList(account, { days: 3650 }).find((p) => p.id === target.dataset.post);
-      if (post) ctx.openDrawer(postDrawer(account, post, account.postDetails?.[post.id] || null, { isSample }));
+      if (post) {
+        ctx.openDrawer(postDrawer(account, post, account.postDetails?.[post.id] || null, { isSample }), {
+          returnFocus: () =>
+            typeof CSS !== 'undefined' && CSS.escape ? main.querySelector(`[data-post="${CSS.escape(post.id)}"]`) : null
+        });
+      }
       return;
     }
     const action = target.dataset.action;
@@ -275,14 +282,14 @@ export function createAnalyticsView(ctx) {
   // Captures and sync progress arrive while the page is open.
   let reloadTimer;
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || (location.hash && location.hash !== '#analytics') || !main) return;
+    if (area !== 'local' || !isAnalyticsRoute()) return;
     if (!Object.keys(changes).some(key => ANALYTICS_STORAGE.includes(key))) return;
     if (changes[ANALYTICS_KEYS.revision] || changes[ANALYTICS_KEYS.data]) {
       clearTimeout(reloadTimer);
-      reloadTimer = setTimeout(() => ctx.guard(async () => { await reload(); if ((!location.hash || location.hash === '#analytics') && !ctx.isDrawerOpen()) render(); })(), 500);
+      reloadTimer = setTimeout(() => ctx.guard(async () => { await reload(); if (isAnalyticsRoute() && !ctx.isDrawerOpen()) render(); })(), 500);
     } else ctx.guard(async () => {
       const next = await ctx.rpc('analytics:load');
-      if (!loaded || (location.hash && location.hash !== '#analytics')) return;
+      if (!loaded || !isAnalyticsRoute()) return;
       loaded.sync = next.sync; loaded.prefs = next.prefs;
       const hasAccount = Boolean(activeAccount(accountList(loaded.data)).account);
       const line = main.querySelector('.a-sync-wrap');
@@ -309,7 +316,7 @@ export function createAnalyticsView(ctx) {
       } catch (error) {
         ctx.toast(error.message, 'error');
       }
-      if ((!location.hash || location.hash === '#analytics')) render();
+      render();
     }
   };
 }
