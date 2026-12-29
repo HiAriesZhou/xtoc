@@ -78,6 +78,13 @@ export function createAnalyticsSync({ storage, session, repository, tabs, alarms
     await save(s); await schedule(s);
     return s;
   }
+  async function pauseForBudget(s, q, at) {
+    if (run) await finish(s);
+    q.nextAttemptAt = utcToday(at) + DAY;
+    q.error = 'Daily page budget reached. Saved progress resumes tomorrow.';
+    s.error = q.error; s.running = false; s.active = null;
+    await save(s); await schedule(s);
+  }
   async function next(s) {
     if (!run) return;
     const q = queue(s, run.accountId);
@@ -85,12 +92,7 @@ export function createAnalyticsSync({ storage, session, repository, tabs, alarms
     const at = now();
     const today = isoDay(at);
     if (s.budget?.day !== today) s.budget = { day: today, pages: 0 };
-    if (s.budget.pages >= MAX_DAILY_PAGES) {
-      await finish(s);
-      q.nextAttemptAt = utcToday(at) + DAY;
-      q.error = 'Daily page budget reached. Saved progress resumes tomorrow.';
-      s.error = q.error; await save(s); await schedule(s); return;
-    }
+    if (s.budget.pages >= MAX_DAILY_PAGES) return pauseForBudget(s, q, at);
     if (run.pages > 0 && tabs.get) {
       try {
         const tab = await tabs.get(run.tabId);
@@ -139,12 +141,9 @@ export function createAnalyticsSync({ storage, session, repository, tabs, alarms
     s.activeAccountId = id; s.trigger = trigger; s.lastAttemptAt = new Date(now()).toISOString(); s.error = null;
     await save(s);
     const at = now();
-    const today = isoDay(at);
-    if (s.budget?.day === today && s.budget.pages >= MAX_DAILY_PAGES) {
-      q.nextAttemptAt = utcToday(at) + DAY;
-      q.error = 'Daily page budget reached. Saved progress resumes tomorrow.';
-      s.error = q.error; s.running = false; s.active = null;
-      await save(s); await schedule(s); return { running: false };
+    if (s.budget?.day === isoDay(at) && s.budget.pages >= MAX_DAILY_PAGES) {
+      await pauseForBudget(s, q, at);
+      return { running: false };
     }
     let tab;
     try { tab = await tabs.create({ url: q.pending[0].url, active: false }); }
@@ -286,7 +285,6 @@ export function createAnalyticsSync({ storage, session, repository, tabs, alarms
       if (run?.tabId === sender.tab?.id && [401, 403, 429].includes(Number(payload.status))) await finish(await state(), Number(payload.status) === 429 ? 'X limited requests. Sync will retry later.' : 'X requires you to sign in or confirm access. Resume after checking X.', Number(payload.status) === 429 ? 'rate' : 'login', Number(payload.status) !== 429);
     }),
     hint: tabId => run?.tabId === tabId ? run.accountId : '',
-    isOwned: tabId => run?.tabId === tabId,
     isRetired: tabId => (retired.get(tabId) || 0) > now(),
     allowVisit: () => serial(async () => { const s = await state(); const q = queue(s, s.activeAccountId); q.paused = false; q.nextAttemptAt = 0; await save(s); }),
     isRunning: () => Boolean(run),
