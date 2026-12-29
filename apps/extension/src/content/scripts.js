@@ -262,6 +262,7 @@ async function init() {
       }
       syncInlineToc();
       refreshHighlights();
+      bookmarkImport?.syncTheme();
     }, 1000);
   });
 

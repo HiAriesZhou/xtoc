@@ -434,6 +434,10 @@ export function initBookmarkImport() {
     status,
     perform,
     refresh,
+    // X can finish hydrating or switch theme after the pill mounts.
+    syncTheme() {
+      if (host.isConnected) applyTheme();
+    },
     destroy() {
       stopped = true;
       document.removeEventListener('pointerdown', onOutsidePointer, true);
