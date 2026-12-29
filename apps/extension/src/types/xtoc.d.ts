@@ -5,8 +5,8 @@ export interface XtocArticle {
   url: string;
   canonicalUrl: string;
   title: string;
-  authorName: string | null;
-  authorHandle: string | null;
+  authorName: string;
+  authorHandle: string;
   publishedAt: string | null;
   platform: string;
   createdAt: string;
@@ -34,21 +34,36 @@ export interface XtocHighlight {
 /** Compatibility alias for the pre-highlights name. */
 export type XtocClip = XtocHighlight;
 
+/** Legacy unused settings shape; retained for compatibility with older storage data. */
 export interface XtocSettings {
   contextLength: number;
   defaultExportFormat: XtocExportFormat;
 }
 
+export type XtocAnalyticsSyncMode = 'manual' | 'visit' | 'background';
+
+export interface XtocAnalyticsPrefs {
+  mode?: XtocAnalyticsSyncMode;
+  autoSync: boolean;
+  accountId?: string;
+}
+
 export interface XtocStorageShape {
   twitterTocArticles: Record<string, XtocArticle>;
   twitterTocExcerpts: Record<string, XtocHighlight>;
-  twitterTocExcerptSettings: XtocSettings;
+  /** Legacy unused key; retained for compatibility with older storage data. */
+  twitterTocExcerptSettings?: XtocSettings;
   xtocLibraryItems: Record<string, XtocBookmark>;
   xtocAIPrefs: XtocAIPrefs;
   xtocBookmarkImports: Record<string, XtocBookmarkImport>;
+  /** Legacy recovery copy of analytics data migrated to IndexedDB `xtoc-analytics`. */
   xtocAnalytics: XtocAnalyticsStore;
-  xtocAnalyticsPrefs: { autoSync: boolean };
+  xtocAnalyticsPrefs: XtocAnalyticsPrefs;
   xtocAnalyticsSync: XtocAnalyticsSyncStatus;
+  /** Timestamp written after IndexedDB analytics mutations to invalidate open UI pages. */
+  xtocAnalyticsRevision: number;
+  xtocLibraryRoute: 'highlights' | 'bookmarks' | 'clips';
+  xtocAnalyticsViewAccount: string;
   tocPanelPosition: { x: number; y: number };
   tocPanelVisible: boolean;
   xtocTocPrefs: XtocTocPrefs;
@@ -149,6 +164,8 @@ export interface XtocAnalyticsPost {
   id: string;
   /** Epoch milliseconds. */
   createdAt: number;
+  /** True when imported from a CSV export without time-of-day precision. */
+  dayOnly?: boolean;
   text: string;
   kind: 'post' | 'reply' | 'community';
   replyTo: { tweetId: string; handle: string; userId: string } | null;
@@ -158,9 +175,18 @@ export interface XtocAnalyticsPost {
   metrics: XtocAnalyticsMetrics;
   firstSeenAt: number;
   updatedAt: number;
-  /** [capturedAt, impressions, engagements, follows, profileVisits], at most 40. */
-  snapshots: [number, number, number, number, number][];
+  /** [capturedAt, impressions, engagements, follows, profileVisits]. */
+  snapshots: [number, number | null, number | null, number | null, number | null][];
 }
+
+export type XtocAnalyticsRecordKind =
+  | 'daily'
+  | 'hourly'
+  | 'heatmap'
+  | 'posts'
+  | 'inbound'
+  | 'postDetails'
+  | 'followers';
 
 export interface XtocAnalyticsAccount {
   id: string;
@@ -168,36 +194,84 @@ export interface XtocAnalyticsAccount {
   name?: string;
   avatar?: string;
   updatedAt: number;
+  /** Per-kind record counts maintained in IndexedDB account metadata. */
+  counts?: Partial<Record<XtocAnalyticsRecordKind, number>>;
   info?: { followers?: number; verifiedFollowers?: number; activeFollowers?: number; realtimeActive?: number; realtimeApproximate?: boolean; capturedAt: number };
   /** Follower count per UTC day when it was captured. */
   followers?: Record<string, { followers: number; verifiedFollowers?: number }>;
   /** Keyed by UTC day, YYYY-MM-DD. */
   daily?: Record<string, XtocAnalyticsMetrics>;
-  /** Keyed by UTC hour, YYYY-MM-DDTHH; last 60 days. */
+  /** Keyed by UTC hour, YYYY-MM-DDTHH. */
   hourly?: Record<string, XtocAnalyticsMetrics>;
-  /** X's audience heatmap, keyed by UTC hour; last 35 days. */
+  /** X's audience heatmap, keyed by UTC hour, YYYY-MM-DDTHH. */
   heatmap?: Record<string, XtocAnalyticsMetrics>;
   audience?: Record<'age' | 'gender' | 'device' | 'network' | 'country', Record<string, XtocAnalyticsMetrics>> & { capturedAt: number };
   posts?: Record<string, XtocAnalyticsPost>;
   /** Others' replies and mentions from the Mentions timeline, keyed by tweet ID; no text. */
   inbound?: Record<string, { id: string; handle: string; createdAt: number; kind: 'reply' | 'mention' }>;
-  /** From a post's own X analytics page, keyed by post ID; at most 200 posts. */
+  /** From a post's own X analytics page, keyed by post ID. */
   postDetails?: Record<string, { first48?: Record<string, XtocAnalyticsMetrics>; last48?: Record<string, XtocAnalyticsMetrics>; audience?: Record<string, Record<string, XtocAnalyticsMetrics>>; capturedAt: number }>;
 }
 
-/** chrome.storage.local `xtocAnalytics`. Never exported with highlights. */
+/** IndexedDB `xtoc-analytics` account snapshot and legacy `xtocAnalytics` recovery shape. Never exported with highlights. */
 export interface XtocAnalyticsStore {
   version: 1;
   accounts: Record<string, XtocAnalyticsAccount>;
 }
 
-/** chrome.storage.local `xtocAnalyticsSync`. */
+export interface XtocAnalyticsSyncTask {
+  id: string;
+  kind: 'overview' | 'content' | 'audience' | 'mentions';
+  from?: string;
+  to?: string;
+  url: string;
+  expect: string;
+  cadence?: 'recent' | 'daily' | 'weekly';
+  refined?: boolean;
+}
+
+export interface XtocAnalyticsWindowCoverage {
+  kind: 'overview' | 'content' | 'audience' | 'mentions';
+  from: string | null;
+  to: string | null;
+  status: 'complete' | 'partial' | 'unavailable';
+  checkedAt: number;
+  receivedDays?: string[];
+  missingDays?: string[];
+  metricDays?: Record<string, number>;
+  records?: number;
+  truncated?: boolean;
+  dropped?: Record<string, number> | null;
+}
+
+export interface XtocAnalyticsSyncAccountState {
+  pending: XtocAnalyticsSyncTask[];
+  windows: Record<string, XtocAnalyticsWindowCoverage>;
+  failures: number;
+  paused?: boolean;
+  continue?: boolean;
+  error?: string | null;
+  errorKind?: string;
+  nextAttemptAt?: number;
+  historyStartedAt?: number;
+  historyCheckedAt?: number;
+  lastCaptureAt?: number;
+  lastRecentAt?: number;
+  lastDailyAt?: number;
+  lastWeeklyAt?: number;
+}
+
+/** chrome.storage.local `xtocAnalyticsSync` (v2 resumable coordinator state). */
 export interface XtocAnalyticsSyncStatus {
+  version: 2;
+  activeAccountId?: string;
   running: boolean;
-  trigger?: 'manual' | 'auto';
+  trigger?: 'manual' | 'visit' | 'resume' | 'background';
   lastAttemptAt?: string;
   lastSuccessAt?: string | null;
   ok?: boolean;
   error?: string | null;
-  steps?: { id: string; ok: boolean }[];
+  active?: { tabId: number; token: string; taskId: string; url: string } | null;
+  budget?: { day: string; pages: number };
+  accounts: Record<string, XtocAnalyticsSyncAccountState>;
 }
