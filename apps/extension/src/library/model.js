@@ -152,12 +152,19 @@ const highlightsOf = (state) => state.highlights || state.clips || {};
 
 // Bookmarks joined with their article metadata, newest first.
 export function bookmarkList(state) {
+  const byArticle = new Map();
+  for (const highlight of Object.values(highlightsOf(state))) {
+    let list = byArticle.get(highlight.articleId);
+    if (!list) {
+      list = [];
+      byArticle.set(highlight.articleId, list);
+    }
+    list.push(highlight);
+  }
   return Object.values(state.bookmarks)
     .filter((bookmark) => validId(bookmark?.id))
     .map((bookmark) => {
-      const highlights = Object.values(highlightsOf(state)).filter(
-        (highlight) => highlight.articleId === bookmark.id
-      );
+      const highlights = byArticle.get(bookmark.id) || [];
       return {
         ...articleFields(state, bookmark.id),
         ...cleanBookmark(bookmark, bookmark.id),
@@ -173,39 +180,57 @@ export function bookmarkList(state) {
 export function highlightGroups(state) {
   const groups = new Map();
   for (const highlight of Object.values(highlightsOf(state))) {
-    if (!groups.has(highlight.articleId)) {
+    let entry = groups.get(highlight.articleId);
+    if (!entry) {
       const article = state.articles[highlight.articleId] || {
         id: highlight.articleId,
         ...articleFields(state, highlight.articleId, highlight.pageUrl)
       };
-      groups.set(highlight.articleId, { article, highlights: [] });
+      entry = { article, highlights: [], latest: -Infinity };
+      groups.set(highlight.articleId, entry);
     }
-    groups.get(highlight.articleId).highlights.push({
+    const createdMs = Date.parse(highlight.createdAt) || 0;
+    if (createdMs > entry.latest) entry.latest = createdMs;
+    entry.highlights.push({
       ...highlight,
       tags: highlight.tags || [],
       note: highlight.note || ''
     });
   }
-  const latest = (group) =>
-    Math.max(...group.highlights.map((highlight) => Date.parse(highlight.createdAt) || 0));
   return [...groups.values()]
-    .map((group) => ({
-      ...group,
-      highlights: group.highlights.sort(byNewest('createdAt')),
-      excerpts: group.highlights
-    }))
-    .sort((a, b) => latest(b) - latest(a));
+    .sort((a, b) => b.latest - a.latest)
+    .map(({ article, highlights }) => {
+      highlights.sort(byNewest('createdAt'));
+      return { article, highlights, excerpts: highlights };
+    });
 }
 
 export const clipGroups = highlightGroups;
 
+const sameCanonical = (existing, canonicalId) => {
+  const url = existing?.canonicalUrl || existing?.url;
+  return Boolean(xUrl(url) && contentId(url) === canonicalId);
+};
+
+const isReadyImport = (bookmark, article) =>
+  Boolean(
+    bookmark?.fromXBookmarks &&
+      bookmark.markdown?.trim() &&
+      article?.title &&
+      Number.isFinite(bookmark.sortKey)
+  );
+
 function upsertArticle(state, payload, time) {
   const article = cleanArticle(payload.article);
   const incomingId = article.id;
-  const sameSource = Object.values(state.articles).find((existing) => {
-    const url = existing.canonicalUrl || existing.url;
-    return xUrl(url) && contentId(url) === contentId(article.canonicalUrl);
-  });
+  const canonicalId = contentId(article.canonicalUrl);
+  const direct = sameCanonical(state.articles[canonicalId], canonicalId)
+    ? state.articles[canonicalId]
+    : incomingId !== canonicalId && sameCanonical(state.articles[incomingId], canonicalId)
+      ? state.articles[incomingId]
+      : null;
+  const sameSource =
+    direct || Object.values(state.articles).find((existing) => sameCanonical(existing, canonicalId));
   if (sameSource) article.id = sameSource.id;
   else if (state.articles[article.id])
     throw new Error('Source identity conflicts with an existing article.');
@@ -234,8 +259,15 @@ function capture(state, payload, time) {
   // A repeated bookmark-page preview must not rewrite an already usable record.
   if (payload.bookmark?.fromXBookmarks) {
     const article = cleanArticle(payload.article);
-    const existing = importedBookmarks(state).get(contentId(article.canonicalUrl));
-    if (existing?.ready) return { duplicate: true, id: existing.id };
+    const canonicalId = contentId(article.canonicalUrl);
+    const directBookmark = state.bookmarks[canonicalId];
+    const directArticle = state.articles[canonicalId];
+    if (directBookmark && sameCanonical(directArticle, canonicalId)) {
+      if (isReadyImport(directBookmark, directArticle)) return { duplicate: true, id: canonicalId };
+    } else {
+      const existing = importedBookmarks(state).get(canonicalId);
+      if (existing?.ready) return { duplicate: true, id: existing.id };
+    }
   }
   const { id } = upsertArticle(state, payload, time);
   const old = state.bookmarks[id];
@@ -262,9 +294,7 @@ export function importedBookmarks(state) {
     if (!url) continue;
     items.set(contentId(url), {
       id,
-      ready: Boolean(
-        bookmark.fromXBookmarks && bookmark.markdown?.trim() && article.title && Number.isFinite(bookmark.sortKey)
-      )
+      ready: isReadyImport(bookmark, article)
     });
   }
   return items;
@@ -324,11 +354,15 @@ function remove(state, payload) {
       delete state.bookmarks[id];
     }
   }
-  for (const articleId of touched) {
-    const inUse =
-      state.bookmarks[articleId] ||
-      Object.values(highlights).some((highlight) => highlight.articleId === articleId);
-    if (!inUse) delete state.articles[articleId];
+  if (touched.size) {
+    const remainingHighlightArticles = new Set(
+      Object.values(highlights).map((highlight) => highlight.articleId)
+    );
+    for (const articleId of touched) {
+      if (!state.bookmarks[articleId] && !remainingHighlightArticles.has(articleId)) {
+        delete state.articles[articleId];
+      }
+    }
   }
   return {};
 }
