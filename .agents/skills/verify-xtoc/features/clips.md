@@ -2,11 +2,11 @@
 
 ## Sub-features
 
-Selection affordance, save feedback, local article/highlight relationship, surrounding context, page mark after reload, Library rendering. Sources: `apps/extension/src/content/highlight-capture.js`, `src/background.js`, `src/options/highlights-view.js`.
+Selection affordance, save feedback, local article/highlight relationship, surrounding context, page mark after reload, Library rendering. Sources: `apps/extension/src/content/highlight-capture.js`, `src/content/highlight-dom.js`, `src/content/highlight-popover.js`, `src/content/highlight-utils.js`, `src/background.js`, `src/options/highlights-view.js`.
 
 ## How to get to it (user POV)
 
-Open an X article, select a passage, click **save to xtoc**, then open extension Options/Library and review the clip. The fixture substitutes the article; no login is needed.
+Open an X article, select a passage, click **Highlight**, then open extension Options/Library and review the clip. The fixture substitutes the article; no login is needed.
 
 ## Driving it with Playwright
 
@@ -14,4 +14,4 @@ Run `node .agents/skills/verify-xtoc/scripts/verify.cjs run` from the root. Nati
 
 ## Gotchas
 
-A new isolated profile must start with no clips. Do not seed storage or call `library:saveClip` yourself. The saved feedback disappears after 1200 ms; capture it immediately. This run opens Options by URL, so popup-to-Library access is not proven. Reload persistence is not browser-restart persistence. Additional duplicate-save checks must assert one stored clip and the `duplicate` button state rather than ignoring extra entries.
+A new isolated profile must start with no clips. Do not seed storage or call `library:saveClip` yourself. The saved feedback (`Highlighted · Undo`) disappears after 3200 ms unless hovered or focused; capture it immediately. This run opens Options by URL, so popup-to-Library access is not proven. Reload persistence is not browser-restart persistence. Additional duplicate-save checks must assert one stored clip and the `duplicate` button state (`Already highlighted`) rather than ignoring extra entries.
