@@ -1,6 +1,6 @@
 import { summary } from './analytics/metrics.js';
 import { viewAccount } from './analytics/view-account.js';
-import { bookmarkList, contentId, KEYS, readState, writeState, mutate, validId } from './library/model.js';
+import { contentId, KEYS, readState, writeState, mutate, validId } from './library/model.js';
 import { aiInput, generateSuggestion, listModels, normalizeBaseUrl } from './library/ai.js';
 import { detectProvider, findProvider, parseModelList } from './library/ai-providers.js';
 import { applySeed, removeSeed, SEED_PATH } from './library/dev-seed.js';
@@ -24,6 +24,7 @@ const requests = new Map();
 
 const ALL_KEYS = Object.values(KEYS);
 const HIGHLIGHT_WRITE_KEYS = [KEYS.articles, KEYS.highlights];
+const BOOKMARK_WRITE_KEYS = [KEYS.articles, KEYS.bookmarks];
 
 const loadKeys = async (keys = ALL_KEYS) => readState(await chrome.storage.local.get(keys));
 const load = async () => loadKeys(ALL_KEYS);
@@ -345,7 +346,27 @@ async function dispatch(message, sender) {
   if (action === 'popup:summary') {
     if (!fromPopup(sender)) throw new Error('Not allowed.');
     const state = await load();
-    const recent = [...bookmarkList(state).map(item => ({ title: item.title, url: item.url, at: item.capturedAt, kind: 'Bookmark' })), ...Object.values(state.highlights).map(item => ({ title: item.text, url: state.articles[item.articleId]?.url || item.pageUrl, at: item.createdAt, kind: 'Highlight' }))].sort((a,b) => Date.parse(b.at) - Date.parse(a.at)).slice(0,2);
+    const recent = [
+      ...Object.values(state.bookmarks)
+        .filter((item) => validId(item?.id))
+        .map((item) => {
+          const article = state.articles[item.id] || {};
+          return {
+            title: article.title || 'Untitled',
+            url: article.canonicalUrl || article.url || '',
+            at: typeof item.capturedAt === 'string' ? item.capturedAt.slice(0, 50) : '',
+            kind: 'Bookmark'
+          };
+        }),
+      ...Object.values(state.highlights).map((item) => ({
+        title: item.text,
+        url: state.articles[item.articleId]?.url || item.pageUrl,
+        at: item.createdAt,
+        kind: 'Highlight'
+      }))
+    ]
+      .sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0))
+      .slice(0, 2);
     const status = await analytics.status();
     const accounts = Object.values(status.data.accounts);
     const id = viewAccount(accounts, { current: payload.accountId, bound: status.prefs.accountId }) || undefined;
@@ -400,10 +421,8 @@ async function dispatch(message, sender) {
     if (!fromXPage(sender)) throw new Error('Saving must start on X.');
     const isHighlightSave = action === 'library:saveHighlight' || action === 'library:saveClip';
     const mutation = action === 'library:saveHighlight' ? 'saveHighlight' : action.slice('library:'.length);
-    return transaction(
-      (state) => mutate(state, mutation, payload),
-      isHighlightSave ? { readKeys: HIGHLIGHT_WRITE_KEYS, writeKeys: HIGHLIGHT_WRITE_KEYS } : {}
-    );
+    const keys = isHighlightSave ? HIGHLIGHT_WRITE_KEYS : BOOKMARK_WRITE_KEYS;
+    return transaction((state) => mutate(state, mutation, payload), { readKeys: keys, writeKeys: keys });
   }
   if (action.startsWith('analytics:window')) {
     if (!fromXPage(sender)) throw new Error('Sync controls must come from X.');
@@ -417,7 +436,7 @@ async function dispatch(message, sender) {
   if (['import:status', 'import:checkpoint', 'import:finish'].includes(action)) {
     if (!fromXPage(sender)) throw new Error('Importing must start on X.');
     return enqueue(async () => {
-      const state = await load();
+      const state = await loadKeys(BOOKMARK_WRITE_KEYS);
       if (action === 'import:status') return importStatus(state, payload.ids);
       if (!validScope(payload.scope)) throw new Error('Invalid import scope.');
       const checkpoints = (await chrome.storage.local.get(IMPORT_KEY))[IMPORT_KEY] || {};
@@ -436,8 +455,12 @@ async function dispatch(message, sender) {
     await writes;
     return load();
   }
-  if (action === 'library:edit' || action === 'library:delete') {
-    return transaction((state) => mutate(state, action.slice('library:'.length), payload));
+  if (action === 'library:edit') {
+    const keys = ['highlight', 'clip'].includes(payload.type) ? [KEYS.highlights] : [KEYS.bookmarks];
+    return transaction((state) => mutate(state, 'edit', payload), { readKeys: keys, writeKeys: keys });
+  }
+  if (action === 'library:delete') {
+    return transaction((state) => mutate(state, 'delete', payload));
   }
   if (action === 'library:seed') {
     const seed = await readSeed();
