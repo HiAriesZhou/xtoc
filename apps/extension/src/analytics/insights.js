@@ -1,7 +1,7 @@
 // Higher-level readings built on metrics.js: who replies pay off with, how
 // fast posts grow, posting cadence, and a plain-language weekly digest.
 import { DAY_MS, dayKey } from './time.js';
-import { periodBounds, dayRange, median, postList, rate, sum, summary, totals } from './metrics.js';
+import { periodBounds, median, postList, rate, sum, summary } from './metrics.js';
 
 const WEEK_MS = 7 * DAY_MS;
 
@@ -114,26 +114,6 @@ export function halfLife(post) {
 
 export function medianHalfLife(posts) {
   return median(posts.map(halfLife).filter((value) => value !== null));
-}
-
-// Weekly posts and reach, to see whether posting more still pays.
-export function weeklyCadence(account, { weeks = 12, today = Date.now() } = {}) {
-  const posts = Object.values(account.posts || {});
-  return Array.from({ length: weeks }, (_, i) => {
-    const end = today - (weeks - 1 - i) * WEEK_MS;
-    const keys = dayRange(end, 7);
-    const start = Date.parse(`${keys[0]}T00:00:00Z`);
-    const stop = start + WEEK_MS;
-    const week = totals(account.daily, keys);
-    const authored = posts.filter((p) => p.createdAt >= start && p.createdAt < stop);
-    return {
-      weekStart: keys[0],
-      posts: authored.filter((p) => p.kind !== 'reply').length,
-      replies: authored.filter((p) => p.kind === 'reply').length,
-      impressions: week.days ? week.Impressions || 0 : sum(authored.map((p) => p.metrics?.Impressions || 0)),
-      follows: week.Follows || 0
-    };
-  });
 }
 
 const pct = (value) => (value === null ? 'n/a' : `${(value * 100).toFixed(1)}%`);

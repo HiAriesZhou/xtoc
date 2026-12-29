@@ -9,7 +9,7 @@ export const escapeMarkdown = (text) =>
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 const BLOCK_MARKER = /^(\s*)(#{1,6}(?=\s|$)|[-+](?=\s|$)|-{2,}\s*$|={2,}\s*$|\d{1,9}[.)](?=\s|$))/;
-export function escapeBlockStart(line) {
+function escapeBlockStart(line) {
   return line.replace(BLOCK_MARKER, (_, space, marker) =>
     /^\d/.test(marker)
       ? `${space}${marker.slice(0, -1)}\\${marker.slice(-1)}`
@@ -27,7 +27,7 @@ export function markdownLink(text, url) {
 }
 
 // X renders emoji as <img alt="🔥" src="https://abs-0.twimg.com/emoji/…">.
-export function isXEmoji(src) {
+function isXEmoji(src) {
   try {
     const url = new URL(src);
     return /(^|\.)twimg\.com$/.test(url.hostname) && url.pathname.startsWith('/emoji/');

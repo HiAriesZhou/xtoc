@@ -64,7 +64,7 @@ export function derived(t) {
 const change = (current, previous) =>
   current === null || previous === null || previous === 0 ? null : (current - previous) / Math.abs(previous);
 
-export const KPI_DEFS = [
+const KPI_DEFS = [
   { key: 'Impressions', label: 'Impressions', format: 'number' },
   { key: 'engagementRate', label: 'Engagement rate', format: 'percent' },
   { key: 'netFollows', label: 'Net follows', format: 'signed' },
@@ -102,16 +102,6 @@ export function summary(account, { days = 28, today = Date.now() } = {}) {
   };
 }
 
-// Funnel steps with the share that survives each step.
-export function funnel(t) {
-  const steps = [
-    { key: 'Impressions', label: 'Impressions', value: metricValue(t, 'Impressions') },
-    { key: 'ProfileVisits', label: 'Profile visits', value: metricValue(t, 'ProfileVisits') },
-    { key: 'Follows', label: 'New follows', value: metricValue(t, 'Follows') }
-  ];
-  return steps.map((step, i) => ({ ...step, stepRate: i ? rate(step.value, steps[i - 1].value) : null }));
-}
-
 export function postStats(post) {
   const m = post.metrics || {};
   return {
@@ -124,7 +114,7 @@ export function postStats(post) {
 }
 
 // Compare only captures taken 48–50 hours after publication, never lifetime totals.
-export function impressionsAt48h(post) {
+function impressionsAt48h(post) {
   if (post.dayOnly) return null;
   const point = (post.snapshots || []).filter(([at, n]) => Number.isFinite(n) && at >= post.createdAt + 2 * DAY_MS && at <= post.createdAt + 2 * DAY_MS + 7200000).sort((a,b) => a[0]-b[0])[0];
   return point?.[1] ?? null;
@@ -195,7 +185,7 @@ const LENGTH_BUCKETS = [
 
 const visibleLength = (post) => post.text.replace(/^(@\w+\s+)+/, '').replace(/https?:\/\/\S+/g, '').trim().length;
 
-export const BREAKDOWNS = [
+const BREAKDOWNS = [
   {
     key: 'kind',
     label: 'Format',
@@ -250,7 +240,7 @@ export function breakdown(posts) {
   });
 }
 
-export const localParts = (ms) => {
+const localParts = (ms) => {
   const date = new Date(ms);
   return { day: date.getDay(), hour: date.getHours() };
 };

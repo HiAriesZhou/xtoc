@@ -6,7 +6,6 @@ import {
   heatmapMetric,
   dayRange,
   derived,
-  funnel,
   median,
   postList,
   postingGrid,
@@ -21,8 +20,7 @@ import {
   halfLife,
   inboundLedger,
   interactionLedger,
-  interpretationInput,
-  weeklyCadence
+  interpretationInput
 } from '../src/analytics/insights.js';
 
 const DAY = 86400000;
@@ -77,11 +75,9 @@ test('summary reports no values when there is no data, not zeros', () => {
   assert.ok(s.kpis.every((k) => k.value === null && k.change === null));
 });
 
-test('derived ratios and funnel guard against division by zero', () => {
+test('derived ratios guard against division by zero', () => {
   assert.equal(derived({}).engagementRate, null);
   assert.equal(derived({ Impressions: 1000, Follows: 5, ProfileVisits: 50 }).profileVisitRate, 0.05);
-  const steps = funnel({ Impressions: 1000, ProfileVisits: 50, Follows: 5 });
-  assert.deepEqual(steps.map((s) => s.stepRate), [null, 0.05, 0.1]);
 });
 
 test('postList scores posts against the author’s own previous posts of the same kind', () => {
@@ -154,13 +150,6 @@ test('growthCurve and halfLife interpolate between snapshots', () => {
   assert.equal(halfLife(p), 2); // 200 of 400 reached between hour 1 (100) and hour 3 (300)
   assert.equal(halfLife({ createdAt: created, snapshots: [[created + 3600000, 10]] }), null);
   assert.equal(halfLife({ createdAt: created, snapshots: [[created + 48 * 3600000, 900], [created + 50 * 3600000, 1000]] }), null);
-});
-
-test('weeklyCadence counts posts and replies per week', () => {
-  const posts = { 1: post('1', today - DAY, 100), 2: post('2', today - DAY, 100, { kind: 'reply' }) };
-  const weeks = weeklyCadence({ posts, daily: {} }, { weeks: 2, today });
-  assert.equal(weeks.length, 2);
-  assert.deepEqual([weeks[1].posts, weeks[1].replies, weeks[1].impressions], [1, 1, 200]);
 });
 
 test('digest and Markdown summarize the period without inventing data', () => {

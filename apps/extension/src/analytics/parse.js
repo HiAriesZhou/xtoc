@@ -6,7 +6,7 @@ import { dayKey, hourKey } from './time.js';
 export { dayKey, hourKey };
 
 // XTOC metric names, shared by days, hours and posts.
-export const METRICS = [
+const METRICS = [
   'Impressions',
   'Engagements',
   'Likes',
