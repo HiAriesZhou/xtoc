@@ -61,6 +61,7 @@ export function createHighlightsView(ctx) {
 
   function renderRow(clip, articleUrl) {
     const jumpUrl = buildHighlightJumpUrl(articleUrl, clip.id);
+    const isUnderline = clip.style === 'underline';
     return `
       <div class="row ${clip.id === view.openId ? 'is-open' : ''}" data-row="${esc(clip.id)}">
         <input class="check" type="checkbox" data-select="${esc(clip.id)}" aria-label="Select highlight" ${view.selected.has(clip.id) ? 'checked' : ''}>
@@ -68,6 +69,7 @@ export function createHighlightsView(ctx) {
           <span class="row-text clamp-3">${esc(clip.text)}</span>
           <span class="row-meta">
             <span>${esc(formatDate(clip.createdAt))}</span>
+            ${isUnderline ? '<span class="meta-kind" data-style="underline">Underline</span>' : ''}
             ${clip.note ? `<span class="meta-icon" title="Has note">${icon('note', 13)}</span>` : ''}
             ${chips(clip.tags)}
           </span>
@@ -113,7 +115,7 @@ export function createHighlightsView(ctx) {
         : emptyState(
             'highlights',
             'No highlights yet',
-            'Select text in an X article and click "Highlight".'
+            'Select text in an X article to highlight, underline, or add a note.'
           );
     syncSelectionUi(main, view, ids, { onExport: updateExport });
   }
@@ -189,15 +191,24 @@ export function createHighlightsView(ctx) {
     const url = article.canonicalUrl || article.url;
     const jumpUrl = buildHighlightJumpUrl(url, clip.id);
     const linkUrl = jumpUrl || url;
+    const style = clip.style === 'underline' ? 'underline' : 'highlight';
     const drawer = ctx.openDrawer(`
       <header class="drawer-head">
-        <span class="eyebrow">Highlight</span>
+        <span class="eyebrow">${style === 'underline' ? 'Underline' : 'Highlight'}</span>
         ${iconButton({ name: 'close', label: 'Close', action: 'close-drawer' })}
       </header>
       <form class="drawer-body" id="editForm">
         <blockquote class="quote">${esc(clip.text)}</blockquote>
         ${linkUrl ? `<a class="source" href="${esc(linkUrl)}" target="_blank" rel="noopener noreferrer" title="${esc(jumpUrl ? 'Jump to this highlight on X' : 'Open on X')}">${esc(article.title || 'Untitled')}${icon('external', 13)}</a>` : ''}
         ${renderLinkedBookmark(bookmark)}
+        <div class="field">
+          <span>Style</span>
+          <div class="segment" role="group" aria-label="Style">
+            <button type="button" data-style-choice="highlight" aria-pressed="${style === 'highlight'}">Highlight</button>
+            <button type="button" data-style-choice="underline" aria-pressed="${style === 'underline'}">Underline</button>
+          </div>
+          <input type="hidden" name="style" value="${esc(style)}">
+        </div>
         <label class="field"><span>Tags</span><input class="input" name="tags" value="${esc((clip.tags || []).join(', '))}" placeholder="Separate with commas"></label>
         <label class="field"><span>Note</span><textarea class="input" name="note" rows="6">${esc(clip.note || '')}</textarea></label>
       </form>
@@ -217,6 +228,7 @@ export function createHighlightsView(ctx) {
         type: 'highlight',
         id,
         expectedUpdatedAt: clip.updatedAt || '',
+        style: form.style.value,
         tags: splitClipTagInput(form.tags.value),
         note: form.note.value
       });
@@ -227,6 +239,19 @@ export function createHighlightsView(ctx) {
       ctx.toast('Saved.');
     });
     drawer.onclick = ctx.guard(async (event) => {
+      const styleBtn = event.target.closest('[data-style-choice]');
+      if (styleBtn) {
+        const nextStyle = styleBtn.dataset.styleChoice === 'underline' ? 'underline' : 'highlight';
+        const input = drawer.querySelector('input[name="style"]');
+        if (input && input.value !== nextStyle) {
+          input.value = nextStyle;
+          drawer.querySelectorAll('[data-style-choice]').forEach((btn) => {
+            btn.setAttribute('aria-pressed', String(btn.dataset.styleChoice === nextStyle));
+          });
+          ctx.dirty = true;
+        }
+        return;
+      }
       const action = event.target.closest('[data-action]')?.dataset.action;
       if (action === 'delete-one') await deleteClips([id]);
       if (action === 'export-one') exportOneMarkdown(clip, article, bookmark);
