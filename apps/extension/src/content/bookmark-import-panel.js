@@ -3,6 +3,7 @@
 // is one short line (see importLabel) plus only the buttons that apply.
 import { contentId, xUrl } from '../library/model.js';
 import { captureNode, sendToLibrary } from './library-capture.js';
+import { applyPageTheme, readPageThemeName, samplePageTheme } from './page-theme.js';
 import { closeMenuOutside, importCommands, importLabel, importProgress, importScope, isBookmarkedTweet, isBookmarksRoute } from './bookmark-import-utils.js';
 import { startImportScroll } from './bookmark-import-scroll.js';
 
@@ -37,13 +38,16 @@ const iconButton = (action, name, label) =>
 const STYLE = `
   :host { all: initial; }
   .pill {
-    --surface: #fff; --text: #0f1419; --muted: #536471; --border: #e6ecf0; --hover: #f2f5f7;
-    --accent: #1d9bf0; --accent-tint: #e8f5fe; --success: #00a36c; --warning: #b86e00; --danger: #d0283c;
+    --surface: var(--xtoc-bg, rgb(255, 255, 255)); --text: rgb(15, 20, 25); --muted: rgb(83, 100, 113);
+    --border: rgb(239, 243, 244); --hover: rgba(15, 20, 25, 0.05);
+    --accent: var(--xtoc-accent, rgb(29, 155, 240));
+    --accent-tint: color-mix(in srgb, var(--accent) 12%, transparent);
+    --menu-shadow: rgba(101, 119, 134, 0.2) 0 0 15px, rgba(101, 119, 134, 0.15) 0 0 3px 1px;
+    --success: #00ba7c; --warning: #b86e00; --danger: #e0245e;
     position: fixed; left: 50%; bottom: 24px; z-index: 2147483646; transform: translateX(-50%);
     display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 6px 0 16px;
     border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text);
-    box-shadow: 0 8px 28px rgb(15 20 25 / 0.18);
-    font: 600 14px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font: 600 14px/1 var(--xtoc-font, TwitterChirp, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif);
     animation: rise 0.2s ease-out;
   }
   .pill[data-phase='idle'] { padding-left: 4px; }
@@ -59,7 +63,7 @@ const STYLE = `
   .more summary { list-style: none; cursor: pointer; }
   .more summary::-webkit-details-marker { display: none; }
   .more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .menu { position: absolute; bottom: calc(100% + 8px); right: 0; width: min(260px, calc(100vw - 48px)); box-sizing: border-box; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 28px rgb(15 20 25 / 0.18); }
+  .menu { position: absolute; bottom: calc(100% + 8px); right: 0; width: min(260px, calc(100vw - 48px)); box-sizing: border-box; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--menu-shadow); }
   .menu button { display: block; width: 100%; padding: 10px; border-radius: 8px; text-align: left; background: none; color: var(--text); }
   .menu button:hover { background: var(--hover); }
   .menu small { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.4; }
@@ -73,8 +77,12 @@ const STYLE = `
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes slide { from { background-position: -40% 0; } to { background-position: 140% 0; } }
   @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } }
-  @media (prefers-color-scheme: dark) {
-    .pill { --surface: #15202b; --text: #f7f9f9; --muted: #8b98a5; --border: #2f3b47; --hover: #1c2834; --accent-tint: #1b3448; --success: #2fc48d; --warning: #f0a830; --danger: #ff6c7b; box-shadow: 0 8px 28px rgb(0 0 0 / 0.5); }
+  :host([data-theme='dark']) .pill {
+    --surface: var(--xtoc-bg, rgb(0, 0, 0)); --text: rgb(231, 233, 234); --muted: rgb(113, 118, 123);
+    --border: rgb(47, 51, 54); --hover: rgba(231, 233, 234, 0.08);
+    --accent-tint: color-mix(in srgb, var(--accent) 18%, transparent);
+    --menu-shadow: rgba(255, 255, 255, 0.2) 0 0 15px, rgba(255, 255, 255, 0.15) 0 0 3px 1px;
+    --success: #00ba7c; --warning: #f0a830; --danger: #f4212e;
   }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
   @media (max-width: 640px) {
@@ -378,9 +386,20 @@ export function initBookmarkImport() {
   const onOutsidePointer = (event) => closeMenuOutside(pill, event);
   document.addEventListener('pointerdown', onOutsidePointer, true);
 
+  let accentSampled = false;
+  function applyTheme() {
+    if (!host.dataset) return;
+    const { theme, background } = readPageThemeName();
+    if (host.dataset.theme === theme && host.dataset.background === background && accentSampled) return;
+    const sampled = applyPageTheme(host, samplePageTheme());
+    host.dataset.background = sampled.background;
+    accentSampled = sampled.accentSampled;
+  }
+
   // Show only on the Bookmarks page; leaving it stops an import and resets a dismissal.
   function refresh() {
     if (isBookmarksRoute(location.pathname)) {
+      applyTheme();
       if (!dismissed && !host.isConnected) document.body.append(host);
       return;
     }

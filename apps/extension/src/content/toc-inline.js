@@ -2,14 +2,14 @@
 // right column on article pages, or a card beside the Focus mode column.
 import { areTocEntriesEqual } from './navigation-utils.js';
 import { areHighlightCountsEqual } from './reading-map-utils.js';
-import { INLINE_TOC_STYLES } from './toc-inline-styles.js';
+import { applyPageTheme, readPageThemeName, samplePageTheme } from './page-theme.js';
+import { INLINE_TOC_STYLES } from './toc-styles.js';
 import {
+  MIN_SECTIONS,
   chooseTocPlacement,
   countSections,
   gutterCardGeometry,
-  isFocusRoute,
-  pickAccentColor,
-  pickTocTheme
+  isFocusRoute
 } from './toc-placement.js';
 import {
   TocTracker,
@@ -22,11 +22,6 @@ export const INLINE_TOC_ID = 'xtoc-inline-toc';
 
 const SIDEBAR_SELECTOR = '[data-testid="sidebarColumn"]';
 const FOCUS_COLUMN_SELECTOR = '[data-testid="twitterArticleReadView"]';
-const ACCENT_SOURCES = `${SIDEBAR_SELECTOR} a span, ${FOCUS_COLUMN_SELECTOR} a`;
-// X sets its font on text elements, not on <body>, so it is not inherited.
-const FONT_SOURCES = `${SIDEBAR_SELECTOR} h2 span, ${SIDEBAR_SELECTOR} span, ${FOCUS_COLUMN_SELECTOR} span`;
-const FALLBACK_FONT =
-  'TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 const SEARCH_BAR_HEIGHT = 53; // X's fixed search bar, the sticky offset fallback
 // Measured on x.com: the spacer below the search bar already leaves 12px above
 // the first module, and modules have a 16px bottom margin and no top margin.
@@ -56,21 +51,23 @@ function findSidebarList() {
   return null;
 }
 
-const isFixed = (element) => getComputedStyle(element).position === 'fixed';
-
-// The first module after the search bar and its spacer.
-function findFirstModule(list) {
-  return (
-    [...list.children].find(
-      (child) => child.id !== INLINE_TOC_ID && !isFixed(child) && child.textContent.trim()
-    ) || null
-  );
-}
-
-function stickyTop(list) {
-  const search = [...list.children].find(isFixed);
+// Single pass over the sidebar list: finds both the fixed search bar and the
+// first non-fixed content module so layout styles are read once.
+function measureSidebarList(list) {
+  let search = null;
+  let anchor = null;
+  for (const child of list.children) {
+    if (child.id === INLINE_TOC_ID) continue;
+    const fixed = getComputedStyle(child).position === 'fixed';
+    if (fixed) {
+      if (!search) search = child;
+    } else if (!anchor && child.textContent.trim()) {
+      anchor = child;
+    }
+    if (search && anchor) break;
+  }
   const bottom = search ? Math.round(search.getBoundingClientRect().bottom) : 0;
-  return bottom > 0 ? bottom : SEARCH_BAR_HEIGHT;
+  return { anchor, top: bottom > 0 ? bottom : SEARCH_BAR_HEIGHT };
 }
 
 function focusGutter() {
@@ -98,6 +95,7 @@ export class InlineToc {
     this.collapsed = false;
     this.hideTimer = null;
     this.accentSampled = false;
+    this.lastLayoutSignature = '';
     this.tracker = new TocTracker({ getHeaders, onChange: (index) => this.highlight(index) });
     this.handleOutsidePointer = (event) => {
       if (!event.composedPath().includes(this.host)) this.closeMenu(false);
@@ -116,14 +114,20 @@ export class InlineToc {
       if (pageKind === 'article') return;
       this.finishHide();
     }
+    const sectionCount = countSections(toc);
+    if (!prefs.autoShow || poppedOut || pageKind !== 'article' || sectionCount < MIN_SECTIONS) {
+      this.unmount();
+      return;
+    }
     const sidebarList = findSidebarList();
-    const gutter = focusGutter();
+    const focusRoute = !sidebarList && isFocusRoute(window.location.href);
+    const gutter = focusRoute ? focusGutter() : null;
     const placement = chooseTocPlacement({
       pageKind,
-      focusRoute: isFocusRoute(window.location.href),
+      focusRoute,
       hasSidebar: Boolean(sidebarList),
       gutter,
-      sectionCount: countSections(toc),
+      sectionCount,
       autoShow: prefs.autoShow,
       poppedOut
     });
@@ -212,38 +216,28 @@ export class InlineToc {
 
   // X's theme and accent are page settings, so read them from the page.
   applyTheme() {
-    const background = getComputedStyle(document.body).backgroundColor;
-    const theme = pickTocTheme({
-      background,
-      colorScheme: getComputedStyle(document.documentElement).colorScheme
-    });
+    const { theme, background } = readPageThemeName();
     const unchanged =
       this.host.dataset.theme === theme && this.host.dataset.background === background;
     if (unchanged && this.accentSampled) return;
-    // Links can render after the module; sample again until some exist.
-    const accentCandidates = [...document.querySelectorAll(ACCENT_SOURCES)]
-      .slice(0, 40)
-      .map((element) => getComputedStyle(element).color);
-    this.accentSampled = accentCandidates.length > 0;
-    const textSample = document.querySelector(FONT_SOURCES);
-    this.host.style.fontFamily = textSample
-      ? getComputedStyle(textSample).fontFamily
-      : FALLBACK_FONT;
-    this.host.dataset.theme = theme;
-    this.host.dataset.background = background;
-    this.host.style.setProperty('--xtoc-bg', background);
-    this.host.style.setProperty('--xtoc-accent', pickAccentColor(accentCandidates));
+    const sampled = applyPageTheme(this.host, samplePageTheme());
+    this.host.dataset.background = sampled.background;
+    this.accentSampled = sampled.accentSampled;
   }
 
   // Sticks below X's search bar; the modules after it slide underneath.
   placeInSidebar(list) {
-    const anchor = findFirstModule(list);
+    const { anchor, top } = measureSidebarList(list);
     if (this.host.parentElement !== list || this.host.nextElementSibling !== anchor) {
       list.insertBefore(this.host, anchor);
     }
-    const top = stickyTop(list);
     // The next module keeps its own top margin; together they make X's gap.
     const anchorMargin = anchor ? Number.parseFloat(getComputedStyle(anchor).marginTop) || 0 : 0;
+    const paddingBottom = Math.max(0, MODULE_GAP - anchorMargin);
+    const listMax = Math.max(MIN_LIST_HEIGHT, window.innerHeight - top - LIST_RESERVE);
+    const signature = `sidebar:${top}:${paddingBottom}:${listMax}`;
+    if (signature === this.lastLayoutSignature) return;
+    this.lastLayoutSignature = signature;
     Object.assign(this.host.style, {
       position: 'sticky',
       top: `${top}px`,
@@ -253,14 +247,18 @@ export class InlineToc {
       // Pulled up over the spacer's inset, so the card sits where X's first
       // module did, at rest and when stuck, with an opaque band above it.
       margin: `-${MODULE_INSET}px 0 0`,
-      padding: `${MODULE_INSET}px 0 ${Math.max(0, MODULE_GAP - anchorMargin)}px`,
+      padding: `${MODULE_INSET}px 0 ${paddingBottom}px`,
       background: 'var(--xtoc-bg)'
     });
-    this.setListMax(window.innerHeight - top - LIST_RESERVE);
+    this.host.style.setProperty('--xtoc-list-max', `${listMax}px`);
   }
 
   placeInGutter(gutter) {
     if (this.host.parentElement !== document.body) document.body.appendChild(this.host);
+    const listMax = Math.max(MIN_LIST_HEIGHT, window.innerHeight - GUTTER_TOP - LIST_RESERVE);
+    const signature = `gutter:${gutter.left}:${gutter.width}:${listMax}`;
+    if (signature === this.lastLayoutSignature) return;
+    this.lastLayoutSignature = signature;
     Object.assign(this.host.style, {
       position: 'fixed',
       top: `${GUTTER_TOP}px`,
@@ -272,11 +270,7 @@ export class InlineToc {
       padding: '0',
       background: 'transparent'
     });
-    this.setListMax(window.innerHeight - GUTTER_TOP - LIST_RESERVE);
-  }
-
-  setListMax(height) {
-    this.host.style.setProperty('--xtoc-list-max', `${Math.max(MIN_LIST_HEIGHT, height)}px`);
+    this.host.style.setProperty('--xtoc-list-max', `${listMax}px`);
   }
 
   startNavigation(index, targetScroll) {
@@ -352,9 +346,7 @@ export class InlineToc {
   showHideNotice() {
     this.callbacks.onHide();
     this.root.querySelector('.head').inert = true;
-    this.showStatus(
-      'Hidden on articles. Turn it back on from the XTOC popup or Library settings.'
-    )?.focus();
+    this.showStatus('Hidden on articles. Turn it back on in XTOC Settings.')?.focus();
     this.hideTimer = setTimeout(() => {
       this.finishHide();
       // Preferences may have changed while the notice was showing.
@@ -374,6 +366,7 @@ export class InlineToc {
     this.tracker.stop();
     this.host?.remove();
     this.placement = 'none';
+    this.lastLayoutSignature = '';
   }
 
   destroy() {
