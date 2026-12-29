@@ -1,7 +1,7 @@
 import { summary } from './analytics/metrics.js';
 import { viewAccount } from './analytics/view-account.js';
 import { contentId, KEYS, readState, writeState, mutate, validId } from './library/model.js';
-import { aiInput, generateSuggestion, listModels, normalizeBaseUrl } from './library/ai.js';
+import { aiInput, generateInterpretation, generateSuggestion, listModels, normalizeBaseUrl } from './library/ai.js';
 import { detectProvider, findProvider, parseModelList } from './library/ai-providers.js';
 import { applySeed, removeSeed, SEED_PATH } from './library/dev-seed.js';
 import { reinjectionTargets } from './reinject.js';
@@ -11,7 +11,6 @@ import { IMPORT_KEY, importStatus, nextCheckpoints, usableCheckpoint, validScope
 import { createAnalyticsService } from './analytics-service.js';
 import { ALARM_NAME } from './analytics/schedule.js';
 import { interpretationInput } from './analytics/insights.js';
-import { generateInterpretation } from './library/ai.js';
 
 const AI_CONFIG_KEY = 'xtocAIConfig'; // session storage: includes the key
 const AI_PREFS_KEY = 'xtocAIPrefs'; // local storage: provider, URL, model, remember flag; never the key

@@ -1,4 +1,4 @@
-import { bookmarkList, cleanText } from './model.js';
+import { cleanBookmark, cleanText, validId } from './model.js';
 import { normalizeClipTags } from './tags.js';
 
 const MAX_INPUT_CHARS = 60000;
@@ -91,31 +91,39 @@ export async function listModels(config, signal, fetcher = fetch) {
 // Only the bookmark's saved text (or its highlights) and the tag vocabulary are sent.
 // Personal notes are never included.
 export function aiInput(state, id) {
-  const bookmark = bookmarkList(state).find((item) => item.id === id);
-  if (!bookmark) throw new Error('This bookmark no longer exists.');
-  const text = bookmark.markdown || bookmark.highlights.map((highlight) => highlight.text).join('\n\n');
+  const raw = validId(id) ? state.bookmarks?.[id] : null;
+  if (!raw || raw.id !== id) throw new Error('This bookmark no longer exists.');
+  const bookmark = cleanBookmark(raw, id);
+  const highlights = Object.values(state.highlights || state.clips || {});
+  const text =
+    bookmark.markdown ||
+    highlights
+      .filter((highlight) => highlight.articleId === id)
+      .map((highlight) => highlight.text)
+      .join('\n\n');
   if (!text.trim()) throw new Error('No saved text yet. Open the post and save it again.');
   if (text.length > MAX_INPUT_CHARS) throw new Error('Text is too long for AI suggestions.');
-  const allTags = [...Object.values(state.bookmarks), ...Object.values(state.highlights)].flatMap(
-    (r) => r.tags || []
-  );
+  const allTags = [...Object.values(state.bookmarks), ...highlights].flatMap((r) => r.tags || []);
   return {
     id,
-    title: bookmark.title,
+    title: state.articles?.[id]?.title || 'Untitled',
     text,
     existingTags: normalizeClipTags(allTags).slice(0, 100),
     updatedAt: bookmark.updatedAt || ''
   };
 }
 
-export function parseSuggestion(raw) {
+function parseJsonOutput(raw) {
   if (typeof raw !== 'string' || raw.length > 30000) throw new Error('Invalid AI output.');
-  let value;
   try {
-    value = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+    return JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ''));
   } catch {
     throw new Error('The model did not return valid JSON.');
   }
+}
+
+export function parseSuggestion(raw) {
+  const value = parseJsonOutput(raw);
   const tagsValid =
     Array.isArray(value?.tags) && value.tags.every((tag) => typeof tag === 'string');
   if (!tagsValid || typeof value.summary !== 'string')
@@ -177,13 +185,7 @@ const MAX_FINDINGS = 4;
 const MAX_ACTIONS = 3;
 
 export function parseInterpretation(raw) {
-  if (typeof raw !== 'string' || raw.length > 30000) throw new Error('Invalid AI output.');
-  let value;
-  try {
-    value = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ''));
-  } catch {
-    throw new Error('The model did not return valid JSON.');
-  }
+  const value = parseJsonOutput(raw);
   const strings = (items, max) =>
     (Array.isArray(items) ? items : [])
       .filter((item) => typeof item === 'string' && item.trim())
