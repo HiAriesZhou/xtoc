@@ -2,11 +2,11 @@
 
 ## Sub-features
 
-Inline contents (X right-column module and Focus mode card), popup TOC, heading jump, pop out/close, collapse, drag position, active section and visibility persistence. Sources: `apps/extension/src/popup/scripts.js`, `src/content/toc-extract.js`, `src/content/toc-inline.js`, `src/content/toc-placement.js`, `src/content/toc-view.js`, `src/content/toc-panel.js`.
+Inline contents (X right-column module and Focus mode card), heading jump, pop out/close, collapse, drag position, active section and visibility persistence. Sources: `apps/extension/src/content/toc-extract.js`, `src/content/toc-inline.js`, `src/content/toc-placement.js`, `src/content/toc-view.js`, `src/content/toc-panel.js`, `src/content/toc-styles.js`, `src/content/page-theme.js`.
 
 ## How to get to it (user POV)
 
-Open a long-form article: the contents module appears in X's right column (or beside the column in Focus mode) without opening XTOC. Use its headings, collapse it, and use its `⋯` menu. From the toolbar popup, choose a heading or pop the contents out; drag the floating panel's header, collapse/expand and close it.
+Open a long-form article: the contents module appears in X's right column (or beside the column in Focus mode) without opening XTOC. Use its headings, collapse it, and use its `⋯` menu to pop the contents out; drag the floating panel's header, resize its width, collapse/expand, and close it.
 
 ## Inline contents fixture
 
@@ -16,7 +16,7 @@ Check through the module's Shadow DOM (`#xtoc-inline-toc`): it sits before the f
 
 ## Driving it with Playwright
 
-Use the fixture launch from the skill. The fixture's `twitterArticleReadView`, `twitter-article-title`, `longformRichTextComponent` and `.longform-header-one` match the extractor. Drive the actual popup associated with the active article: `.toc-link` chooses headings and `#pinBtn` pops the floating panel out or closes it. Then use `#twitter-toc-panel .toc-item`, `.toc-panel-header`, `[aria-label="Collapse table of contents"]`, `[aria-label="Expand table of contents"]`, and `[aria-label="Hide table of contents"]`. Assert heading geometry/scroll change and `[aria-current="location"]`, then read `tocPanelPosition`/`tocPanelVisible` and reload to check persistence. Record before/after screenshots and geometry/storage JSON.
+Use the fixture launch from the skill. The fixture's `twitterArticleReadView`, `twitter-article-title`, `longformRichTextComponent` and `.longform-header-one` match the extractor. Pop the floating panel out from the inline module's `⋯` menu (**Pop out contents**). Inside `#twitter-toc-panel` (open Shadow DOM), drive `.toc-item`, `.toc-panel-header`, `[aria-label="Collapse table of contents"]`, `[aria-label="Expand table of contents"]`, and `[aria-label="Hide table of contents"]`. Assert heading geometry/scroll change and `[aria-current="location"]`, then read `tocPanelPosition`/`tocPanelVisible` and reload to check persistence. Record before/after screenshots and geometry/storage JSON.
 
 ## Real logged-in X
 
@@ -45,4 +45,4 @@ Repeated reloads make X show "Something went wrong"; wait about a minute and ret
 
 ## Gotchas
 
-The clip helper does not automate popup creation. Opening popup HTML in a normal tab changes the active tab; that is not faithful popup proof. If the harness cannot open the actual toolbar popup, report the gap and use an authorized browser capable of that surface. Never pre-seed `tocPanelVisible` or send `togglePanel` directly to claim the pop-out journey passed. Narrow layouts can start collapsed; expand through the UI. A heading name appearing in the TOC is not proof it scrolls correctly.
+The clip helper does not automate popup creation. Opening popup HTML in a normal tab changes the active tab; that is not faithful popup proof. If the harness cannot open the actual toolbar popup, report the gap and use an authorized browser capable of that surface. Never pre-seed `tocPanelVisible` or send `showPanel` directly to claim the pop-out journey passed. Narrow layouts can start collapsed; expand through the UI. A heading name appearing in the TOC is not proof it scrolls correctly.
