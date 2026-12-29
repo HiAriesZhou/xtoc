@@ -36,6 +36,6 @@ export function classifyXPage(url, hasLongformMarkers) {
     return 'other';
   }
   if (/^\/[^/]+\/article\/\d+/.test(pathname)) return 'article';
-  if (!/^\/(?:[^/]+|i\/web)\/status\/\d+/.test(pathname)) return 'other';
+  if (!/^\/(?:[^/]+|i\/web)\/status(?:es)?\/\d+/.test(pathname)) return 'other';
   return hasLongformMarkers ? 'article' : 'post';
 }

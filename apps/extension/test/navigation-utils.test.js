@@ -31,6 +31,7 @@ test('page classification only treats status and article routes as saveable cont
   assert.equal(classifyXPage('https://x.com/example', false), 'other');
   assert.equal(classifyXPage('https://x.com/example/status/123', false), 'post');
   assert.equal(classifyXPage('https://x.com/example/status/123', true), 'article');
+  assert.equal(classifyXPage('https://x.com/example/statuses/123', false), 'post');
   assert.equal(classifyXPage('https://twitter.com/i/article/456', false), 'article');
   assert.equal(classifyXPage('not a url', true), 'other');
 });
