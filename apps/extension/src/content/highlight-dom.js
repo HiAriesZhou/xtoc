@@ -1,0 +1,188 @@
+// DOM text-node, offset, and <mark> wrapping helpers for in-page highlights.
+import { findArticleContainer } from './page-utils.js';
+import { trimSelectionOffsets } from './highlight-utils.js';
+
+export const BUTTON_ID = 'xtoc-highlight-button';
+export const POPOVER_ID = 'xtoc-highlight-popover';
+export const JUMP_NOTICE_ID = 'xtoc-jump-notice';
+export const HIGHLIGHT_CLASS = 'xtoc-highlight';
+export const TARGET_CLASS = 'xtoc-highlight-target';
+
+const CONTEXT_LENGTH = 80;
+const ROOT_SELECTORS = [
+  ['longform', '[data-testid="longformRichTextComponent"]'],
+  ['tweet', '[data-testid="tweetText"]'],
+  ['read-view', '[data-testid="twitterArticleReadView"]']
+];
+const IGNORED_ANCESTORS = `#${BUTTON_ID}, #${POPOVER_ID}, #${JUMP_NOTICE_ID}, #twitter-toc-panel, #xtoc-inline-toc`;
+
+export function rootForSelection(article, range) {
+  const commonAncestor =
+    range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+      ? range.commonAncestorContainer
+      : range.commonAncestorContainer.parentElement;
+  for (const [key, selector] of ROOT_SELECTORS) {
+    const candidate = article?.matches?.(selector) ? article : article?.querySelector?.(selector);
+    if (candidate?.contains(commonAncestor)) return { key, element: candidate };
+  }
+  return article ? { key: 'article', element: article } : null;
+}
+
+export function rootForKey(article, key) {
+  if (key === 'article') return article;
+  const selector = ROOT_SELECTORS.find(([name]) => name === key)?.[1];
+  const candidate = selector && (article?.matches?.(selector) ? article : article?.querySelector?.(selector));
+  return candidate || article;
+}
+
+export function findArticleContainerForElement(element) {
+  const parentElement = element.nodeType === Node.ELEMENT_NODE ? element : element.parentElement;
+  return (
+    parentElement?.closest?.('article') ||
+    parentElement?.closest?.('[data-testid="twitterArticleReadView"]') ||
+    findArticleContainer()
+  );
+}
+
+function isTextNodeUsable(node) {
+  const parent = node.parentElement;
+  if (!parent || !node.nodeValue) return false;
+  if (parent.closest(IGNORED_ANCESTORS)) return false;
+  return !['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(parent.tagName);
+}
+
+export function textNodes(root) {
+  if (!root) return [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  let node = walker.nextNode();
+  while (node) {
+    if (isTextNodeUsable(node)) nodes.push(node);
+    node = walker.nextNode();
+  }
+  return nodes;
+}
+
+export function rootText(root, nodes = textNodes(root)) {
+  return nodes.map((node) => node.nodeValue).join('');
+}
+
+export function rangeOffset(root, container, offset, nodes = textNodes(root)) {
+  if (container.nodeType === Node.TEXT_NODE) {
+    let total = 0;
+    for (const node of nodes) {
+      if (node === container) return total + offset;
+      total += node.nodeValue.length;
+    }
+  }
+  const boundary = document.createRange();
+  boundary.setStart(container, offset);
+  boundary.collapse(true);
+  const nodeRange = document.createRange();
+  let total = 0;
+  for (const node of nodes) {
+    if (node === container) return total + offset;
+    nodeRange.selectNodeContents(node);
+    if (nodeRange.compareBoundaryPoints(Range.END_TO_START, boundary) <= 0) {
+      total += node.nodeValue.length;
+    } else {
+      break;
+    }
+  }
+  return total;
+}
+
+export function rangeData(root, range, nodes = textNodes(root)) {
+  const source = rootText(root, nodes);
+  const rawStart = rangeOffset(root, range.startContainer, range.startOffset, nodes);
+  const rawEnd = rangeOffset(root, range.endContainer, range.endOffset, nodes);
+  return trimSelectionOffsets(source, rawStart, rawEnd, CONTEXT_LENGTH);
+}
+
+export function buildNodeSpans(nodes) {
+  const spans = [];
+  let cursor = 0;
+  for (const node of nodes) {
+    const length = node.nodeValue.length;
+    spans.push({ node, start: cursor, end: cursor + length });
+    cursor += length;
+  }
+  return spans;
+}
+
+export function wrapRangeInSpans(spans, startOffset, endOffset, id, theme) {
+  const segments = [];
+  for (const span of spans) {
+    if (span.end <= startOffset) continue;
+    if (span.start >= endOffset) break;
+    if (span.node.parentElement?.closest?.(`mark.${HIGHLIGHT_CLASS}`)) continue;
+    const start = Math.max(0, startOffset - span.start);
+    const end = Math.min(span.node.nodeValue.length, endOffset - span.start);
+    if (start < end) segments.push({ node: span.node, start, end });
+  }
+  if (!segments.length) return false;
+  for (const segment of segments.reverse()) {
+    const range = document.createRange();
+    range.setStart(segment.node, segment.start);
+    range.setEnd(segment.node, segment.end);
+    const mark = document.createElement('mark');
+    mark.className = HIGHLIGHT_CLASS;
+    mark.dataset.theme = theme;
+    mark.dataset.xtocHighlightId = id;
+    mark.setAttribute('role', 'button');
+    mark.tabIndex = 0;
+    mark.title = 'Click to add tags, note, or remove';
+    range.surroundContents(mark);
+  }
+  return true;
+}
+
+export function unwrapMarks(marks) {
+  const parents = new Set();
+  marks.forEach((mark) => {
+    if (mark.parentNode) parents.add(mark.parentNode);
+    mark.replaceWith(...mark.childNodes);
+  });
+  parents.forEach((parent) => parent.normalize());
+}
+
+export function removeHighlightMarks() {
+  unwrapMarks(Array.from(document.querySelectorAll(`mark.${HIGHLIGHT_CLASS}`)));
+}
+
+export function findMarksById(id) {
+  if (!id) return [];
+  const escaped =
+    typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+      ? CSS.escape(id)
+      : String(id).replace(/["\\]/g, '\\$&');
+  return Array.from(
+    document.querySelectorAll(`mark.${HIGHLIGHT_CLASS}[data-xtoc-highlight-id="${escaped}"]`)
+  );
+}
+
+export function removeMarksById(id) {
+  unwrapMarks(findMarksById(id));
+}
+
+export function getRenderedHighlightIds() {
+  return Array.from(
+    document.querySelectorAll(`mark.${HIGHLIGHT_CLASS}`),
+    (el) => el.dataset.xtocHighlightId
+  ).filter(Boolean);
+}
+
+export function getHighlightMarkTops() {
+  const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+  const seen = new Set();
+  const tops = [];
+  document.querySelectorAll(`mark.${HIGHLIGHT_CLASS}`).forEach((mark) => {
+    const id = mark.dataset.xtocHighlightId;
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    const rect = mark.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return;
+    tops.push(Math.round(rect.top + scrollTop));
+  });
+  return tops;
+}

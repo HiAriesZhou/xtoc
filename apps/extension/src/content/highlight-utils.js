@@ -114,3 +114,90 @@ export function planHighlightWraps(source, highlights) {
   }
   return nonOverlapping.sort((a, b) => b.start - a.start);
 }
+
+// Fast 32-bit FNV-1a hash paired with string length so signatures avoid
+// retaining full article text in memory.
+export function hashString(value) {
+  const str = String(value || '');
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `${str.length}:${(hash >>> 0).toString(36)}`;
+}
+
+export function buildHighlightSignature({
+  articleId = '',
+  theme = 'light',
+  source = '',
+  highlights = []
+} = {}) {
+  const items = Array.from(highlights || [])
+    .sort((a, b) => String(a?.id || '').localeCompare(String(b?.id || '')))
+    .map((highlight) => `${highlight.id}:${highlight.startOffset}:${highlight.endOffset}:${highlight.text}`)
+    .join('|');
+  return `${articleId}:${theme}:${hashString(source)}:${items}`;
+}
+
+export function trimSelectionOffsets(source, rawStart, rawEnd, contextLength = 80) {
+  const textSource = String(source || '');
+  const clampedStart = Math.max(0, Math.min(rawStart, textSource.length));
+  const clampedEnd = Math.max(clampedStart, Math.min(rawEnd, textSource.length));
+  const rawText = textSource.slice(clampedStart, clampedEnd);
+  const leading = rawText.match(/^\s*/)?.[0].length || 0;
+  const trailing = rawText.match(/\s*$/)?.[0].length || 0;
+  const startOffset = clampedStart + leading;
+  const endOffset = Math.max(startOffset, clampedEnd - trailing);
+  const text = rawText.trim();
+  return {
+    text,
+    startOffset,
+    endOffset,
+    contextBefore: textSource.slice(Math.max(0, startOffset - contextLength), startOffset).trim(),
+    contextAfter: textSource.slice(endOffset, endOffset + contextLength).trim()
+  };
+}
+
+export function computeSelectionButtonPosition(
+  selectionRect,
+  buttonSize,
+  viewport,
+  { margin = 8, gap = 8 } = {}
+) {
+  const top =
+    selectionRect.top > buttonSize.height + gap
+      ? selectionRect.top - buttonSize.height - gap
+      : selectionRect.bottom + gap;
+  const left = selectionRect.right - buttonSize.width;
+  const maxTop = Math.max(margin, viewport.height - buttonSize.height - margin);
+  const maxLeft = Math.max(margin, viewport.width - buttonSize.width - margin);
+  return {
+    top: Math.round(Math.max(margin, Math.min(top, maxTop))),
+    left: Math.round(Math.max(margin, Math.min(left, maxLeft)))
+  };
+}
+
+export function computePopoverPosition(
+  anchorRect,
+  popoverSize,
+  viewport,
+  { margin = 12, gap = 8 } = {}
+) {
+  let top = anchorRect.bottom + gap;
+  if (
+    top + popoverSize.height > viewport.height - margin &&
+    anchorRect.top - gap - popoverSize.height >= margin
+  ) {
+    top = anchorRect.top - gap - popoverSize.height;
+  }
+  const maxTop = Math.max(margin, viewport.height - popoverSize.height - margin);
+  top = Math.max(margin, Math.min(top, maxTop));
+  let left = anchorRect.left + anchorRect.width / 2 - popoverSize.width / 2;
+  const maxLeft = Math.max(margin, viewport.width - popoverSize.width - margin);
+  left = Math.max(margin, Math.min(left, maxLeft));
+  return {
+    top: Math.round(top),
+    left: Math.round(left)
+  };
+}

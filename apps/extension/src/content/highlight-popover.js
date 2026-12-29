@@ -1,0 +1,308 @@
+// Anchored highlight editor popover and jump-notice banner on X pages.
+import { splitClipTagInput } from '../library/tags.js';
+import { isExtensionContextAvailable } from './page-utils.js';
+import { applyPageTheme } from './page-theme.js';
+import { computePopoverPosition } from './highlight-utils.js';
+import { JUMP_NOTICE_ID, POPOVER_ID, findMarksById } from './highlight-dom.js';
+
+export function createHighlightPopoverController({
+  getHighlight,
+  getArticleId,
+  onUpdated,
+  onDelete
+}) {
+  let popover = null;
+  let jumpNotice = null;
+  let activeId = '';
+  let activeUpdatedAt = '';
+  let cachedAnchor = null;
+  let triggerElement = null;
+  let saveCloseTimer = null;
+  let positionRaf = 0;
+  let jumpNoticeTimer = null;
+
+  function setStatus(text = '', tone = 'muted') {
+    const status = popover?.querySelector('.hl-pop-status');
+    if (!status) return;
+    status.textContent = text;
+    status.dataset.tone = tone;
+  }
+
+  function setBusy(busy) {
+    if (!popover) return;
+    popover.querySelectorAll('button, input, textarea').forEach((control) => {
+      control.disabled = busy;
+    });
+  }
+
+  function positionPopover(pop, anchorRect) {
+    const rect = pop.getBoundingClientRect();
+    const { top, left } = computePopoverPosition(
+      anchorRect,
+      { width: rect.width, height: rect.height },
+      { width: window.innerWidth, height: window.innerHeight }
+    );
+    pop.style.top = `${top}px`;
+    pop.style.left = `${left}px`;
+  }
+
+  function scheduleReposition() {
+    if (!activeId || !popover || popover.style.display !== 'block') return;
+    if (positionRaf) cancelAnimationFrame(positionRaf);
+    positionRaf = requestAnimationFrame(() => {
+      positionRaf = 0;
+      if (!activeId || !popover || popover.style.display !== 'block') return;
+      const anchor = cachedAnchor?.isConnected ? cachedAnchor : findMarksById(activeId)[0];
+      cachedAnchor = anchor || null;
+      if (!anchor) return;
+      positionPopover(popover, anchor.getBoundingClientRect());
+    });
+  }
+
+  function close({ restoreFocus = false } = {}) {
+    clearTimeout(saveCloseTimer);
+    saveCloseTimer = null;
+    if (positionRaf) {
+      cancelAnimationFrame(positionRaf);
+      positionRaf = 0;
+    }
+    const restoreTarget = restoreFocus ? triggerElement : null;
+    activeId = '';
+    activeUpdatedAt = '';
+    cachedAnchor = null;
+    triggerElement = null;
+    if (popover) {
+      popover.style.display = 'none';
+      setStatus('');
+    }
+    if (restoreTarget?.isConnected) {
+      restoreTarget.focus();
+    }
+  }
+
+  async function save() {
+    const id = activeId;
+    const current = getHighlight(id);
+    if (!id || !current || !popover) return;
+    if (!isExtensionContextAvailable()) {
+      setStatus('Reload page to reconnect.', 'error');
+      return;
+    }
+    const tagsInput = popover.querySelector('input[name="tags"]');
+    const noteInput = popover.querySelector('textarea[name="note"]');
+    setBusy(true);
+    setStatus('Saving…');
+    try {
+      const response = await chrome.runtime.sendMessage({
+        action: 'highlights:edit',
+        payload: {
+          id,
+          articleId: current.articleId || getArticleId(),
+          expectedUpdatedAt: activeUpdatedAt,
+          tags: splitClipTagInput(tagsInput.value),
+          note: noteInput.value
+        }
+      });
+      if (!response?.ok) throw new Error(response?.error || 'Could not save highlight.');
+      if (response.data?.highlight) {
+        onUpdated(id, response.data.highlight);
+        activeUpdatedAt = response.data.highlight.updatedAt || '';
+      }
+      setBusy(false);
+      setStatus('Saved');
+      clearTimeout(saveCloseTimer);
+      saveCloseTimer = setTimeout(() => {
+        saveCloseTimer = null;
+        if (activeId === id) {
+          close({ restoreFocus: Boolean(popover?.contains(document.activeElement)) });
+        }
+      }, 500);
+    } catch (error) {
+      setBusy(false);
+      setStatus(error.message || 'Could not save.', 'error');
+    }
+  }
+
+  async function handleDelete() {
+    const id = activeId;
+    if (!id || !popover) return;
+    if (!isExtensionContextAvailable()) {
+      setStatus('Reload page to reconnect.', 'error');
+      return;
+    }
+    const current = getHighlight(id);
+    await onDelete(id, current?.articleId || getArticleId());
+  }
+
+  function ensurePopover() {
+    if (popover) return popover;
+    const pop = document.createElement('div');
+    pop.id = POPOVER_ID;
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'Edit highlight');
+    applyPageTheme(pop);
+
+    const head = document.createElement('div');
+    head.className = 'hl-pop-head';
+    const title = document.createElement('span');
+    title.className = 'hl-pop-title';
+    title.textContent = 'Highlight';
+    const status = document.createElement('span');
+    status.className = 'hl-pop-status';
+    status.setAttribute('aria-live', 'polite');
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'hl-pop-close';
+    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => close({ restoreFocus: true }));
+    head.append(title, status, closeBtn);
+
+    const form = document.createElement('form');
+    form.className = 'hl-pop-form';
+
+    const body = document.createElement('div');
+    body.className = 'hl-pop-body';
+    const quote = document.createElement('p');
+    quote.className = 'hl-pop-quote';
+
+    const tagsField = document.createElement('label');
+    tagsField.className = 'hl-pop-field';
+    const tagsLabel = document.createElement('span');
+    tagsLabel.textContent = 'Tags';
+    const tagsInput = document.createElement('input');
+    tagsInput.className = 'hl-pop-input';
+    tagsInput.type = 'text';
+    tagsInput.name = 'tags';
+    tagsInput.placeholder = 'Separate with commas';
+    tagsField.append(tagsLabel, tagsInput);
+
+    const noteField = document.createElement('label');
+    noteField.className = 'hl-pop-field';
+    const noteLabel = document.createElement('span');
+    noteLabel.textContent = 'Note';
+    const noteInput = document.createElement('textarea');
+    noteInput.className = 'hl-pop-input';
+    noteInput.name = 'note';
+    noteInput.rows = 3;
+    noteInput.placeholder = 'Add a quick note…';
+    noteField.append(noteLabel, noteInput);
+
+    body.append(quote, tagsField, noteField);
+
+    const foot = document.createElement('div');
+    foot.className = 'hl-pop-foot';
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'hl-pop-btn danger';
+    deleteBtn.dataset.action = 'delete';
+    deleteBtn.textContent = 'Delete';
+    deleteBtn.addEventListener('click', handleDelete);
+
+    const actions = document.createElement('div');
+    actions.className = 'hl-pop-actions';
+    const libraryBtn = document.createElement('button');
+    libraryBtn.type = 'button';
+    libraryBtn.className = 'hl-pop-btn';
+    libraryBtn.textContent = 'Library';
+    libraryBtn.addEventListener('click', () => {
+      if (!isExtensionContextAvailable()) {
+        setStatus('Reload page to reconnect.', 'error');
+        return;
+      }
+      chrome.runtime.sendMessage({ action: 'openHighlights' }).catch(() => {});
+    });
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'submit';
+    saveBtn.className = 'hl-pop-btn primary';
+    saveBtn.textContent = 'Save';
+
+    actions.append(libraryBtn, saveBtn);
+    foot.append(deleteBtn, actions);
+
+    form.append(body, foot);
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      save();
+    });
+    form.addEventListener('keydown', (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        event.preventDefault();
+        save();
+      }
+    });
+
+    pop.append(head, form);
+    document.body.appendChild(pop);
+    popover = pop;
+    return pop;
+  }
+
+  function open(highlight, anchorElement) {
+    if (!highlight || !anchorElement) return;
+    clearTimeout(saveCloseTimer);
+    saveCloseTimer = null;
+    const pop = ensurePopover();
+    activeId = highlight.id;
+    activeUpdatedAt = highlight.updatedAt || '';
+    cachedAnchor = anchorElement;
+    triggerElement = anchorElement;
+    setBusy(false);
+    setStatus('');
+    applyPageTheme(pop);
+    pop.querySelector('.hl-pop-quote').textContent = highlight.text || '';
+    pop.querySelector('input[name="tags"]').value = (highlight.tags || []).join(', ');
+    pop.querySelector('textarea[name="note"]').value = highlight.note || '';
+    pop.style.display = 'block';
+    positionPopover(pop, anchorElement.getBoundingClientRect());
+    pop.querySelector('textarea[name="note"]').focus();
+  }
+
+  function hideJumpNotice() {
+    clearTimeout(jumpNoticeTimer);
+    jumpNoticeTimer = null;
+    if (jumpNotice) {
+      jumpNotice.remove();
+      jumpNotice = null;
+    }
+  }
+
+  function showJumpNotice(message) {
+    hideJumpNotice();
+    const el = document.createElement('div');
+    el.id = JUMP_NOTICE_ID;
+    applyPageTheme(el);
+    el.setAttribute('role', 'status');
+    const text = document.createElement('span');
+    text.textContent = message;
+    const dismiss = document.createElement('button');
+    dismiss.type = 'button';
+    dismiss.textContent = 'Dismiss';
+    dismiss.addEventListener('click', hideJumpNotice);
+    el.append(text, dismiss);
+    document.body.appendChild(el);
+    jumpNotice = el;
+    jumpNoticeTimer = setTimeout(hideJumpNotice, 6000);
+  }
+
+  function destroy() {
+    close();
+    hideJumpNotice();
+    popover?.remove();
+    popover = null;
+  }
+
+  return {
+    open,
+    close,
+    scheduleReposition,
+    showJumpNotice,
+    hideJumpNotice,
+    destroy,
+    getActiveId: () => activeId,
+    isOpen: () => Boolean(activeId && popover?.style.display === 'block'),
+    isJumpNoticeOpen: () => Boolean(jumpNotice),
+    containsNode: (node) => Boolean(popover && node instanceof Node && popover.contains(node))
+  };
+}
