@@ -1,3 +1,65 @@
+/* Shared X Default / Lights out tokens for in-page highlight overlays. */
+#xtoc-highlight-button,
+#xtoc-highlight-popover,
+#xtoc-jump-notice {
+  --hl-bg: #ffffff;
+  --hl-surface: #f7f9f9;
+  --hl-border: rgb(239, 243, 244);
+  --hl-input-border: rgb(207, 217, 222);
+  --hl-text: rgb(15, 20, 25);
+  --hl-muted: rgb(83, 100, 113);
+  --hl-hover: rgba(15, 20, 25, 0.05);
+  --hl-accent: var(--xtoc-accent, rgb(29, 155, 240));
+  --hl-font: var(
+    --xtoc-font,
+    TwitterChirp,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif
+  );
+  --hl-danger: rgb(224, 36, 94);
+  --hl-danger-bg: rgba(224, 36, 94, 0.1);
+  --hl-pill-bg: rgb(15, 20, 25);
+  --hl-pill-hover: rgb(39, 44, 48);
+  --hl-pill-text: #ffffff;
+  --hl-pill-border: rgb(207, 217, 222);
+  --hl-saved-bg: rgb(0, 186, 124);
+  --hl-saved-hover: rgb(0, 162, 108);
+  --hl-status-bg: rgb(83, 100, 113);
+  --hl-on-status: #ffffff;
+  --hl-notice-bg: rgb(15, 20, 25);
+  --hl-notice-text: #ffffff;
+  --hl-notice-border: rgb(207, 217, 222);
+  --hl-notice-btn-bg: rgba(255, 255, 255, 0.14);
+  --hl-shadow: rgba(101, 119, 134, 0.2) 0 0 15px, rgba(101, 119, 134, 0.15) 0 0 3px 1px;
+}
+
+#xtoc-highlight-button[data-theme="dark"],
+#xtoc-highlight-popover[data-theme="dark"],
+#xtoc-jump-notice[data-theme="dark"] {
+  --hl-bg: #000000;
+  --hl-surface: rgb(22, 24, 28);
+  --hl-border: rgb(47, 51, 54);
+  --hl-input-border: rgb(62, 65, 68);
+  --hl-text: rgb(231, 233, 234);
+  --hl-muted: rgb(113, 118, 123);
+  --hl-hover: rgba(231, 233, 234, 0.08);
+  --hl-danger: rgb(244, 33, 46);
+  --hl-danger-bg: rgba(244, 33, 46, 0.14);
+  --hl-pill-bg: rgb(231, 233, 234);
+  --hl-pill-hover: rgb(215, 219, 220);
+  --hl-pill-text: rgb(15, 20, 25);
+  --hl-pill-border: rgb(83, 100, 113);
+  --hl-notice-bg: rgb(22, 24, 28);
+  --hl-notice-text: rgb(231, 233, 234);
+  --hl-notice-border: rgb(47, 51, 54);
+  --hl-shadow: rgba(255, 255, 255, 0.2) 0 0 15px, rgba(255, 255, 255, 0.15) 0 0 3px 1px;
+}
+
 #xtoc-highlight-button {
   position: fixed;
   z-index: 1000000;
@@ -8,11 +70,11 @@
   width: 176px;
   height: 32px;
   padding: 0 12px;
-  border: 1px solid rgb(207, 217, 222);
+  border: 1px solid var(--hl-pill-border);
   border-radius: 9999px;
-  background: rgb(15, 20, 25);
-  color: rgb(255, 255, 255);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: var(--hl-pill-bg);
+  color: var(--hl-pill-text);
+  font-family: var(--hl-font);
   font-size: 13px;
   font-weight: 700;
   line-height: 1;
@@ -21,18 +83,8 @@
   white-space: nowrap;
 }
 
-#xtoc-highlight-button[data-theme="dark"] {
-  border-color: rgb(83, 100, 113);
-  background: rgb(231, 233, 234);
-  color: rgb(15, 20, 25);
-}
-
-#xtoc-highlight-button:hover {
-  background: rgb(39, 44, 48);
-}
-
-#xtoc-highlight-button[data-theme="dark"]:hover {
-  background: rgb(215, 219, 220);
+#xtoc-highlight-button:hover:not(:disabled) {
+  background: var(--hl-pill-hover);
 }
 
 #xtoc-highlight-button:disabled {
@@ -40,35 +92,36 @@
 }
 
 #xtoc-highlight-button:focus-visible {
-  outline: 2px solid rgb(29, 155, 240);
+  outline: 2px solid var(--hl-accent);
   outline-offset: 2px;
 }
 
 #xtoc-highlight-button[data-state="saved"] {
   border-color: transparent;
-  background: rgb(0, 186, 124);
-  color: rgb(255, 255, 255);
+  background: var(--hl-saved-bg);
+  color: var(--hl-on-status);
 }
 
-#xtoc-highlight-button[data-state="saved"]:hover {
-  background: rgb(0, 162, 108);
+#xtoc-highlight-button[data-state="saved"]:hover:not(:disabled) {
+  background: var(--hl-saved-hover);
 }
 
 #xtoc-highlight-button[data-state="duplicate"],
 #xtoc-highlight-button[data-state="error"] {
   border-color: transparent;
-  background: rgb(83, 100, 113);
-  color: rgb(255, 255, 255);
-}
-
-#xtoc-highlight-button[data-state="duplicate"]:hover {
-  background: rgb(69, 84, 96);
+  background: var(--hl-status-bg);
+  color: var(--hl-on-status);
 }
 
 mark.xtoc-highlight {
+  --hl-mark-bg: rgba(255, 212, 0, 0.45);
+  --hl-mark-hover: rgba(255, 212, 0, 0.65);
+  --hl-mark-target-bg: rgba(255, 212, 0, 0.8);
+  --hl-mark-target-ring: rgba(217, 155, 0, 0.65);
+  --hl-accent: var(--xtoc-accent, rgb(29, 155, 240));
   padding: 0;
   border-radius: 0.12em;
-  background: rgba(255, 212, 0, 0.45);
+  background: var(--hl-mark-bg);
   color: inherit;
   cursor: pointer;
   box-decoration-break: clone;
@@ -76,40 +129,28 @@ mark.xtoc-highlight {
   transition: background-color 0.14s ease, box-shadow 0.18s ease;
 }
 
-mark.xtoc-highlight:hover {
-  background: rgba(255, 212, 0, 0.65);
-}
-
 mark.xtoc-highlight[data-theme="dark"] {
-  background: rgba(255, 212, 0, 0.32);
+  --hl-mark-bg: rgba(255, 212, 0, 0.32);
+  --hl-mark-hover: rgba(255, 212, 0, 0.48);
+  --hl-mark-target-bg: rgba(255, 212, 0, 0.58);
+  --hl-mark-target-ring: rgba(255, 212, 0, 0.7);
 }
 
-mark.xtoc-highlight[data-theme="dark"]:hover {
-  background: rgba(255, 212, 0, 0.48);
+mark.xtoc-highlight:hover {
+  background: var(--hl-mark-hover);
+}
+
+mark.xtoc-highlight:focus-visible {
+  outline: 2px solid var(--hl-accent);
+  outline-offset: 2px;
 }
 
 mark.xtoc-highlight.xtoc-highlight-target {
-  background: rgba(255, 212, 0, 0.8);
-  box-shadow: 0 0 0 2px rgba(217, 155, 0, 0.65);
-}
-
-mark.xtoc-highlight[data-theme="dark"].xtoc-highlight-target {
-  background: rgba(255, 212, 0, 0.58);
-  box-shadow: 0 0 0 2px rgba(255, 212, 0, 0.7);
+  background: var(--hl-mark-target-bg);
+  box-shadow: 0 0 0 2px var(--hl-mark-target-ring);
 }
 
 #xtoc-highlight-popover {
-  --hl-bg: #ffffff;
-  --hl-surface: #f7f9f9;
-  --hl-border: rgb(239, 243, 244);
-  --hl-input-border: rgb(207, 217, 222);
-  --hl-text: rgb(15, 20, 25);
-  --hl-muted: rgb(83, 100, 113);
-  --hl-hover: rgba(15, 20, 25, 0.05);
-  --hl-accent: rgb(29, 155, 240);
-  --hl-danger: rgb(224, 36, 94);
-  --hl-danger-bg: rgba(224, 36, 94, 0.1);
-  --hl-shadow: rgba(101, 119, 134, 0.2) 0 0 15px, rgba(101, 119, 134, 0.15) 0 0 3px 1px;
   position: fixed;
   z-index: 1000001;
   display: none;
@@ -121,29 +162,20 @@ mark.xtoc-highlight[data-theme="dark"].xtoc-highlight-target {
   background: var(--hl-bg);
   color: var(--hl-text);
   box-shadow: var(--hl-shadow);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--hl-font);
   font-size: 13px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
-}
-
-#xtoc-highlight-popover[data-theme="dark"] {
-  --hl-bg: #000000;
-  --hl-surface: rgb(22, 24, 28);
-  --hl-border: rgb(47, 51, 54);
-  --hl-input-border: rgb(62, 65, 68);
-  --hl-text: rgb(231, 233, 234);
-  --hl-muted: rgb(113, 118, 123);
-  --hl-hover: rgba(231, 233, 234, 0.08);
-  --hl-danger: rgb(244, 33, 46);
-  --hl-danger-bg: rgba(244, 33, 46, 0.14);
-  --hl-shadow: rgba(255, 255, 255, 0.2) 0 0 15px, rgba(255, 255, 255, 0.15) 0 0 3px 1px;
 }
 
 #xtoc-highlight-popover *,
 #xtoc-highlight-popover *::before,
 #xtoc-highlight-popover *::after {
   box-sizing: border-box;
+}
+
+#xtoc-highlight-popover .hl-pop-form {
+  margin: 0;
 }
 
 #xtoc-highlight-popover .hl-pop-head {
@@ -283,7 +315,8 @@ mark.xtoc-highlight[data-theme="dark"].xtoc-highlight-target {
 }
 
 #xtoc-highlight-popover .hl-pop-btn:focus-visible,
-#xtoc-highlight-popover .hl-pop-close:focus-visible {
+#xtoc-highlight-popover .hl-pop-close:focus-visible,
+#xtoc-jump-notice button:focus-visible {
   outline: 2px solid var(--hl-accent);
   outline-offset: 1px;
 }
@@ -322,26 +355,20 @@ mark.xtoc-highlight[data-theme="dark"].xtoc-highlight-target {
   gap: 10px;
   max-width: 340px;
   padding: 10px 14px;
-  border: 1px solid rgb(207, 217, 222);
+  border: 1px solid var(--hl-notice-border);
   border-radius: 12px;
-  background: rgb(15, 20, 25);
-  color: #ffffff;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: var(--hl-notice-bg);
+  color: var(--hl-notice-text);
+  font-family: var(--hl-font);
   font-size: 13px;
   line-height: 1.4;
-}
-
-#xtoc-jump-notice[data-theme="dark"] {
-  border-color: rgb(47, 51, 54);
-  background: rgb(22, 24, 28);
-  color: rgb(231, 233, 234);
 }
 
 #xtoc-jump-notice button {
   border: 0;
   border-radius: 999px;
   padding: 2px 8px;
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--hl-notice-btn-bg);
   color: inherit;
   font: inherit;
   font-size: 12px;
