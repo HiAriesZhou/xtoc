@@ -79,7 +79,7 @@
   box-sizing: border-box;
   align-items: center;
   gap: 0;
-  width: 312px;
+  width: 126px;
   max-width: calc(100vw - 16px);
   height: 36px;
   padding: 3px;
@@ -89,8 +89,6 @@
   color: var(--hl-pill-text);
   box-shadow: var(--hl-pill-shadow);
   font-family: var(--hl-font);
-  font-size: 12.5px;
-  font-weight: 600;
   line-height: 1;
   user-select: none;
   -webkit-font-smoothing: antialiased;
@@ -103,21 +101,21 @@
 }
 
 #xtoc-highlight-toolbar .hl-cap-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   height: 28px;
   min-width: 0;
   margin: 0;
-  padding: 0 9px;
+  padding: 0;
   border: 0;
   border-radius: 9999px;
   background: transparent;
   color: inherit;
   font: inherit;
   line-height: 1;
-  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -127,13 +125,13 @@
 }
 
 #xtoc-highlight-toolbar .hl-cap-note {
-  flex: 0 0 90px;
+  flex: 0 0 36px;
 }
 
 #xtoc-highlight-toolbar .hl-cap-divider {
   flex: none;
   width: 1px;
-  height: 16px;
+  height: 14px;
   margin: 0 2px;
   background: var(--hl-pill-divider);
 }
@@ -148,9 +146,40 @@
   display: block;
 }
 
-#xtoc-highlight-toolbar .hl-cap-label {
+#xtoc-highlight-toolbar .hl-cap-icon-undo {
+  opacity: 0.84;
+}
+
+#xtoc-highlight-toolbar #xtoc-highlight-button[data-state="saved"]:hover:not(:disabled) .hl-cap-icon-undo {
+  opacity: 1;
+}
+
+@keyframes xtoc-cap-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+#xtoc-highlight-toolbar .hl-cap-icon-saving {
+  animation: xtoc-cap-spin 0.75s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #xtoc-highlight-toolbar .hl-cap-icon-saving {
+    animation: none;
+  }
+}
+
+#xtoc-highlight-toolbar .hl-cap-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 #xtoc-highlight-toolbar .hl-cap-btn:hover:not(:disabled) {
@@ -177,9 +206,14 @@
   background: var(--hl-saved-hover);
 }
 
-#xtoc-highlight-toolbar #xtoc-highlight-button[data-state="duplicate"],
-#xtoc-highlight-toolbar #xtoc-highlight-button[data-state="error"] {
+#xtoc-highlight-toolbar #xtoc-highlight-button[data-state="duplicate"] {
   background: var(--hl-status-bg);
+  color: var(--hl-on-status);
+  opacity: 1;
+}
+
+#xtoc-highlight-toolbar #xtoc-highlight-button[data-state="error"] {
+  background: var(--hl-danger);
   color: var(--hl-on-status);
   opacity: 1;
 }

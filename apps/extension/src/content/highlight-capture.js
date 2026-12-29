@@ -483,8 +483,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 function createCapsuleIcon(kind) {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('width', '14');
-  svg.setAttribute('height', '14');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
   svg.setAttribute('fill', 'none');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('class', `hl-cap-icon hl-cap-icon-${kind}`);
@@ -495,65 +495,128 @@ function createCapsuleIcon(kind) {
   };
   if (kind === 'highlight') {
     add('path', {
-      d: 'M3 10.5L9.5 4l2.5 2.5L5.5 13H3v-2.5Z',
+      d: 'M3 10.2 9.4 3.8l2.8 2.8-6.4 6.4H3v-2.8Z',
       stroke: 'currentColor',
-      'stroke-width': '1.4',
+      'stroke-width': '1.45',
       'stroke-linejoin': 'round'
     });
     add('path', {
       d: 'M2.5 14.2h11',
       stroke: 'var(--hl-highlight-icon)',
-      'stroke-width': '2',
+      'stroke-width': '2.2',
       'stroke-linecap': 'round'
     });
   } else if (kind === 'underline') {
     add('path', {
-      d: 'M4.5 3v4.5a3.5 3.5 0 0 0 7 0V3',
+      d: 'M4.5 2.8v4.7a3.5 3.5 0 0 0 7 0V2.8',
       stroke: 'currentColor',
-      'stroke-width': '1.5',
+      'stroke-width': '1.55',
       'stroke-linecap': 'round'
     });
     add('path', {
-      d: 'M3 13.5h10',
+      d: 'M3 13.8h10',
       stroke: 'var(--hl-underline-icon)',
-      'stroke-width': '2',
+      'stroke-width': '2.2',
       'stroke-linecap': 'round'
     });
   } else if (kind === 'note') {
     add('path', {
-      d: 'M3.5 3.5h9a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-6L4 14.5v-2h-.5a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z',
+      d: 'M3.2 3.2h9.6a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6.8l-2.8 2.2v-2.2h-.8a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z',
       stroke: 'currentColor',
-      'stroke-width': '1.4',
+      'stroke-width': '1.45',
       'stroke-linejoin': 'round'
     });
     add('path', {
-      d: 'M5.5 7h5M5.5 9.5h3.5',
+      d: 'M5.3 6.8h5.4M5.3 9.4h3.6',
       stroke: 'currentColor',
-      'stroke-width': '1.3',
+      'stroke-width': '1.35',
+      'stroke-linecap': 'round'
+    });
+  } else if (kind === 'saving') {
+    add('circle', {
+      cx: '8',
+      cy: '8',
+      r: '5.2',
+      stroke: 'currentColor',
+      'stroke-width': '1.7',
+      'stroke-opacity': '0.28'
+    });
+    add('path', {
+      d: 'M8 2.8A5.2 5.2 0 0 1 13.2 8',
+      stroke: 'currentColor',
+      'stroke-width': '1.7',
       'stroke-linecap': 'round'
     });
   } else if (kind === 'check') {
     add('path', {
-      d: 'M3.5 8.5 6.5 11.5 12.5 4.8',
+      d: 'M3.2 8.4 6.4 11.6 12.8 4.6',
       stroke: 'currentColor',
-      'stroke-width': '1.8',
+      'stroke-width': '1.9',
       'stroke-linecap': 'round',
       'stroke-linejoin': 'round'
+    });
+  } else if (kind === 'undo') {
+    add('path', {
+      d: 'M5.6 4.2 2.6 7.2l3 3',
+      stroke: 'currentColor',
+      'stroke-width': '1.55',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round'
+    });
+    add('path', {
+      d: 'M3.2 7.2h5.6a3 3 0 1 1 0 6H6.6',
+      stroke: 'currentColor',
+      'stroke-width': '1.55',
+      'stroke-linecap': 'round'
+    });
+  } else if (kind === 'duplicate') {
+    add('path', {
+      d: 'M1.8 8.6 4.4 11.2 9.4 5.2',
+      stroke: 'currentColor',
+      'stroke-width': '1.65',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round'
+    });
+    add('path', {
+      d: 'M6.6 8.6 9.2 11.2 14.2 5.2',
+      stroke: 'currentColor',
+      'stroke-width': '1.65',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round'
+    });
+  } else if (kind === 'error') {
+    add('circle', {
+      cx: '8',
+      cy: '8',
+      r: '5.8',
+      stroke: 'currentColor',
+      'stroke-width': '1.55'
+    });
+    add('path', {
+      d: 'M8 5v3.4',
+      stroke: 'currentColor',
+      'stroke-width': '1.65',
+      'stroke-linecap': 'round'
+    });
+    add('circle', {
+      cx: '8',
+      cy: '11.2',
+      r: '0.9',
+      fill: 'currentColor'
     });
   }
   return svg;
 }
 
-function setCapsuleButtonContent(button, iconKind, labelText) {
+function setCapsuleButtonContent(button, iconKinds, srText) {
   if (!button) return;
-  const label = document.createElement('span');
-  label.className = 'hl-cap-label';
-  label.textContent = labelText;
-  if (iconKind) {
-    button.replaceChildren(createCapsuleIcon(iconKind), label);
-  } else {
-    button.replaceChildren(label);
-  }
+  const icons = (Array.isArray(iconKinds) ? iconKinds : [iconKinds])
+    .filter(Boolean)
+    .map((kind) => createCapsuleIcon(kind));
+  const sr = document.createElement('span');
+  sr.className = 'hl-cap-sr';
+  sr.textContent = srText;
+  button.replaceChildren(...icons, sr);
 }
 
 function syncToolbarTheme(sampled = samplePageTheme()) {
@@ -578,9 +641,9 @@ function setToolbarState(state, options = {}) {
     setCapsuleButtonContent(highlightButton, 'highlight', 'Highlight');
     setCapsuleButtonContent(underlineButton, 'underline', 'Underline');
     setCapsuleButtonContent(noteButton, 'note', 'Note');
-    highlightButton.removeAttribute('title');
-    highlightButton.removeAttribute('aria-label');
-    underlineButton.title = 'Underline selection';
+    highlightButton.title = 'Highlight';
+    highlightButton.setAttribute('aria-label', 'Highlight');
+    underlineButton.title = 'Underline';
     underlineButton.setAttribute('aria-label', 'Underline');
     noteButton.title = 'Highlight and add a note';
     noteButton.setAttribute('aria-label', 'Add note');
@@ -592,11 +655,17 @@ function setToolbarState(state, options = {}) {
     underlineButton.disabled = true;
     noteButton.disabled = true;
     if (options.action === 'underline') {
-      setCapsuleButtonContent(underlineButton, 'underline', 'Saving…');
+      setCapsuleButtonContent(underlineButton, 'saving', 'Saving underline…');
+      underlineButton.title = 'Saving…';
+      underlineButton.setAttribute('aria-label', 'Saving underline');
     } else if (options.action === 'note') {
-      setCapsuleButtonContent(noteButton, 'note', 'Saving…');
+      setCapsuleButtonContent(noteButton, 'saving', 'Saving note…');
+      noteButton.title = 'Saving…';
+      noteButton.setAttribute('aria-label', 'Saving note');
     } else {
-      setCapsuleButtonContent(highlightButton, 'highlight', 'Saving…');
+      setCapsuleButtonContent(highlightButton, 'saving', 'Saving highlight…');
+      highlightButton.title = 'Saving…';
+      highlightButton.setAttribute('aria-label', 'Saving highlight');
     }
     return;
   }
@@ -618,16 +687,16 @@ function setToolbarState(state, options = {}) {
       : canUndo
         ? 'Highlighted · Undo'
         : 'Highlighted';
-    setCapsuleButtonContent(highlightButton, 'check', savedLabel);
+    setCapsuleButtonContent(highlightButton, canUndo ? ['check', 'undo'] : 'check', savedLabel);
     if (canUndo) {
-      highlightButton.title = isUnderline ? 'Click to undo underline' : 'Click to undo highlight';
+      highlightButton.title = isUnderline ? 'Underlined · Click to undo' : 'Highlighted · Click to undo';
       highlightButton.setAttribute('aria-label', isUnderline ? 'Undo underline' : 'Undo highlight');
     } else {
-      highlightButton.removeAttribute('title');
-      highlightButton.removeAttribute('aria-label');
+      highlightButton.title = isUnderline ? 'Underlined' : 'Highlighted';
+      highlightButton.setAttribute('aria-label', isUnderline ? 'Underlined' : 'Highlighted');
     }
     if (canOpenNote) {
-      setCapsuleButtonContent(noteButton, 'note', 'Note');
+      setCapsuleButtonContent(noteButton, 'note', 'Add note');
       noteButton.title = 'Add tags or a note';
       noteButton.setAttribute('aria-label', 'Add note');
     }
@@ -643,15 +712,12 @@ function setToolbarState(state, options = {}) {
     noteButton.hidden = !canOpenNote;
     highlightButton.disabled = true;
     noteButton.disabled = !canOpenNote;
-    setCapsuleButtonContent(
-      highlightButton,
-      null,
-      isUnderline ? 'Already underlined' : 'Already highlighted'
-    );
-    highlightButton.removeAttribute('title');
-    highlightButton.removeAttribute('aria-label');
+    const duplicateLabel = isUnderline ? 'Already underlined' : 'Already highlighted';
+    setCapsuleButtonContent(highlightButton, 'duplicate', duplicateLabel);
+    highlightButton.title = duplicateLabel;
+    highlightButton.setAttribute('aria-label', duplicateLabel);
     if (canOpenNote) {
-      setCapsuleButtonContent(noteButton, 'note', 'Note');
+      setCapsuleButtonContent(noteButton, 'note', 'Edit note');
       noteButton.title = 'Edit tags or note';
       noteButton.setAttribute('aria-label', 'Edit note');
     }
@@ -664,9 +730,9 @@ function setToolbarState(state, options = {}) {
     dividerBeforeNote.hidden = true;
     noteButton.hidden = true;
     highlightButton.disabled = true;
-    setCapsuleButtonContent(highlightButton, null, 'Highlight failed');
-    highlightButton.removeAttribute('title');
-    highlightButton.removeAttribute('aria-label');
+    setCapsuleButtonContent(highlightButton, 'error', 'Highlight failed');
+    highlightButton.title = 'Highlight failed';
+    highlightButton.setAttribute('aria-label', 'Highlight failed');
   }
 }
 
