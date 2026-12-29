@@ -170,6 +170,22 @@ test('capture reuses an existing legacy ID for the same canonical source', () =>
   assert.ok(state.bookmarks.legacy_id);
 });
 
+test('capture rejects conflicting source identity for an existing article ID', () => {
+  const state = seeded();
+  assert.throws(
+    () =>
+      mutate(state, 'capture', {
+        article: {
+          id: article.id,
+          canonicalUrl: 'https://x.com/example/status/999999',
+          title: 'Different source'
+        },
+        bookmark: { markdown: 'Other text' }
+      }),
+    /Source identity conflicts/
+  );
+});
+
 test('stale editors cannot overwrite newer edits', () => {
   const state = seeded();
   mutate(
