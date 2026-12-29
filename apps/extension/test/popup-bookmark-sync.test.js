@@ -47,3 +47,49 @@ test('every bookmark import command has a drawable shared icon', async () => {
     }
   }
 });
+
+test('popup header, fallback, deep links, static recent items, and describePage stay lean', async () => {
+  const prevChrome = globalThis.chrome;
+  globalThis.chrome = {
+    runtime: {
+      getManifest: () => ({ icons: { '32': 'icons/icon32.png' } }),
+      getURL: (p) => `chrome-extension://id/${p}`
+    },
+    tabs: {
+      sendMessage: async () => ({ pageKind: 'article', toc: [{ id: 'a' }], isPanelVisible: true, inlineToc: { autoShow: false }, bookmarkImport: null })
+    }
+  };
+  try {
+    const { renderHeader, summaryFallback, homeSummary, describePage } = await import('../src/popup/scripts.js');
+    const header = renderHeader();
+    assert.match(header, /data-tip="Settings"/);
+    assert.doesNotMatch(header, /title="Settings"/);
+
+    const fallback = summaryFallback('Loading local summary…');
+    assert.match(fallback, /class="optional-module"/);
+    assert.match(fallback, /role="status">Loading local summary…<\/p><\/section><div class="optional-module"/);
+
+    const summary = homeSummary({
+      bookmarks: 1,
+      highlights: 4,
+      recent: [
+        { kind: 'Highlight', title: 'Quoted insight', url: 'https://x.com/alice/status/1' },
+        { kind: 'Bookmark', title: 'Missing URL item', url: 'javascript:alert(1)' }
+      ],
+      accounts: [],
+      accountId: null,
+      stats: null,
+      sync: { running: false, paused: false, queued: 0, error: '' }
+    });
+    assert.match(summary, /data-page="library" data-route="bookmarks">1 bookmark<\/a>/);
+    assert.match(summary, /data-page="library" data-route="highlights">4 highlights<\/a>/);
+    assert.match(summary, /<a class="recent-item" href="https:\/\/x\.com\/alice\/status\/1"/);
+    assert.match(summary, /<span class="recent-item is-static"/);
+    assert.doesNotMatch(summary, /<small>Highlight<\/small>/);
+
+    const page = await describePage({ id: 7, url: 'https://x.com/alice/status/1', title: 'Post' });
+    assert.deepEqual(Object.keys(page).sort(), ['bookmarkImport', 'kind', 'title']);
+  } finally {
+    globalThis.chrome = prevChrome;
+  }
+});
