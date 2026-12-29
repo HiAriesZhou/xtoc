@@ -163,9 +163,19 @@ test('hashString and buildHighlightSignature stay compact and react to theme, so
       { id: 'h2', startOffset: 10, endOffset: 20, text: 'second' }
     ]
   });
+  const sigUnderlined = buildHighlightSignature({
+    articleId: 'article_1',
+    theme: 'light',
+    source: longSource,
+    highlights: [
+      { id: 'h1', startOffset: 0, endOffset: 5, text: 'first', style: 'underline' },
+      { id: 'h2', startOffset: 10, endOffset: 20, text: 'second' }
+    ]
+  });
   assert.equal(sigA, sigB);
   assert.notEqual(sigA, sigDark);
   assert.notEqual(sigA, sigEdited);
+  assert.notEqual(sigA, sigUnderlined);
   assert.ok(sigA.length < 200);
   assert.notEqual(hashString('abc'), hashString('abd'));
 });

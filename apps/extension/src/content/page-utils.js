@@ -3,6 +3,7 @@ import { isSameAuthorCanonicalUrl } from './highlight-utils.js';
 
 const EXTENSION_SELECTOR = [
   '#twitter-toc-panel',
+  '#xtoc-highlight-toolbar',
   '#xtoc-highlight-button',
   '#xtoc-highlight-popover',
   '#xtoc-jump-notice',
