@@ -9,17 +9,36 @@ export function createHighlightPopoverController({
   getHighlight,
   getArticleId,
   onUpdated,
+  onStyleChange,
   onDelete
 }) {
   let popover = null;
   let jumpNotice = null;
   let activeId = '';
   let activeUpdatedAt = '';
+  let activeStyle = 'highlight';
   let cachedAnchor = null;
+  let cachedFallbackRect = null;
   let triggerElement = null;
   let saveCloseTimer = null;
   let positionRaf = 0;
   let jumpNoticeTimer = null;
+  let pendingStyleSave = null;
+  let styleRequestSeq = 0;
+
+  function normalizeStyle(style) {
+    return style === 'underline' ? 'underline' : 'highlight';
+  }
+
+  function syncStyleButtons(style) {
+    if (!popover) return;
+    const normalized = normalizeStyle(style);
+    popover.querySelectorAll('.hl-pop-style-btn').forEach((button) => {
+      const active = button.dataset.styleChoice === normalized;
+      button.setAttribute('aria-checked', String(active));
+      button.dataset.active = active ? 'true' : 'false';
+    });
+  }
 
   function setStatus(text = '', tone = 'muted') {
     const status = popover?.querySelector('.hl-pop-status');
@@ -35,7 +54,18 @@ export function createHighlightPopoverController({
     });
   }
 
+  function resolveAnchorRect() {
+    if (cachedAnchor?.isConnected) return cachedAnchor.getBoundingClientRect();
+    const mark = findMarksById(activeId)[0];
+    if (mark) {
+      cachedAnchor = mark;
+      return mark.getBoundingClientRect();
+    }
+    return cachedFallbackRect;
+  }
+
   function positionPopover(pop, anchorRect) {
+    if (!anchorRect) return;
     const rect = pop.getBoundingClientRect();
     const { top, left } = computePopoverPosition(
       anchorRect,
@@ -52,10 +82,9 @@ export function createHighlightPopoverController({
     positionRaf = requestAnimationFrame(() => {
       positionRaf = 0;
       if (!activeId || !popover || popover.style.display !== 'block') return;
-      const anchor = cachedAnchor?.isConnected ? cachedAnchor : findMarksById(activeId)[0];
-      cachedAnchor = anchor || null;
-      if (!anchor) return;
-      positionPopover(popover, anchor.getBoundingClientRect());
+      const anchorRect = resolveAnchorRect();
+      if (!anchorRect) return;
+      positionPopover(popover, anchorRect);
     });
   }
 
@@ -69,8 +98,11 @@ export function createHighlightPopoverController({
     const restoreTarget = restoreFocus ? triggerElement : null;
     activeId = '';
     activeUpdatedAt = '';
+    activeStyle = 'highlight';
     cachedAnchor = null;
+    cachedFallbackRect = null;
     triggerElement = null;
+    pendingStyleSave = null;
     if (popover) {
       popover.style.display = 'none';
       setStatus('');
@@ -80,18 +112,77 @@ export function createHighlightPopoverController({
     }
   }
 
-  async function save() {
+  function switchStyle(nextStyle) {
     const id = activeId;
-    const current = getHighlight(id);
-    if (!id || !current || !popover) return;
+    const normalized = normalizeStyle(nextStyle);
+    if (!id || !popover || normalized === activeStyle) return;
     if (!isExtensionContextAvailable()) {
       setStatus('Reload page to reconnect.', 'error');
       return;
     }
-    const tagsInput = popover.querySelector('input[name="tags"]');
-    const noteInput = popover.querySelector('textarea[name="note"]');
+    const previousStyle = activeStyle;
+    const seq = ++styleRequestSeq;
+    activeStyle = normalized;
+    syncStyleButtons(normalized);
+    onStyleChange?.(id, normalized);
+
+    const prior = pendingStyleSave || Promise.resolve();
+    const task = prior
+      .catch(() => {})
+      .then(async () => {
+        const current = getHighlight(id);
+        if (!current) return;
+        const response = await chrome.runtime.sendMessage({
+          action: 'highlights:edit',
+          payload: {
+            id,
+            articleId: current.articleId || getArticleId(),
+            expectedUpdatedAt: activeId === id ? activeUpdatedAt : current.updatedAt || '',
+            style: normalized
+          }
+        });
+        if (!response?.ok) throw new Error(response?.error || 'Could not update style.');
+        if (response.data?.highlight) {
+          onUpdated(id, response.data.highlight);
+          if (activeId === id) {
+            activeUpdatedAt = response.data.highlight.updatedAt || '';
+            if (seq === styleRequestSeq) setStatus('Updated');
+          }
+        }
+      })
+      .catch((error) => {
+        if (getHighlight(id) && seq === styleRequestSeq) {
+          onStyleChange?.(id, previousStyle);
+          if (activeId === id) {
+            activeStyle = previousStyle;
+            syncStyleButtons(previousStyle);
+            setStatus(error.message || 'Could not update style.', 'error');
+          }
+        }
+      });
+    pendingStyleSave = task;
+  }
+
+  async function save() {
+    const id = activeId;
+    if (!id || !popover) return;
+    if (!isExtensionContextAvailable()) {
+      setStatus('Reload page to reconnect.', 'error');
+      return;
+    }
     setBusy(true);
     setStatus('Saving…');
+    if (pendingStyleSave) {
+      await pendingStyleSave.catch(() => {});
+      if (activeId !== id) return;
+    }
+    const current = getHighlight(id);
+    if (!current) {
+      setBusy(false);
+      return;
+    }
+    const tagsInput = popover.querySelector('input[name="tags"]');
+    const noteInput = popover.querySelector('textarea[name="note"]');
     try {
       const response = await chrome.runtime.sendMessage({
         action: 'highlights:edit',
@@ -99,6 +190,7 @@ export function createHighlightPopoverController({
           id,
           articleId: current.articleId || getArticleId(),
           expectedUpdatedAt: activeUpdatedAt,
+          style: activeStyle,
           tags: splitClipTagInput(tagsInput.value),
           note: noteInput.value
         }
@@ -144,9 +236,25 @@ export function createHighlightPopoverController({
 
     const head = document.createElement('div');
     head.className = 'hl-pop-head';
-    const title = document.createElement('span');
-    title.className = 'hl-pop-title';
-    title.textContent = 'Highlight';
+    const styles = document.createElement('div');
+    styles.className = 'hl-pop-styles';
+    styles.setAttribute('role', 'radiogroup');
+    styles.setAttribute('aria-label', 'Mark style');
+    for (const [value, label] of [
+      ['highlight', 'Highlight'],
+      ['underline', 'Underline']
+    ]) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hl-pop-style-btn';
+      btn.setAttribute('role', 'radio');
+      btn.dataset.styleChoice = value;
+      btn.setAttribute('aria-checked', value === 'highlight' ? 'true' : 'false');
+      btn.dataset.active = value === 'highlight' ? 'true' : 'false';
+      btn.textContent = label;
+      btn.addEventListener('click', () => switchStyle(value));
+      styles.append(btn);
+    }
     const status = document.createElement('span');
     status.className = 'hl-pop-status';
     status.setAttribute('aria-live', 'polite');
@@ -156,7 +264,7 @@ export function createHighlightPopoverController({
     closeBtn.setAttribute('aria-label', 'Close');
     closeBtn.textContent = '×';
     closeBtn.addEventListener('click', () => close({ restoreFocus: true }));
-    head.append(title, status, closeBtn);
+    head.append(styles, status, closeBtn);
 
     const form = document.createElement('form');
     form.className = 'hl-pop-form';
@@ -239,23 +347,30 @@ export function createHighlightPopoverController({
     return pop;
   }
 
-  function open(highlight, anchorElement) {
-    if (!highlight || !anchorElement) return;
+  function open(highlight, anchorElement, { fallbackRect = null } = {}) {
+    const anchorDom = anchorElement?.getBoundingClientRect ? anchorElement : null;
+    const rectFallback = fallbackRect || (!anchorDom && anchorElement ? anchorElement : null);
+    if (!highlight || (!anchorDom && !rectFallback)) return;
     clearTimeout(saveCloseTimer);
     saveCloseTimer = null;
     const pop = ensurePopover();
     activeId = highlight.id;
     activeUpdatedAt = highlight.updatedAt || '';
-    cachedAnchor = anchorElement;
-    triggerElement = anchorElement;
+    activeStyle = normalizeStyle(highlight.style);
+    pendingStyleSave = null;
+    styleRequestSeq++;
+    cachedAnchor = anchorDom;
+    cachedFallbackRect = rectFallback;
+    triggerElement = anchorDom;
     setBusy(false);
     setStatus('');
     applyPageTheme(pop);
+    syncStyleButtons(activeStyle);
     pop.querySelector('.hl-pop-quote').textContent = highlight.text || '';
     pop.querySelector('input[name="tags"]').value = (highlight.tags || []).join(', ');
     pop.querySelector('textarea[name="note"]').value = highlight.note || '';
     pop.style.display = 'block';
-    positionPopover(pop, anchorElement.getBoundingClientRect());
+    positionPopover(pop, resolveAnchorRect());
     pop.querySelector('textarea[name="note"]').focus();
   }
 

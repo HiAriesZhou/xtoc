@@ -135,7 +135,10 @@ export function buildHighlightSignature({
 } = {}) {
   const items = Array.from(highlights || [])
     .sort((a, b) => String(a?.id || '').localeCompare(String(b?.id || '')))
-    .map((highlight) => `${highlight.id}:${highlight.startOffset}:${highlight.endOffset}:${highlight.text}`)
+    .map(
+      (highlight) =>
+        `${highlight.id}:${highlight.startOffset}:${highlight.endOffset}:${highlight.style === 'underline' ? 'underline' : 'highlight'}:${highlight.text}`
+    )
     .join('|');
   return `${articleId}:${theme}:${hashString(source)}:${items}`;
 }

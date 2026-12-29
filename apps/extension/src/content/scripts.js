@@ -345,6 +345,7 @@ function teardown() {
 // UI left behind by an older build that predates the replace event.
 const STALE_ELEMENT_IDS = [
   'twitter-toc-panel',
+  'xtoc-highlight-toolbar',
   'xtoc-highlight-button',
   'xtoc-highlight-popover',
   'xtoc-jump-notice',

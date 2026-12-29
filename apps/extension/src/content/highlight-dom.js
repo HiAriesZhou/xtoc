@@ -2,7 +2,10 @@
 import { findArticleContainer } from './page-utils.js';
 import { trimSelectionOffsets } from './highlight-utils.js';
 
+export const TOOLBAR_ID = 'xtoc-highlight-toolbar';
 export const BUTTON_ID = 'xtoc-highlight-button';
+export const UNDERLINE_BUTTON_ID = 'xtoc-underline-button';
+export const NOTE_BUTTON_ID = 'xtoc-note-button';
 export const POPOVER_ID = 'xtoc-highlight-popover';
 export const JUMP_NOTICE_ID = 'xtoc-jump-notice';
 export const HIGHLIGHT_CLASS = 'xtoc-highlight';
@@ -14,7 +17,7 @@ const ROOT_SELECTORS = [
   ['tweet', '[data-testid="tweetText"]'],
   ['read-view', '[data-testid="twitterArticleReadView"]']
 ];
-const IGNORED_ANCESTORS = `#${BUTTON_ID}, #${POPOVER_ID}, #${JUMP_NOTICE_ID}, #twitter-toc-panel, #xtoc-inline-toc`;
+const IGNORED_ANCESTORS = `#${TOOLBAR_ID}, #${BUTTON_ID}, #${POPOVER_ID}, #${JUMP_NOTICE_ID}, #twitter-toc-panel, #xtoc-inline-toc`;
 
 export function rootForSelection(article, range) {
   const commonAncestor =
@@ -110,7 +113,8 @@ export function buildNodeSpans(nodes) {
   return spans;
 }
 
-export function wrapRangeInSpans(spans, startOffset, endOffset, id, theme) {
+export function wrapRangeInSpans(spans, startOffset, endOffset, id, theme, style = 'highlight') {
+  const normalizedStyle = style === 'underline' ? 'underline' : 'highlight';
   const segments = [];
   for (const span of spans) {
     if (span.end <= startOffset) continue;
@@ -128,13 +132,23 @@ export function wrapRangeInSpans(spans, startOffset, endOffset, id, theme) {
     const mark = document.createElement('mark');
     mark.className = HIGHLIGHT_CLASS;
     mark.dataset.theme = theme;
+    mark.dataset.style = normalizedStyle;
     mark.dataset.xtocHighlightId = id;
     mark.setAttribute('role', 'button');
     mark.tabIndex = 0;
-    mark.title = 'Click to add tags, note, or remove';
+    mark.title = 'Click to edit style, tags, note, or delete';
     range.surroundContents(mark);
   }
   return true;
+}
+
+export function updateMarkStyleById(id, style) {
+  const normalizedStyle = style === 'underline' ? 'underline' : 'highlight';
+  const marks = findMarksById(id);
+  marks.forEach((mark) => {
+    mark.dataset.style = normalizedStyle;
+  });
+  return marks.length > 0;
 }
 
 export function unwrapMarks(marks) {

@@ -1,5 +1,5 @@
 /* Shared X Default / Lights out tokens for in-page highlight overlays. */
-#xtoc-highlight-button,
+#xtoc-highlight-toolbar,
 #xtoc-highlight-popover,
 #xtoc-jump-notice {
   --hl-bg: #ffffff;
@@ -24,13 +24,19 @@
   --hl-danger: rgb(224, 36, 94);
   --hl-danger-bg: rgba(224, 36, 94, 0.1);
   --hl-pill-bg: rgb(15, 20, 25);
-  --hl-pill-hover: rgb(39, 44, 48);
+  --hl-pill-hover: rgba(255, 255, 255, 0.14);
   --hl-pill-text: #ffffff;
-  --hl-pill-border: rgb(207, 217, 222);
+  --hl-pill-border: rgba(255, 255, 255, 0.14);
+  --hl-pill-divider: rgba(255, 255, 255, 0.18);
+  --hl-pill-shadow: rgba(15, 20, 25, 0.22) 0 4px 16px, rgba(15, 20, 25, 0.12) 0 1px 3px;
+  --hl-highlight-icon: rgb(255, 212, 0);
+  --hl-underline-icon: rgb(61, 169, 245);
   --hl-saved-bg: rgb(0, 186, 124);
   --hl-saved-hover: rgb(0, 162, 108);
   --hl-status-bg: rgb(83, 100, 113);
   --hl-on-status: #ffffff;
+  --hl-style-active-bg: #ffffff;
+  --hl-style-active-shadow: 0 1px 2px rgba(15, 20, 25, 0.08);
   --hl-notice-bg: rgb(15, 20, 25);
   --hl-notice-text: #ffffff;
   --hl-notice-border: rgb(207, 217, 222);
@@ -38,7 +44,7 @@
   --hl-shadow: rgba(101, 119, 134, 0.2) 0 0 15px, rgba(101, 119, 134, 0.15) 0 0 3px 1px;
 }
 
-#xtoc-highlight-button[data-theme="dark"],
+#xtoc-highlight-toolbar[data-theme="dark"],
 #xtoc-highlight-popover[data-theme="dark"],
 #xtoc-jump-notice[data-theme="dark"] {
   --hl-bg: #000000;
@@ -51,66 +57,131 @@
   --hl-danger: rgb(244, 33, 46);
   --hl-danger-bg: rgba(244, 33, 46, 0.14);
   --hl-pill-bg: rgb(231, 233, 234);
-  --hl-pill-hover: rgb(215, 219, 220);
+  --hl-pill-hover: rgba(15, 20, 25, 0.08);
   --hl-pill-text: rgb(15, 20, 25);
-  --hl-pill-border: rgb(83, 100, 113);
+  --hl-pill-border: rgba(15, 20, 25, 0.12);
+  --hl-pill-divider: rgba(15, 20, 25, 0.16);
+  --hl-pill-shadow: rgba(0, 0, 0, 0.55) 0 4px 16px, rgba(255, 255, 255, 0.12) 0 0 0 1px;
+  --hl-highlight-icon: rgb(184, 134, 11);
+  --hl-underline-icon: rgb(9, 109, 176);
+  --hl-style-active-bg: rgb(47, 51, 54);
+  --hl-style-active-shadow: none;
   --hl-notice-bg: rgb(22, 24, 28);
   --hl-notice-text: rgb(231, 233, 234);
   --hl-notice-border: rgb(47, 51, 54);
   --hl-shadow: rgba(255, 255, 255, 0.2) 0 0 15px, rgba(255, 255, 255, 0.15) 0 0 3px 1px;
 }
 
-#xtoc-highlight-button {
+#xtoc-highlight-toolbar {
   position: fixed;
   z-index: 1000000;
   display: none;
   box-sizing: border-box;
   align-items: center;
-  justify-content: center;
-  width: 176px;
-  height: 32px;
-  padding: 0 12px;
+  gap: 0;
+  width: 298px;
+  max-width: calc(100vw - 16px);
+  height: 36px;
+  padding: 3px;
   border: 1px solid var(--hl-pill-border);
   border-radius: 9999px;
   background: var(--hl-pill-bg);
   color: var(--hl-pill-text);
+  box-shadow: var(--hl-pill-shadow);
   font-family: var(--hl-font);
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 12.5px;
+  font-weight: 600;
   line-height: 1;
-  cursor: pointer;
   user-select: none;
-  white-space: nowrap;
+  -webkit-font-smoothing: antialiased;
 }
 
-#xtoc-highlight-button:hover:not(:disabled) {
+#xtoc-highlight-toolbar *,
+#xtoc-highlight-toolbar *::before,
+#xtoc-highlight-toolbar *::after {
+  box-sizing: border-box;
+}
+
+#xtoc-highlight-toolbar .hl-cap-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#xtoc-highlight-toolbar .hl-cap-primary,
+#xtoc-highlight-toolbar .hl-cap-underline {
+  flex: 1 1 0;
+}
+
+#xtoc-highlight-toolbar .hl-cap-note {
+  flex: 0 0 76px;
+}
+
+#xtoc-highlight-toolbar .hl-cap-divider {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--hl-pill-divider);
+}
+
+#xtoc-highlight-toolbar .hl-cap-btn[hidden],
+#xtoc-highlight-toolbar .hl-cap-divider[hidden] {
+  display: none;
+}
+
+#xtoc-highlight-toolbar .hl-cap-icon {
+  flex: none;
+  display: block;
+}
+
+#xtoc-highlight-toolbar .hl-cap-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#xtoc-highlight-toolbar .hl-cap-btn:hover:not(:disabled) {
   background: var(--hl-pill-hover);
 }
 
-#xtoc-highlight-button:disabled {
+#xtoc-highlight-toolbar .hl-cap-btn:disabled {
   cursor: default;
+  opacity: 0.72;
 }
 
-#xtoc-highlight-button:focus-visible {
+#xtoc-highlight-toolbar .hl-cap-btn:focus-visible {
   outline: 2px solid var(--hl-accent);
-  outline-offset: 2px;
+  outline-offset: -1px;
 }
 
-#xtoc-highlight-button[data-state="saved"] {
-  border-color: transparent;
+#xtoc-highlight-toolbar #xtoc-highlight-button[data-state="saved"] {
   background: var(--hl-saved-bg);
   color: var(--hl-on-status);
+  opacity: 1;
 }
 
-#xtoc-highlight-button[data-state="saved"]:hover:not(:disabled) {
+#xtoc-highlight-toolbar #xtoc-highlight-button[data-state="saved"]:hover:not(:disabled) {
   background: var(--hl-saved-hover);
 }
 
-#xtoc-highlight-button[data-state="duplicate"],
-#xtoc-highlight-button[data-state="error"] {
-  border-color: transparent;
+#xtoc-highlight-toolbar #xtoc-highlight-button[data-state="duplicate"],
+#xtoc-highlight-toolbar #xtoc-highlight-button[data-state="error"] {
   background: var(--hl-status-bg);
   color: var(--hl-on-status);
+  opacity: 1;
 }
 
 mark.xtoc-highlight {
@@ -118,6 +189,9 @@ mark.xtoc-highlight {
   --hl-mark-hover: rgba(255, 212, 0, 0.65);
   --hl-mark-target-bg: rgba(255, 212, 0, 0.8);
   --hl-mark-target-ring: rgba(217, 155, 0, 0.65);
+  --hl-underline-hover: rgba(29, 155, 240, 0.12);
+  --hl-underline-target-bg: rgba(29, 155, 240, 0.22);
+  --hl-underline-target-ring: rgba(29, 155, 240, 0.5);
   --hl-accent: var(--xtoc-accent, rgb(29, 155, 240));
   padding: 0;
   border-radius: 0.12em;
@@ -134,10 +208,27 @@ mark.xtoc-highlight[data-theme="dark"] {
   --hl-mark-hover: rgba(255, 212, 0, 0.48);
   --hl-mark-target-bg: rgba(255, 212, 0, 0.58);
   --hl-mark-target-ring: rgba(255, 212, 0, 0.7);
+  --hl-underline-hover: rgba(29, 155, 240, 0.2);
+  --hl-underline-target-bg: rgba(29, 155, 240, 0.3);
+  --hl-underline-target-ring: rgba(29, 155, 240, 0.65);
 }
 
 mark.xtoc-highlight:hover {
   background: var(--hl-mark-hover);
+}
+
+mark.xtoc-highlight[data-style="underline"] {
+  background: transparent;
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+  text-decoration-color: var(--hl-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: auto;
+}
+
+mark.xtoc-highlight[data-style="underline"]:hover {
+  background: var(--hl-underline-hover);
 }
 
 mark.xtoc-highlight:focus-visible {
@@ -148,6 +239,11 @@ mark.xtoc-highlight:focus-visible {
 mark.xtoc-highlight.xtoc-highlight-target {
   background: var(--hl-mark-target-bg);
   box-shadow: 0 0 0 2px var(--hl-mark-target-ring);
+}
+
+mark.xtoc-highlight[data-style="underline"].xtoc-highlight-target {
+  background: var(--hl-underline-target-bg);
+  box-shadow: 0 0 0 2px var(--hl-underline-target-ring);
 }
 
 #xtoc-highlight-popover {
@@ -185,11 +281,49 @@ mark.xtoc-highlight.xtoc-highlight-target {
   padding: 10px 10px 6px 14px;
 }
 
-#xtoc-highlight-popover .hl-pop-title {
+#xtoc-highlight-popover .hl-pop-styles {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--hl-border);
+  border-radius: 999px;
+  background: var(--hl-surface);
+}
+
+#xtoc-highlight-popover .hl-pop-style-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  margin: 0;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
   color: var(--hl-muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#xtoc-highlight-popover .hl-pop-style-btn:hover:not(:disabled) {
+  color: var(--hl-text);
+}
+
+#xtoc-highlight-popover .hl-pop-style-btn[data-active="true"] {
+  background: var(--hl-style-active-bg);
+  color: var(--hl-text);
+  box-shadow: var(--hl-style-active-shadow);
+}
+
+#xtoc-highlight-popover .hl-pop-style-btn:focus-visible {
+  outline: 2px solid var(--hl-accent);
+  outline-offset: 1px;
 }
 
 #xtoc-highlight-popover .hl-pop-status {
@@ -377,7 +511,8 @@ mark.xtoc-highlight.xtoc-highlight-target {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  mark.xtoc-highlight {
+  mark.xtoc-highlight,
+  #xtoc-highlight-toolbar .hl-cap-btn {
     transition: none;
   }
 }
