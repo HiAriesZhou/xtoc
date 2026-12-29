@@ -875,3 +875,159 @@ test('analytics view handles unknown hashes, focuses post button on drawer close
     globalThis.CSS = prevCSS;
   }
 });
+
+test('highlights view renders Underline badge and saves style switches from the detail drawer', async () => {
+  const prevDocument = globalThis.document;
+  const prevWindow = globalThis.window;
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  const makeEl = () => ({
+    innerHTML: '',
+    textContent: '',
+    value: '',
+    hidden: false,
+    disabled: false,
+    checked: false,
+    indeterminate: false,
+    dataset: {},
+    style: {},
+    classList: { toggle() {}, add() {}, remove() {} },
+    addEventListener() {},
+    setAttribute() {},
+    querySelector() { return makeEl(); },
+    querySelectorAll() { return []; },
+    append() {},
+    appendChild() {}
+  });
+  globalThis.document = {
+    createElement: () => makeEl(),
+    querySelector: () => null,
+    addEventListener() {},
+    removeEventListener() {},
+    body: { append() {}, appendChild() {} }
+  };
+  try {
+    const { createHighlightsView } = await import('../src/options/highlights-view.js');
+    const rpcs = [];
+    const styleInput = { value: 'underline' };
+    const styleBtns = [
+      { dataset: { styleChoice: 'highlight' }, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } },
+      { dataset: { styleChoice: 'underline' }, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } }
+    ];
+    const editForm = {
+      onsubmit: null,
+      elements: {
+        style: styleInput,
+        tags: { value: 'reading' },
+        note: { value: 'Worth revisiting' }
+      }
+    };
+    const drawer = {
+      innerHTML: '',
+      onclick: null,
+      querySelector(sel) {
+        if (sel === '#editForm') return editForm;
+        if (sel === 'input[name="style"]') return styleInput;
+        return null;
+      },
+      querySelectorAll(sel) {
+        if (sel === '[data-style-choice]') return styleBtns;
+        return [];
+      }
+    };
+    const state = {
+      articles: {
+        article_1: { id: 'article_1', title: 'Systems', canonicalUrl: 'https://x.com/a/status/1', url: 'https://x.com/a/status/1' }
+      },
+      bookmarks: {},
+      highlights: {
+        hl_u: {
+          id: 'hl_u',
+          articleId: 'article_1',
+          text: 'Underlined sentence',
+          style: 'underline',
+          tags: ['reading'],
+          note: '',
+          createdAt: '2026-10-01T00:00:00Z',
+          updatedAt: '2026-10-01T00:00:00Z'
+        },
+        hl_h: {
+          id: 'hl_h',
+          articleId: 'article_1',
+          text: 'Highlighted sentence',
+          style: 'highlight',
+          tags: [],
+          note: '',
+          createdAt: '2026-10-01T00:00:00Z',
+          updatedAt: '2026-10-01T00:00:00Z'
+        }
+      }
+    };
+    const ctx = {
+      state,
+      ai: { configured: false },
+      dirty: false,
+      toast() {},
+      guard: (fn) => fn,
+      confirmDiscard: () => true,
+      openDrawer(html) {
+        drawer.innerHTML = html;
+        return drawer;
+      },
+      isDrawerOpen: () => Boolean(drawer.innerHTML),
+      closeDrawer() { drawer.innerHTML = ''; },
+      async reload() {},
+      async rpc(action, payload) {
+        rpcs.push({ action, payload });
+        return {};
+      }
+    };
+    const els = {
+      '#list': makeEl(),
+      '#subtitle': makeEl(),
+      '#selectAll': makeEl(),
+      '#selectionCount': makeEl(),
+      '#search': makeEl(),
+      '#tagFilter': makeEl(),
+      '#exportMenu': makeEl(),
+      '#exportLabel': makeEl(),
+      '.toolbar': makeEl()
+    };
+    const main = {
+      innerHTML: '',
+      onclick: null,
+      onchange: null,
+      oninput: null,
+      querySelector(sel) { return els[sel] || makeEl(); },
+      querySelectorAll() { return []; }
+    };
+
+    const view = createHighlightsView(ctx);
+    view.render(main);
+    assert.match(els['#list'].innerHTML, /class="meta-kind" data-style="underline">Underline</);
+    assert.equal(
+      (els['#list'].innerHTML.match(/data-style="underline"/g) || []).length,
+      1,
+      'Only underlined highlights should show the Underline badge'
+    );
+
+    await main.onclick({ target: { closest() { return { dataset: { open: 'hl_u' } }; } } });
+    assert.match(drawer.innerHTML, /<span class="eyebrow">Underline<\/span>/);
+    assert.match(drawer.innerHTML, /data-style-choice="underline" aria-pressed="true"/);
+
+    await drawer.onclick({ target: { closest() { return { dataset: { styleChoice: 'highlight' } }; } } });
+    assert.equal(styleInput.value, 'highlight');
+    assert.equal(styleBtns[0].attrs['aria-pressed'], 'true');
+    assert.equal(styleBtns[1].attrs['aria-pressed'], 'false');
+    assert.equal(ctx.dirty, true);
+
+    await editForm.onsubmit({ preventDefault() {}, target: editForm });
+    assert.equal(rpcs.length, 1);
+    assert.equal(rpcs[0].action, 'library:edit');
+    assert.equal(rpcs[0].payload.style, 'highlight');
+    assert.equal(rpcs[0].payload.note, 'Worth revisiting');
+    assert.deepEqual(rpcs[0].payload.tags, ['reading']);
+  } finally {
+    globalThis.document = prevDocument;
+    globalThis.window = prevWindow;
+  }
+});
