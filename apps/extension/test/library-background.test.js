@@ -550,3 +550,37 @@ test('bookmark capture, import, and library edits scope storage reads while dele
   assert.equal((await call('library:delete', { type: 'highlight', ids: ['hl_777'] })).ok, true);
   assert.deepEqual(localGetCalls, [['twitterTocArticles', 'twitterTocExcerpts', 'xtocLibraryItems']]);
 });
+
+test('highlights:edit updates highlight style in place without clearing tags or note', async () => {
+  const pageSender = { id: 'test-extension', url: 'https://x.com/example/status/555', tab: { id: 9 } };
+  const saved = await call(
+    'library:saveHighlight',
+    {
+      article: { id: 'article_555', canonicalUrl: 'https://x.com/example/status/555', title: 'Style test' },
+      highlight: {
+        id: 'hl_style_555',
+        articleId: 'article_555',
+        text: 'Style passage',
+        style: 'underline',
+        tags: ['keep'],
+        note: 'keep note',
+        pageUrl: 'https://x.com/example/status/555'
+      }
+    },
+    pageSender
+  );
+  assert.equal(saved.ok, true);
+  assert.equal(saved.data.highlight.style, 'underline');
+
+  const toggled = await call(
+    'highlights:edit',
+    { id: 'hl_style_555', articleId: 'article_555', style: 'highlight' },
+    pageSender
+  );
+  assert.equal(toggled.ok, true);
+  assert.equal(toggled.data.highlight.style, 'highlight');
+  assert.deepEqual(toggled.data.highlight.tags, ['keep']);
+  assert.equal(toggled.data.highlight.note, 'keep note');
+
+  await call('highlights:delete', { id: 'hl_style_555', articleId: 'article_555' }, pageSender);
+});
