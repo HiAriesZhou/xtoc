@@ -362,7 +362,7 @@ async function dispatch(message, sender) {
         title: item.text,
         url: state.articles[item.articleId]?.url || item.pageUrl,
         at: item.createdAt,
-        kind: 'Highlight'
+        kind: item.style === 'underline' ? 'Underline' : 'Highlight'
       }))
     ]
       .sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0))
@@ -409,7 +409,8 @@ async function dispatch(message, sender) {
           id: payload.id,
           expectedUpdatedAt: payload.expectedUpdatedAt,
           tags: payload.tags,
-          note: payload.note
+          note: payload.note,
+          style: payload.style
         });
         return { highlight: state.highlights[payload.id] };
       }

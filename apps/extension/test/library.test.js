@@ -135,13 +135,46 @@ test('clips deduplicate, and deleting the last clip keeps a bookmarked article',
     mutate(state, 'saveClip', { article, clip: clip('clip_1', 'A passage') }).duplicate,
     false
   );
-  assert.equal(
-    mutate(state, 'saveClip', { article, clip: clip('clip_2', 'A passage') }).duplicate,
-    true
-  );
+  const dup = mutate(state, 'saveClip', { article, clip: clip('clip_2', 'A passage') });
+  assert.equal(dup.duplicate, true);
+  assert.equal(dup.highlight.id, 'clip_1');
   mutate(state, 'delete', { type: 'clip', ids: ['clip_1'] });
   assert.ok(state.articles[article.id]);
   assert.equal(Object.keys(state.clips).length, 0);
+});
+
+test('highlights persist style (highlight or underline) and support partial style edits', () => {
+  const state = seeded();
+  const saved = mutate(state, 'saveHighlight', {
+    article,
+    highlight: clip('hl_u1', 'Underlined passage', {
+      style: 'underline',
+      tags: ['reading'],
+      note: 'Keep this'
+    })
+  });
+  assert.equal(saved.duplicate, false);
+  assert.equal(saved.highlight.style, 'underline');
+
+  // Legacy highlights without style default to 'highlight'.
+  const legacy = mutate(state, 'saveHighlight', {
+    article,
+    highlight: clip('hl_h1', 'Default highlight', { style: 'invalid-style' })
+  });
+  assert.equal(legacy.highlight.style, 'highlight');
+
+  // Style-only edit preserves existing tags and note.
+  mutate(state, 'edit', { type: 'highlight', id: 'hl_u1', style: 'highlight' }, 't2');
+  assert.equal(state.highlights.hl_u1.style, 'highlight');
+  assert.deepEqual(state.highlights.hl_u1.tags, ['reading']);
+  assert.equal(state.highlights.hl_u1.note, 'Keep this');
+
+  // Editing tags/note without style preserves the existing style.
+  mutate(state, 'edit', { type: 'highlight', id: 'hl_u1', style: 'underline' }, 't3');
+  mutate(state, 'edit', { type: 'highlight', id: 'hl_u1', tags: ['updated'], note: 'New note' }, 't4');
+  assert.equal(state.highlights.hl_u1.style, 'underline');
+  assert.deepEqual(state.highlights.hl_u1.tags, ['updated']);
+  assert.equal(state.highlights.hl_u1.note, 'New note');
 });
 
 test('deleting a bookmark keeps clips; deleting both removes the orphan article', () => {

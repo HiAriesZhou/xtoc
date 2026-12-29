@@ -90,6 +90,8 @@ function cleanOffset(value) {
   return Number.isInteger(value) && value >= 0 && value <= 10000000 ? value : null;
 }
 
+export const normalizeHighlightStyle = (value) => (value === 'underline' ? 'underline' : 'highlight');
+
 export function cleanHighlight(highlight) {
   if (!validId(highlight?.id) || !validId(highlight?.articleId))
     throw new Error('Invalid highlight.');
@@ -110,6 +112,7 @@ export function cleanHighlight(highlight) {
     source: 'x.com',
     createdAt: cleanText(highlight.createdAt, 50) || now(),
     updatedAt: cleanText(highlight.updatedAt, 50) || now(),
+    style: normalizeHighlightStyle(highlight.style),
     tags: normalizeClipTags(highlight.tags).slice(0, 100),
     note: cleanText(highlight.note, 50000)
   };
@@ -193,6 +196,7 @@ export function highlightGroups(state) {
     if (createdMs > entry.latest) entry.latest = createdMs;
     entry.highlights.push({
       ...highlight,
+      style: normalizeHighlightStyle(highlight.style),
       tags: highlight.tags || [],
       note: highlight.note || ''
     });
@@ -305,10 +309,10 @@ function saveHighlight(state, payload, time) {
   const highlight = cleanHighlight(payload.highlight || payload.clip);
   if (highlight.articleId !== incomingId) throw new Error('Highlight source mismatch.');
   highlight.articleId = id;
-  const duplicate = Object.values(highlightsOf(state)).some(
+  const duplicate = Object.values(highlightsOf(state)).find(
     (item) => item.articleId === id && item.text === highlight.text
   );
-  if (duplicate) return { duplicate: true };
+  if (duplicate) return { duplicate: true, highlight: duplicate };
   state.highlights[highlight.id] = highlight;
   return { duplicate: false, article: state.articles[id], highlight, excerpt: highlight };
 }
@@ -324,10 +328,23 @@ function edit(state, payload, time) {
   ) {
     throw new Error('This item changed in another tab. Reopen it before saving.');
   }
+  const tags =
+    payload.tags !== undefined
+      ? normalizeClipTags(payload.tags).slice(0, 100)
+      : normalizeClipTags(record.tags).slice(0, 100);
+  const note =
+    payload.note !== undefined ? cleanText(payload.note, 50000) : cleanText(record.note, 50000);
   records[payload.id] = {
     ...record,
-    tags: normalizeClipTags(payload.tags).slice(0, 100),
-    note: cleanText(payload.note, 50000),
+    tags,
+    note,
+    ...(field === 'highlights'
+      ? {
+          style: normalizeHighlightStyle(
+            payload.style !== undefined ? payload.style : record.style
+          )
+        }
+      : {}),
     ...(field === 'bookmarks' && payload.summary !== undefined
       ? {
           summary: cleanText(payload.summary, 5000),

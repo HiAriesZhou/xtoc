@@ -1,4 +1,5 @@
 export type XtocExportFormat = 'markdown' | 'json';
+export type XtocHighlightStyle = 'highlight' | 'underline';
 
 export interface XtocArticle {
   id: string;
@@ -27,6 +28,7 @@ export interface XtocHighlight {
   createdAt: string;
   updatedAt?: string;
   source: string;
+  style?: XtocHighlightStyle;
   tags?: string[];
   note?: string;
 }
@@ -108,6 +110,7 @@ export interface XtocJsonExportHighlight {
   createdAt: string;
   updatedAt?: string;
   source: string;
+  style?: XtocHighlightStyle;
   tags?: string[];
   note?: string;
 }
