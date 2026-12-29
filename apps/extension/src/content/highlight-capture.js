@@ -464,7 +464,7 @@ function createHighlightButton() {
     highlightButton.textContent = 'Highlighting…';
     try {
       const result = await saveHighlightToStorage(selectedText);
-      if (highlightButton.dataset.state !== 'saving') return;
+      if (highlightButton?.dataset.state !== 'saving') return;
       if (result.duplicate) {
         recentHighlight = null;
         highlightButton.disabled = true;
@@ -490,8 +490,9 @@ function createHighlightButton() {
         scheduleButtonHide(UNDO_WINDOW_MS);
       }
     } catch (error) {
+      // The feature may have been torn down (extension update) while saving.
+      if (highlightButton?.dataset.state !== 'saving') return;
       console.error('[XTOC] Failed to save highlight:', error);
-      if (highlightButton.dataset.state !== 'saving') return;
       recentHighlight = null;
       highlightButton.dataset.state = 'error';
       highlightButton.disabled = true;
