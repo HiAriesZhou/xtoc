@@ -6,12 +6,15 @@ const MAX_CSV_BYTES = 10 * 1024 * 1024;
 export function createDataView(ctx) {
   let main = null;
   let accountId = '';
+  const isDataRoute = () => Boolean(main) && location.hash === '#data';
 
   async function refresh() {
     try {
       const { prefs, data, sync } = await ctx.rpc('analytics:load');
+      if (!isDataRoute()) return;
       const accounts = Object.values(data.accounts);
       const remembered = (await chrome.storage.local.get('xtocAnalyticsViewAccount')).xtocAnalyticsViewAccount;
+      if (!isDataRoute()) return;
       accountId = viewAccount(accounts, {
         query: new URLSearchParams(location.search).get('account'),
         remembered,
