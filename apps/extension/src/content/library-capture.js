@@ -1,5 +1,11 @@
 import { domToMarkdown } from '../library/markdown.js';
 import { contentId, safeUrl, xUrl } from '../library/model.js';
+import {
+  extractArticleTitle,
+  extractAuthor,
+  getCanonicalUrl,
+  getPublishedAt
+} from './page-utils.js';
 
 export const sendToLibrary = async (action, payload) => {
   const result = await chrome.runtime.sendMessage({ action, payload });
@@ -12,13 +18,8 @@ export function captureNode(node, sourceUrl, bookmarked = false, visitUrl = sour
     node.querySelector('[data-testid="twitterArticleReadView"]') ||
     node.querySelector('[data-testid="tweetText"]') ||
     (node.matches('[data-testid="twitterArticleReadView"]') ? node : null);
-  const title =
-    node.querySelector('[data-testid="twitter-article-title"]')?.textContent?.trim() ||
-    body?.querySelector('h1')?.textContent?.trim() ||
-    body?.textContent?.trim().slice(0, 140) ||
-    'Media post — open original';
-  const author = node.querySelector('[data-testid="User-Name"]')?.textContent?.trim() || '';
-  const handle = author.match(/@[\w]+/)?.[0] || '';
+  const title = extractArticleTitle(node, { body, fallback: 'Media post — open original' });
+  const { authorName, authorHandle } = extractAuthor(node);
   const canonicalUrl = xUrl(sourceUrl);
   const originalUrl = safeUrl(visitUrl) || canonicalUrl;
   const time = new Date().toISOString();
@@ -31,9 +32,9 @@ export function captureNode(node, sourceUrl, bookmarked = false, visitUrl = sour
       canonicalUrl,
       url: originalUrl,
       title,
-      authorName: author.split('@')[0].trim(),
-      authorHandle: handle,
-      publishedAt: node.querySelector('time')?.dateTime || null,
+      authorName: authorName || '',
+      authorHandle: authorHandle || '',
+      publishedAt: getPublishedAt(node),
       createdAt: time
     },
     bookmark: {
@@ -50,10 +51,7 @@ export function captureNode(node, sourceUrl, bookmarked = false, visitUrl = sour
 }
 export function captureCurrent() {
   const visitHref = location.href;
-  const current = xUrl(visitHref);
-  const canonical = xUrl(document.querySelector('link[rel="canonical"]')?.href);
-  const sourceUrl =
-    /\/article\/\d+/.test(current) && /\/status\/\d+/.test(canonical) ? canonical : current;
+  const sourceUrl = xUrl(getCanonicalUrl());
   if (!/\/(?:status|statuses|article)\/\d+/.test(sourceUrl))
     throw new Error('Open an individual X post or long-form article first.');
   const readView = document.querySelector('[data-testid="twitterArticleReadView"]');

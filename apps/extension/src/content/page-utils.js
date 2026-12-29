@@ -1,16 +1,18 @@
 // DOM and extension-context helpers shared by the content-script features.
 import { isSameAuthorCanonicalUrl } from './highlight-utils.js';
 
+const EXTENSION_SELECTOR = [
+  '#twitter-toc-panel',
+  '#xtoc-highlight-button',
+  '#xtoc-highlight-popover',
+  '#xtoc-jump-notice',
+  '#xtoc-inline-toc',
+  '#xtoc-library-capture',
+  'mark.xtoc-highlight'
+].join(', ');
+
 export function isExtensionElement(element) {
-  return Boolean(
-    element?.closest?.('#twitter-toc-panel') ||
-      element?.closest?.('#xtoc-highlight-button') ||
-      element?.closest?.('#xtoc-highlight-popover') ||
-      element?.closest?.('#xtoc-jump-notice') ||
-      element?.closest?.('#xtoc-save-excerpt-button') ||
-      element?.closest?.('#xtoc-inline-toc') ||
-      element?.closest?.('mark.xtoc-highlight')
-  );
+  return Boolean(element?.closest?.(EXTENSION_SELECTOR));
 }
 
 export function isExtensionMutation(mutation) {
@@ -41,13 +43,15 @@ export function getCanonicalUrl() {
     return currentUrl;
   }
 
-  const canonicalLink = document.querySelector('link[rel="canonical"]');
-  if (
-    canonicalLink?.href &&
-    getStatusId(canonicalLink.href) &&
-    isSameAuthorCanonicalUrl(currentUrl, canonicalLink.href)
-  ) {
-    return canonicalLink.href.split('?')[0].split('#')[0];
+  if (/\/article\/\d+/.test(currentUrl)) {
+    const canonicalLink = document.querySelector('link[rel="canonical"]');
+    if (
+      canonicalLink?.href &&
+      getStatusId(canonicalLink.href) &&
+      isSameAuthorCanonicalUrl(currentUrl, canonicalLink.href)
+    ) {
+      return canonicalLink.href.split('?')[0].split('#')[0];
+    }
   }
 
   return currentUrl;
@@ -56,6 +60,75 @@ export function getCanonicalUrl() {
 export function getStatusId(url = getCanonicalUrl()) {
   const match = url.match(/\/status(?:es)?\/(\d+)/);
   return match ? match[1] : null;
+}
+
+function normalizeWhitespace(value) {
+  return value.replace(/\s+/g, ' ').trim();
+}
+
+function getMeaningfulArticleLine(article) {
+  const lines = (article?.textContent || '')
+    .split('\n')
+    .map((line) => normalizeWhitespace(line))
+    .filter((line) => line.length >= 8 && line.length < 180 && !/^\d+$/.test(line));
+  return lines[0] || null;
+}
+
+export function extractAuthor(node, fallbackUrl = '') {
+  const userName = node?.querySelector?.('[data-testid="User-Name"]');
+  const userNameText = userName?.textContent || '';
+  const handleMatch = userNameText.match(/@[\w_]+/);
+  let authorHandle = handleMatch ? handleMatch[0] : null;
+
+  let authorName = null;
+  if (userName) {
+    const spans = userName.querySelectorAll ? Array.from(userName.querySelectorAll('span')) : [];
+    const nameCandidate = spans
+      .map((span) => span.textContent?.trim())
+      .find((text) => text && !text.startsWith('@') && !/^\d+[smhd]$/.test(text));
+    authorName = nameCandidate || userNameText.split('@')[0].trim() || null;
+  }
+
+  if (!authorHandle && fallbackUrl) {
+    const statusMatch = fallbackUrl.match(/^https?:\/\/(?:x|twitter)\.com\/([^/]+)\/status/);
+    authorHandle = statusMatch ? `@${statusMatch[1]}` : null;
+  }
+
+  return { authorName, authorHandle };
+}
+
+export function extractArticleTitle(
+  node,
+  { body = null, tocTitle = null, canonicalUrl = '', fallback = '', allowDocumentTitle = false } = {}
+) {
+  const titleEl =
+    node?.querySelector?.('[data-testid="twitter-article-title"]') ||
+    (allowDocumentTitle ? document.querySelector('[data-testid="twitter-article-title"]') : null);
+  const titleText = titleEl?.textContent?.trim();
+  if (titleText) return titleText;
+
+  if (tocTitle) return tocTitle;
+
+  const heading = (body || node)?.querySelector?.('h1, h2, .longform-header-one, .longform-header-two');
+  const headingText = heading?.textContent?.trim();
+  if (headingText) return headingText;
+
+  if (body) {
+    const preview = body.textContent?.trim().slice(0, 140);
+    if (preview) return preview;
+  } else {
+    const firstLine = getMeaningfulArticleLine(node);
+    if (firstLine) return firstLine;
+  }
+
+  if (fallback) return fallback;
+  const statusId = canonicalUrl ? getStatusId(canonicalUrl) : null;
+  return statusId ? `X / Twitter Article - ${statusId}` : 'X / Twitter Article';
+}
+
+export function getPublishedAt(node) {
+  const time = node?.querySelector?.('time[datetime]') || node?.querySelector?.('time');
+  return time?.dateTime || time?.getAttribute?.('datetime') || null;
 }
 
 // Find the article container (handles both regular tweet and fullscreen article views)

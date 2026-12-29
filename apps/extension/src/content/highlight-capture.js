@@ -4,9 +4,11 @@ import { contentId } from '../library/model.js';
 import { parseHighlightJumpId } from '../library/highlight-link.js';
 import { splitClipTagInput } from '../library/tags.js';
 import {
+  extractArticleTitle,
+  extractAuthor,
   findArticleContainer,
   getCanonicalUrl,
-  getStatusId,
+  getPublishedAt,
   isExtensionContextAvailable,
   isExtensionElement
 } from './page-utils.js';
@@ -61,79 +63,20 @@ let pendingJumpId = '';
 let pendingJumpRetries = 0;
 let handledJumpHash = '';
 
-function normalizeWhitespace(value) {
-  return value.replace(/\s+/g, ' ').trim();
-}
-
-function getMeaningfulArticleLine(article) {
-  const lines = (article?.textContent || '')
-    .split('\n')
-    .map((line) => normalizeWhitespace(line))
-    .filter((line) => line.length >= 8 && line.length < 180 && !/^\d+$/.test(line));
-
-  return lines[0] || null;
-}
-
-function getArticleTitle(article, canonicalUrl) {
-  const titleElement = document.querySelector('[data-testid="twitter-article-title"]');
-  const titleText = titleElement?.textContent?.trim();
-  if (titleText) return titleText;
-
-  const tocTitle = getTocTitle();
-  if (tocTitle) return tocTitle;
-
-  const heading = article?.querySelector?.('h1, h2, .longform-header-one, .longform-header-two');
-  const headingText = heading?.textContent?.trim();
-  if (headingText) return headingText;
-
-  const firstLine = getMeaningfulArticleLine(article);
-  if (firstLine) return firstLine;
-
-  const statusId = getStatusId(canonicalUrl);
-  if (statusId) return `X / Twitter Article - ${statusId}`;
-
-  return 'X / Twitter Article';
-}
-
-function getArticleAuthor(article) {
-  const userName = article?.querySelector?.('[data-testid="User-Name"]');
-  const userNameText = userName?.textContent || '';
-  const handleMatch = userNameText.match(/@[\w_]+/);
-  const authorHandle = handleMatch ? handleMatch[0] : null;
-
-  let authorName = null;
-  if (userName) {
-    const nameCandidate = Array.from(userName.querySelectorAll('span'))
-      .map((span) => span.textContent?.trim())
-      .find((text) => text && !text.startsWith('@') && !/^\d+[smhd]$/.test(text));
-    authorName = nameCandidate || null;
-  }
-
-  if (!authorHandle) {
-    const statusMatch = getCanonicalUrl().match(/^https?:\/\/(?:x|twitter)\.com\/([^/]+)\/status/);
-    return {
-      authorName,
-      authorHandle: statusMatch ? `@${statusMatch[1]}` : null
-    };
-  }
-
-  return { authorName, authorHandle };
-}
-
-function getPublishedAt(article) {
-  return article?.querySelector?.('time[datetime]')?.getAttribute('datetime') || null;
-}
-
 function extractArticleMetadata(article = findArticleContainer()) {
   const canonicalUrl = getCanonicalUrl();
   const timestamp = new Date().toISOString();
-  const { authorName, authorHandle } = getArticleAuthor(article);
+  const { authorName, authorHandle } = extractAuthor(article, canonicalUrl);
 
   return {
     id: contentId(canonicalUrl),
     url: window.location.href,
     canonicalUrl,
-    title: getArticleTitle(article, canonicalUrl),
+    title: extractArticleTitle(article, {
+      tocTitle: getTocTitle(),
+      canonicalUrl,
+      allowDocumentTitle: true
+    }),
     authorName,
     authorHandle,
     publishedAt: getPublishedAt(article),
