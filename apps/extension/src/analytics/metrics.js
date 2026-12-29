@@ -1,8 +1,8 @@
 // Deterministic analysis over stored analytics. Every number shown in the
 // Analytics page comes from here; AI may only interpret these results.
-import { dayKey } from './parse.js';
+import { DAY_MS, dayKey, utcToday } from './time.js';
 
-export const DAY_MS = 86400000;
+export { DAY_MS };
 const BASELINE_POSTS = 30;
 const MIN_BASELINE = 5;
 const OUTLIER_Z = 3.5;
@@ -19,7 +19,7 @@ export function median(values) {
 
 // Day keys (UTC, like X's own analytics) ending at `end`, oldest first.
 export function dayRange(end, days) {
-  const last = Date.parse(`${dayKey(end)}T00:00:00Z`);
+  const last = utcToday(end);
   return Array.from({ length: days }, (_, i) => dayKey(last - (days - 1 - i) * DAY_MS));
 }
 
@@ -43,7 +43,7 @@ export const metricValue = (totals, key) =>
   totals.metricDays && totals.metricDays[key] !== totals.days ? null : totals[key] ?? null;
 
 export function periodBounds(today, days) {
-  const end = Date.parse(`${dayKey(today)}T00:00:00Z`);
+  const end = utcToday(today);
   return { start: end - days * DAY_MS, end };
 }
 

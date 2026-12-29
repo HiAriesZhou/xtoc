@@ -1,6 +1,7 @@
 // Extension-origin IndexedDB. Legacy chrome.storage.local data remains a
 // recovery copy until the user explicitly deletes analytics. No cloud storage.
 import { ANALYTICS_KEYS, applyCapture, emptyAnalytics, readAnalytics } from './analytics/store.js';
+import { dayKey } from './analytics/time.js';
 
 const FIELDS = ['daily', 'hourly', 'heatmap', 'posts', 'inbound', 'postDetails', 'followers'];
 const request = (req) => new Promise((resolve, reject) => {
@@ -115,7 +116,7 @@ export function createAnalyticsRepository({ storage, indexedDB = globalThis.inde
       const keys = {
         daily: Object.keys(parsed.days || {}), hourly: Object.keys(parsed.hours || {}), heatmap: Object.keys(parsed.heatmap || {}),
         posts: (parsed.posts || []).map(p => p.id), inbound: (parsed.mentions || []).map(p => p.id),
-        postDetails: parsed.postId ? [parsed.postId] : [], followers: parsed.account?.followers !== undefined ? [new Date(now).toISOString().slice(0, 10)] : []
+        postDetails: parsed.postId ? [parsed.postId] : [], followers: parsed.account?.followers !== undefined ? [dayKey(now)] : []
       };
       await Promise.all(FIELDS.map(async kind => {
         current[kind] = {};
