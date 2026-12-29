@@ -12,9 +12,16 @@ body { overflow-x: hidden; background: var(--xtoc-surface); }
 .section-link { display: flex; justify-content: space-between; align-items: center; gap: var(--xtoc-space-2); width: 100%; min-height: var(--xtoc-control-md); padding: 0; border: 0; border-radius: var(--xtoc-radius-small); background: none; color: var(--xtoc-text); font-size: var(--xtoc-text-base); font-weight: 700; text-align: left; text-decoration: none; }
 .section-link:hover { color: var(--xtoc-accent); text-decoration: none; }
 .section-link span { color: var(--xtoc-text-muted); font-size: var(--xtoc-text-xs); font-weight: 400; }
+.count-links { display: flex; align-items: center; gap: var(--xtoc-space-2); margin-bottom: var(--xtoc-space-2); color: var(--xtoc-text-muted); font-size: var(--xtoc-text-xs); font-variant-numeric: tabular-nums; }
+.count-link { color: var(--xtoc-text-muted); text-decoration: none; }
+.count-link:hover { color: var(--xtoc-accent); text-decoration: underline; }
 .recent-item { display: flex; gap: var(--xtoc-space-2); align-items: center; height: var(--xtoc-control-md); text-decoration: none; color: var(--xtoc-text); font-size: var(--xtoc-text-sm); }
-.recent-item small { flex: none; width: 60px; color: var(--xtoc-text-muted); }
-.recent-item span, .current-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+a.recent-item:hover { color: var(--xtoc-accent); text-decoration: none; }
+.recent-item.is-static { color: var(--xtoc-text-muted); }
+.recent-icon { display: inline-flex; flex: none; color: var(--xtoc-text-muted); }
+.recent-icon .icon { width: 14px; height: 14px; }
+a.recent-item:hover .recent-icon { color: var(--xtoc-accent); }
+.recent-title, .current-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .summary-period { color: var(--xtoc-text-muted); font-size: var(--xtoc-text-xs); line-height: 1.5; margin: var(--xtoc-space-3) 0; }
 .summary-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--xtoc-space-2); }
 .summary-kpis span { display: block; font-size: var(--xtoc-text-xs); color: var(--xtoc-text-muted); }
