@@ -111,7 +111,7 @@ export function divergingColumns({ days, up, down, upLabel, downLabel, height = 
   const columns = days
     .map((day, i) => {
       const tip = `${shortDay(day)} · ${upLabel} ${format(up[i])} · ${downLabel} ${format(down[i])}`;
-      return `<div class="viz-col" data-viz-tip="${esc(tip)}">
+      return `<div class="viz-col" tabindex="0" data-viz-tip="${esc(tip)}">
         <span class="viz-half viz-half-up"><span class="viz-up" style="height:${(up[i] / max) * 100}%"></span></span>
         <span class="viz-half viz-half-down"><span class="viz-down" style="height:${(down[i] / max) * 100}%"></span></span>
       </div>`;
@@ -132,7 +132,7 @@ export function barList(rows, { kind = 'number', valueLabel = '' } = {}) {
   return `<div class="viz-bars">${rows
     .map(
       (row) => `
-      <div class="viz-bar-row" data-viz-tip="${esc(`${row.label} · ${format(row.value, kind)}${valueLabel ? ` ${valueLabel}` : ''}${row.note ? ` · ${row.note}` : ''}`)}">
+      <div class="viz-bar-row" tabindex="0" data-viz-tip="${esc(`${row.label} · ${format(row.value, kind)}${valueLabel ? ` ${valueLabel}` : ''}${row.note ? ` · ${row.note}` : ''}`)}">
         <span class="viz-bar-label">${esc(row.label)}</span>
         <span class="viz-bar-track"><span class="viz-bar ${row.tone || ''}" style="width:${((row.value || 0) / max) * 100}%"></span></span>
         <span class="viz-bar-value">${esc(format(row.value, kind))}</span>
@@ -163,11 +163,19 @@ export function heatmap(grid, { label, kind = 'compact', unit = '' }) {
     )
     .join('');
   const hours = [0, 6, 12, 18, 23].map((h) => `<span style="grid-column:${h + 2}">${String(h).padStart(2, '0')}</span>`).join('');
+  const tableRows = [];
+  grid.forEach((row, day) => {
+    row.forEach((cell, hour) => {
+      if (cell.value === null || cell.value === undefined) return;
+      tableRows.push([DAYS[day], `${String(hour).padStart(2, '0')}:00`, format(cell.value, kind)]);
+    });
+  });
   return `
     <div class="viz heat" role="img" aria-label="${esc(`${label} by weekday and hour, local time`)}">
       <div class="heat-grid">${rows}<span></span>${hours}</div>
       <div class="heat-scale"><span>Less</span>${Array.from({ length: STEPS }, (_, i) => `<i class="heat-cell q${i + 1}"></i>`).join('')}<span>More</span></div>
-    </div>`;
+    </div>
+    ${dataTable(['Day', 'Hour', unit ? unit[0].toUpperCase() + unit.slice(1) : 'Value'], tableRows)}`;
 }
 
 export function sparkline(values, { width = 72, height = 22 } = {}) {
@@ -190,11 +198,18 @@ export function attachChartHover(root) {
   let tip = document.querySelector('.viz-tip');
   if (!tip) {
     tip = document.createElement('div');
+    tip.id = 'vizTip';
     tip.className = 'viz-tip';
     tip.setAttribute('role', 'tooltip');
     tip.hidden = true;
     document.body.append(tip);
   }
+  let described = null;
+  const clearDescribed = () => {
+    if (!described) return;
+    described.removeAttribute('aria-describedby');
+    described = null;
+  };
   const place = (x, y) => {
     const pad = 12;
     const { width, height } = tip.getBoundingClientRect();
@@ -207,6 +222,7 @@ export function attachChartHover(root) {
     place(x, y);
   };
   const hide = () => {
+    clearDescribed();
     tip.hidden = true;
     root.querySelectorAll('.viz-cross').forEach((cross) => (cross.hidden = true));
   };
@@ -231,6 +247,9 @@ export function attachChartHover(root) {
   root.onfocusin = (event) => {
     const mark = event.target.closest('[data-viz-tip]');
     if (!mark) return;
+    clearDescribed();
+    mark.setAttribute('aria-describedby', tip.id);
+    described = mark;
     const rect = mark.getBoundingClientRect();
     show(mark.dataset.vizTip, rect.left + rect.width / 2, rect.top);
   };

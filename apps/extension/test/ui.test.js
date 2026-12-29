@@ -53,6 +53,10 @@ test('analytics sync status updates keep Data & sync link and toggle Pause sync'
         if (sel === '[data-action="sync"]') return syncBtnEl;
         if (sel === '[data-action="pause-sync"]') return pauseBtnEl;
         return null;
+      },
+      querySelectorAll(sel) {
+        if (sel === '[data-action="sync"]') return [syncBtnEl];
+        return [];
       }
     };
     const ctx = {
@@ -68,6 +72,7 @@ test('analytics sync status updates keep Data & sync link and toggle Pause sync'
     const view = createAnalyticsView(ctx);
     await view.render(main);
     assert.match(main.innerHTML, /href="#data"/);
+    assert.equal((main.innerHTML.match(/data-action="sync"/g) || []).length, 1, 'Empty state renders a single Sync from X CTA');
     assert.equal(pauseBtnEl.hidden, true);
 
     syncState = { running: true, accounts: {} };
@@ -680,4 +685,23 @@ test('data view hides single/empty account picker, disables inert buttons, and k
     globalThis.location = prevLocation;
     globalThis.document = prevDocument;
   }
+});
+
+test('analytics CSV hints link to #data and charts/posts expose keyboard accessibility', async () => {
+  const { coverageNote, findingsCard, postsCard } = await import('../src/options/analytics-sections.js');
+  const { barList, divergingColumns, heatmap } = await import('../src/options/analytics-charts.js');
+  assert.match(coverageNote({ coverage: 3, days: 28 }), /<a href="#data">Import an overview CSV<\/a>/);
+  assert.match(findingsCard([], { comparable: false }), /<a href="#data">Import daily overview data<\/a>/);
+  const sample = createSampleAnalyticsAccount(Date.parse('2026-11-16T12:00:00Z'));
+  const posts = postList(sample, { days: 28, today: Date.parse('2026-11-16T12:00:00Z') });
+  const postsHtml = postsCard(sample, posts, { sort: 'impressions', kind: 'all', limit: 5 });
+  assert.match(postsHtml, /<button type="button" class="a-post-btn" data-post="/);
+  assert.doesNotMatch(postsHtml, /<tr[^>]*tabindex="0"/);
+  assert.match(divergingColumns({ days: ['2026-11-15'], up: [2], down: [1], upLabel: 'Follows', downLabel: 'Unfollows' }), /class="viz-col" tabindex="0"/);
+  assert.match(barList([{ label: 'Text', value: 100 }]), /class="viz-bar-row" tabindex="0"/);
+  const grid = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => ({ value: null })));
+  grid[1][9] = { value: 42, count: 2 };
+  const heatHtml = heatmap(grid, { label: 'Posts', unit: 'impressions' });
+  assert.match(heatHtml, /<details class="viz-table">/);
+  assert.match(heatHtml, /<td>Mon<\/td><td>09:00<\/td><td>42<\/td>/);
 });

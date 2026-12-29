@@ -41,7 +41,7 @@ function deltaBadge(kpi) {
 
 export function coverageNote(summary) {
   if (summary.coverage >= summary.days) return '';
-  return `<p class="hint a-coverage">${esc(`Daily totals cover ${summary.coverage} of ${summary.days} days so far. Missing days are unknown, not zero. Import an overview CSV to fill gaps. Period comparisons require complete data on both sides.`)}</p>`;
+  return `<p class="hint a-coverage">${esc(`Daily totals cover ${summary.coverage} of ${summary.days} days so far. Missing days are unknown, not zero. `)}<a href="#data">Import an overview CSV</a>${esc(' to fill gaps. Period comparisons require complete data on both sides.')}</p>`;
 }
 
 export function kpiTiles(summary) {
@@ -127,8 +127,8 @@ export function postsCard(account, posts, { sort, kind, limit }) {
     .slice(0, limit)
     .map(
       (post) => `
-      <tr data-post="${esc(post.id)}" tabindex="0">
-        <td class="a-post-text"><span class="a-post-title" title="${esc(post.text || '(no text)')}">${esc(post.text || '(no text)')}</span>
+      <tr data-post="${esc(post.id)}">
+        <td class="a-post-text"><button type="button" class="a-post-btn" data-post="${esc(post.id)}" title="${esc(post.text || '(no text)')}">${esc(post.text || '(no text)')}</button>
           <span class="row-meta">${esc(postDate(post.createdAt))}${post.kind === 'reply' ? ` · reply${post.replyTo?.handle ? ` to @${esc(post.replyTo.handle)}` : ''}` : ''}${post.media?.length ? ' · media' : ''}${post.links ? ' · link' : ''}</span></td>
         <td class="num"><span class="a-inline-bar" style="--w:${(post.stats.impressions / max) * 100}%"></span>${esc(format(post.stats.impressions, 'compact'))}</td>
         <td class="num">${esc(format(post.stats.engagementRate, 'percent'))}</td>
@@ -381,9 +381,9 @@ export function findingsCard(posts, summary) {
   const originals = posts.filter(p => p.kind !== 'reply');
   const p = contentPerformance(originals);
   const lines = [];
-  if (p.measured >= 5 && p.topShare !== null) lines.push(`${format(p.topShare, 'percent')} of captured original-post impressions came from one post. Compare the median (${format(p.median)}) with that top result before repeating its format.`);
-  if (originals.length) lines.push(`${originals.length} original posts and ${posts.length-originals.length} replies were published in the selected window. Review them separately: they reach different audiences.`);
-  if (!summary.comparable) lines.push('A period-on-period growth comparison is not available yet. Import daily overview data for both periods to make it comparable.');
-  if (!lines.length) lines.push('Review content by bookmarks, profile visits or follows to match the outcome you care about.');
-  return card('What to look at', `<ul class="a-lines">${lines.slice(0,3).map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`, {sub:'Computed from captured data. Patterns are observations, not causal explanations.'});
+  if (p.measured >= 5 && p.topShare !== null) lines.push(esc(`${format(p.topShare, 'percent')} of captured original-post impressions came from one post. Compare the median (${format(p.median)}) with that top result before repeating its format.`));
+  if (originals.length) lines.push(esc(`${originals.length} original posts and ${posts.length-originals.length} replies were published in the selected window. Review them separately: they reach different audiences.`));
+  if (!summary.comparable) lines.push(`${esc('A period-on-period growth comparison is not available yet. ')}<a href="#data">Import daily overview data</a>${esc(' for both periods to make it comparable.')}`);
+  if (!lines.length) lines.push(esc('Review content by bookmarks, profile visits or follows to match the outcome you care about.'));
+  return card('What to look at', `<ul class="a-lines">${lines.slice(0,3).map(l=>`<li>${l}</li>`).join('')}</ul>`, {sub:'Computed from captured data. Patterns are observations, not causal explanations.'});
 }
