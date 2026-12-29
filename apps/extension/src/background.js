@@ -22,7 +22,11 @@ let writes = Promise.resolve();
 let memoryConfig = null; // fallback when storage.session is unavailable
 const requests = new Map();
 
-const load = async () => readState(await chrome.storage.local.get(Object.values(KEYS)));
+const ALL_KEYS = Object.values(KEYS);
+const HIGHLIGHT_WRITE_KEYS = [KEYS.articles, KEYS.highlights];
+
+const loadKeys = async (keys = ALL_KEYS) => readState(await chrome.storage.local.get(keys));
+const load = async () => loadKeys(ALL_KEYS);
 
 // Every library write runs here, one at a time, so concurrent saves from
 // several tabs cannot overwrite each other. Only changed keys are written.
@@ -35,15 +39,21 @@ function enqueue(fn) {
 const analytics = createAnalyticsService({});
 analytics.recover().catch(() => {});
 
-function transaction(fn) {
+function transaction(fn, options = {}) {
+  const readKeys = options.readKeys || ALL_KEYS;
+  const writeKeys = options.writeKeys || readKeys;
   return enqueue(async () => {
-    const state = await load();
+    const state = await loadKeys(readKeys);
+    const snapshot = writeState(state);
     const before = Object.fromEntries(
-      Object.entries(writeState(state)).map(([k, v]) => [k, JSON.stringify(v)])
+      writeKeys.map((k) => [k, JSON.stringify(snapshot[k])])
     );
     const result = await fn(state);
+    const nextSnapshot = writeState(state);
     const changes = Object.fromEntries(
-      Object.entries(writeState(state)).filter(([k, v]) => JSON.stringify(v) !== before[k])
+      writeKeys
+        .filter((k) => JSON.stringify(nextSnapshot[k]) !== before[k])
+        .map((k) => [k, nextSnapshot[k]])
     );
     try {
       if (Object.keys(changes).length) await chrome.storage.local.set(changes);
@@ -265,7 +275,7 @@ async function readSeed() {
 
 const xHandleFromUrl = (rawUrl) => {
   try {
-    const match = new URL(rawUrl).pathname.match(/^\/([A-Za-z0-9_]{1,15})\/(?:status|article)\/\d+(?:\/|$)/i);
+    const match = new URL(rawUrl).pathname.match(/^\/([A-Za-z0-9_]{1,15})\/(?:status|statuses|article)\/\d+(?:\/|$)/i);
     return match ? match[1].toLowerCase() : '';
   } catch {
     return '';
@@ -280,15 +290,34 @@ const isXFocusArticleUrl = (rawUrl) => {
   }
 };
 
-function canEditHighlightFromSender(senderUrl, existing, article, claimedArticleId) {
-  const pageArticleId = contentId(senderUrl);
+const isXStatusUrl = (rawUrl) => {
+  try {
+    return /^\/([A-Za-z0-9_]{1,15})\/status(?:es)?\/\d+(?:\/|$)/i.test(new URL(rawUrl).pathname);
+  } catch {
+    return false;
+  }
+};
+
+function canEditHighlightFromUrl(senderUrl, existing, article, claimedArticleId) {
+  let pageArticleId;
+  try {
+    pageArticleId = contentId(senderUrl);
+  } catch {
+    return false;
+  }
   if (existing.articleId === pageArticleId) return true;
   for (const url of [existing.pageUrl, article?.url, article?.canonicalUrl]) {
     if (url && contentId(url) === pageArticleId) return true;
   }
-  // X Focus mode (/user/article/<articleId>) can resolve to a canonical /user/status/<statusId>.
-  // Allow editing only when the sender is a Focus-mode article tab for the same author and claims the matching articleId.
-  if (isXFocusArticleUrl(senderUrl) && claimedArticleId === existing.articleId) {
+  // X Focus mode (/user/article/<articleId>) and status mode (/user/status/<statusId>)
+  // can refer to the same long-form article. Allow editing when the sender is a matching
+  // Focus-mode or status tab for the same author and claims the matching articleId.
+  const isCrossMode =
+    (isXFocusArticleUrl(senderUrl) &&
+      (isXStatusUrl(article?.canonicalUrl) || isXStatusUrl(existing.pageUrl))) ||
+    (isXStatusUrl(senderUrl) &&
+      (isXFocusArticleUrl(article?.canonicalUrl) || isXFocusArticleUrl(existing.pageUrl)));
+  if (isCrossMode && claimedArticleId === existing.articleId) {
     const senderHandle = xHandleFromUrl(senderUrl);
     const knownHandles = [
       String(article?.authorHandle || '').replace(/^@/, '').trim().toLowerCase(),
@@ -299,6 +328,11 @@ function canEditHighlightFromSender(senderUrl, existing, article, claimedArticle
     if (senderHandle && knownHandles.includes(senderHandle)) return true;
   }
   return false;
+}
+
+function canEditHighlightFromSender(sender, existing, article, claimedArticleId) {
+  const urls = [sender?.url, sender?.tab?.url].filter(Boolean);
+  return urls.some((url) => canEditHighlightFromUrl(url, existing, article, claimedArticleId));
 }
 
 async function dispatch(message, sender) {
@@ -329,16 +363,23 @@ async function dispatch(message, sender) {
   if (action === 'highlights:load') {
     if (!fromXPage(sender) || !validId(payload.articleId)) throw new Error('Not allowed.');
     await writes;
-    const state = await load();
+    const state = await loadKeys([KEYS.highlights]);
     return Object.values(state.highlights).filter((highlight) => highlight.articleId === payload.articleId);
   }
   if (action === 'highlights:edit' || action === 'highlights:delete') {
     if (!fromXPage(sender) || !validId(payload.id)) throw new Error('Not allowed.');
+    const txOptions =
+      action === 'highlights:edit'
+        ? { readKeys: HIGHLIGHT_WRITE_KEYS, writeKeys: HIGHLIGHT_WRITE_KEYS }
+        : { readKeys: ALL_KEYS, writeKeys: HIGHLIGHT_WRITE_KEYS };
     return transaction((state) => {
       const existing = state.highlights[payload.id];
-      if (!existing) throw new Error('This item no longer exists.');
+      if (!existing) {
+        if (action === 'highlights:delete') return { deleted: payload.id, alreadyDeleted: true };
+        throw new Error('This item no longer exists.');
+      }
       const article = state.articles[existing.articleId];
-      if (!canEditHighlightFromSender(sender.url, existing, article, payload.articleId)) {
+      if (!canEditHighlightFromSender(sender, existing, article, payload.articleId)) {
         throw new Error('Not allowed.');
       }
       if (action === 'highlights:edit') {
@@ -353,12 +394,16 @@ async function dispatch(message, sender) {
       }
       mutate(state, 'delete', { type: 'highlight', ids: [payload.id] });
       return { deleted: payload.id };
-    });
+    }, txOptions);
   }
   if (action === 'library:capture' || action === 'library:saveClip' || action === 'library:saveHighlight') {
     if (!fromXPage(sender)) throw new Error('Saving must start on X.');
+    const isHighlightSave = action === 'library:saveHighlight' || action === 'library:saveClip';
     const mutation = action === 'library:saveHighlight' ? 'saveHighlight' : action.slice('library:'.length);
-    return transaction((state) => mutate(state, mutation, payload));
+    return transaction(
+      (state) => mutate(state, mutation, payload),
+      isHighlightSave ? { readKeys: HIGHLIGHT_WRITE_KEYS, writeKeys: HIGHLIGHT_WRITE_KEYS } : {}
+    );
   }
   if (action.startsWith('analytics:window')) {
     if (!fromXPage(sender)) throw new Error('Sync controls must come from X.');

@@ -357,7 +357,7 @@
   box-sizing: border-box;
   align-items: center;
   justify-content: center;
-  width: 168px;
+  width: 176px;
   height: 32px;
   padding: 0 12px;
   border: 1px solid rgb(207, 217, 222);
@@ -397,14 +397,24 @@
 }
 
 #xtoc-highlight-button[data-state="saved"] {
+  border-color: transparent;
   background: rgb(0, 186, 124);
   color: rgb(255, 255, 255);
 }
 
+#xtoc-highlight-button[data-state="saved"]:hover {
+  background: rgb(0, 162, 108);
+}
+
 #xtoc-highlight-button[data-state="duplicate"],
 #xtoc-highlight-button[data-state="error"] {
+  border-color: transparent;
   background: rgb(83, 100, 113);
   color: rgb(255, 255, 255);
+}
+
+#xtoc-highlight-button[data-state="duplicate"]:hover {
+  background: rgb(69, 84, 96);
 }
 
 mark.xtoc-highlight {
@@ -650,8 +660,7 @@ mark.xtoc-highlight[data-theme="dark"].xtoc-highlight-target {
   color: var(--hl-danger);
 }
 
-#xtoc-highlight-popover .hl-pop-btn.danger:hover:not(:disabled),
-#xtoc-highlight-popover .hl-pop-btn.danger[data-confirm="true"] {
+#xtoc-highlight-popover .hl-pop-btn.danger:hover:not(:disabled) {
   background: var(--hl-danger-bg);
 }
 
@@ -690,12 +699,6 @@ mark.xtoc-highlight[data-theme="dark"].xtoc-highlight-target {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  mark.xtoc-highlight {
-    transition: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
