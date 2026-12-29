@@ -352,15 +352,6 @@ export class TOCPanel {
     this.panel.style.top = `${nextY}px`;
   }
 
-  toggle(toc) {
-    if (this.isVisible) {
-      this.hide();
-    } else {
-      this.show(toc);
-      this.persistLocalState({ tocPanelVisible: true });
-    }
-  }
-
   destroy() {
     this.isDragging = false;
     this.stopDragListeners();

@@ -10,6 +10,7 @@ import {
 import { extractTOC, getPageKind } from './toc-extract.js';
 import { TOCPanel } from './toc-panel.js';
 import { INLINE_TOC_ID, InlineToc } from './toc-inline.js';
+import { MIN_SECTIONS, countSections } from './toc-placement.js';
 import { TOC_PREFS_KEY, normalizeTocPrefs } from '../library/toc-prefs.js';
 import {
   destroyHighlightFeature,
@@ -29,12 +30,17 @@ let bookmarkImport = null;
 let analyticsBridge = null;
 let pageObserver = null;
 let initialExtractTimeout = null;
+let tocExtractTimeout = null;
+let headerFlashTimer = null;
+let flashedHeader = null;
 let active = true; // false once this instance is torn down
 let tocData = [];
 let headerElements = [];
 let tocPanel = null;
 let inlineToc = null;
 let tocPrefs = normalizeTocPrefs();
+let pendingPanelRestore = false;
+let lastHref = window.location.href;
 let resizeFrame = null;
 const pendingPrefWrites = new Set(); // this tab's writes, to skip their echoes
 
@@ -60,15 +66,41 @@ function computeHighlightCounts() {
 // moves with X's layout and steps aside while the floating panel is open.
 function syncInlineToc() {
   if (!active || !inlineToc) return;
-  const highlightCounts = computeHighlightCounts();
+  const pageKind = getPageKind();
+  const panelVisible = Boolean(tocPanel?.isVisible);
+  const inlineEligible =
+    tocPrefs.autoShow && !panelVisible && pageKind === 'article' && countSections(tocData) >= MIN_SECTIONS;
+  const highlightCounts = panelVisible || inlineEligible ? computeHighlightCounts() : [];
   inlineToc.update({
     toc: tocData,
-    pageKind: getPageKind(),
+    pageKind,
     prefs: tocPrefs,
-    poppedOut: Boolean(tocPanel?.isVisible),
+    poppedOut: panelVisible,
     highlightCounts
   });
-  tocPanel?.setHighlightCounts(highlightCounts);
+  if (panelVisible) {
+    tocPanel.applyTheme();
+    tocPanel.setHighlightCounts(highlightCounts);
+  }
+}
+
+function maybeRestorePanel() {
+  if (!pendingPanelRestore || !tocPanel || tocPanel.isVisible || tocData.length === 0) return;
+  pendingPanelRestore = false;
+  tocPanel.show(tocData, computeHighlightCounts());
+}
+
+function checkRouteChange() {
+  const href = window.location.href;
+  if (href === lastHref) return false;
+  const previousBase = lastHref.split('#')[0];
+  lastHref = href;
+  if (href.split('#')[0] !== previousBase) {
+    pendingPanelRestore = false;
+  }
+  handleHighlightRouteChange();
+  bookmarkImport?.refresh();
+  return true;
 }
 
 // Writes only the changed fields over the stored value, so a change made in
@@ -117,6 +149,8 @@ function handleResize() {
 }
 
 function showFloatingPanel() {
+  if (!tocPanel) return;
+  pendingPanelRestore = false;
   refreshTOC();
   tocPanel.show(tocData, computeHighlightCounts());
   tocPanel.persistLocalState({ tocPanelVisible: true });
@@ -126,11 +160,20 @@ function showFloatingPanel() {
 const tocTitle = () =>
   tocData.find((item) => item.level === 1)?.text || headerElements[0]?.text || null;
 
+function clearHeaderFlash() {
+  clearTimeout(headerFlashTimer);
+  headerFlashTimer = null;
+  if (flashedHeader) {
+    flashedHeader.style.backgroundColor = '';
+    flashedHeader.style.transition = '';
+    flashedHeader = null;
+  }
+}
+
 // Scroll to specific header by index
 function scrollToHeader(index) {
   const header = headerElements[index];
   if (header && header.element) {
-    // Get the element's position
     const rect = header.element.getBoundingClientRect();
     const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
     const maximumScroll = document.documentElement.scrollHeight - window.innerHeight;
@@ -144,12 +187,12 @@ function scrollToHeader(index) {
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
     });
 
-    header.element.style.transition = 'background-color 0.3s ease';
-    header.element.style.backgroundColor = 'rgba(29, 155, 240, 0.2)';
+    clearHeaderFlash();
+    flashedHeader = header.element;
+    flashedHeader.style.transition = 'background-color 0.3s ease';
+    flashedHeader.style.backgroundColor = 'rgba(29, 155, 240, 0.2)';
 
-    setTimeout(() => {
-      header.element.style.backgroundColor = '';
-    }, 2000);
+    headerFlashTimer = setTimeout(clearHeaderFlash, 2000);
   }
 }
 
@@ -157,17 +200,14 @@ function scrollToHeader(index) {
 async function init() {
   bookmarkImport = initBookmarkImport();
   analyticsBridge = initAnalyticsBridge();
-  // Wait for page to fully load
-  initialExtractTimeout = setTimeout(() => {
-    refreshTOC();
-    syncInlineToc();
-  }, 1500);
 
-  // Initialize TOC Panel
   tocPanel = new TOCPanel({
     getHeaders: () => headerElements,
     onSelect: scrollToHeader,
-    onVisibilityChange: syncInlineToc
+    onVisibilityChange: (isVisible) => {
+      if (!isVisible) pendingPanelRestore = false;
+      syncInlineToc();
+    }
   });
   await tocPanel.init();
   if (!active) return tocPanel.destroy();
@@ -182,27 +222,42 @@ async function init() {
   });
   initHighlightFeature({ getTocTitle: tocTitle, onHighlightsChange: syncInlineToc });
 
-  // Check if panel was visible before
   const storage = await chrome.storage.local.get(['tocPanelVisible', TOC_PREFS_KEY]);
   if (!active) return;
   tocPrefs = normalizeTocPrefs(storage[TOC_PREFS_KEY]);
+  pendingPanelRestore = Boolean(storage.tocPanelVisible);
   chrome.storage.onChanged.addListener(handleStorageChange);
   window.addEventListener('resize', handleResize);
+  window.addEventListener('popstate', checkRouteChange);
+  window.addEventListener('hashchange', checkRouteChange);
+  document.addEventListener('visibilitychange', checkRouteChange);
+
+  refreshTOC();
+  maybeRestorePanel();
   syncInlineToc();
-  if (storage.tocPanelVisible && tocData.length > 0) {
-    tocPanel.show(tocData, computeHighlightCounts());
+
+  // Fallback for slow SPA hydration when the article DOM is not yet mounted at document_idle.
+  if (tocData.length === 0) {
+    initialExtractTimeout = setTimeout(() => {
+      if (!active) return;
+      refreshTOC();
+      maybeRestorePanel();
+      syncInlineToc();
+    }, 1500);
   }
 
   // Watch for dynamic content (SPA navigation)
   const observer = new MutationObserver((mutations) => {
-    handleHighlightRouteChange();
+    checkRouteChange();
     if (mutations.every(isExtensionMutation)) return;
-    clearTimeout(window.tocExtractTimeout);
-    window.tocExtractTimeout = setTimeout(() => {
+    clearTimeout(tocExtractTimeout);
+    tocExtractTimeout = setTimeout(() => {
+      if (!active) return;
       const previous = tocData;
       const nextToc = refreshTOC();
       const tocChanged = !areTocEntriesEqual(previous, nextToc);
-      if (tocPanel.isVisible && tocChanged) {
+      maybeRestorePanel();
+      if (tocPanel?.isVisible && tocChanged) {
         tocPanel.show(nextToc, computeHighlightCounts());
       }
       syncInlineToc();
@@ -234,10 +289,9 @@ function handleMessage(message, sender, sendResponse) {
     } catch (error) {
       sendResponse({ ok: false, error: error.message });
     }
-    return true;
+    return false;
   }
   if (message.action === 'getTOC') {
-    refreshTOC();
     sendResponse({
       toc: tocData,
       isPanelVisible: tocPanel?.isVisible || false,
@@ -245,33 +299,18 @@ function handleMessage(message, sender, sendResponse) {
       pageKind: getPageKind(),
       bookmarkImport: bookmarkImport?.status()
     });
-  } else if (message.action === 'scrollTo') {
-    scrollToHeader(message.index);
-    sendResponse({ success: true });
-  } else if (message.action === 'togglePanel') {
-    refreshTOC();
-    tocPanel.setHighlightCounts(computeHighlightCounts());
-    tocPanel.toggle(tocData);
-    sendResponse({ isVisible: tocPanel.isVisible });
-  } else if (message.action === 'showPanel') {
-    refreshTOC();
-    tocPanel.show(tocData, computeHighlightCounts());
-    sendResponse({ isVisible: true });
-  } else if (message.action === 'hidePanel') {
-    tocPanel.hide();
-    sendResponse({ isVisible: false });
-  } else if (message.action === 'setTocPrefs') {
-    const patch = {};
-    for (const key of ['autoShow', 'collapsed']) {
-      if (typeof message.prefs?.[key] === 'boolean') patch[key] = message.prefs[key];
-    }
-    saveTocPrefs(patch).then(() => {
-      syncInlineToc();
-      sendResponse({ ok: true, prefs: tocPrefs });
-    });
+    return false;
   }
-
-  return true;
+  if (message.action === 'showPanel') {
+    if (!tocPanel) {
+      sendResponse({ isVisible: false });
+      return false;
+    }
+    showFloatingPanel();
+    sendResponse({ isVisible: true });
+    return false;
+  }
+  return false;
 }
 chrome.runtime.onMessage.addListener(handleMessage);
 
@@ -281,11 +320,15 @@ chrome.runtime.onMessage.addListener(handleMessage);
 function teardown() {
   active = false;
   clearTimeout(initialExtractTimeout);
-  clearTimeout(window.tocExtractTimeout);
+  clearTimeout(tocExtractTimeout);
+  clearHeaderFlash();
   pageObserver?.disconnect();
   tocPanel?.destroy();
   inlineToc?.destroy();
   window.removeEventListener('resize', handleResize);
+  window.removeEventListener('popstate', checkRouteChange);
+  window.removeEventListener('hashchange', checkRouteChange);
+  document.removeEventListener('visibilitychange', checkRouteChange);
   if (resizeFrame) cancelAnimationFrame(resizeFrame);
   destroyHighlightFeature();
   bookmarkImport?.destroy();

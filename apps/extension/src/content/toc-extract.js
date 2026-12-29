@@ -34,14 +34,11 @@ export function extractTOC() {
   const article = findArticleContainer();
 
   if (!article) {
-    console.log('[TOC] No article container found');
     return { toc: [], headers: [] };
   }
 
   const toc = [];
   const headerElements = [];
-
-  console.log('[TOC] Article found, extracting headers...');
 
   // First, try to find the article title using data-testid="twitter-article-title"
   let titleText = null;
@@ -85,7 +82,6 @@ export function extractTOC() {
   const headers = article.querySelectorAll(
     '.longform-header-one, .longform-header-two, .longform-header-three, h2, h3, h4, h5, h6'
   );
-  console.log(`[TOC] Found ${headers.length} headers`);
 
   headers.forEach((header, index) => {
     if (header.closest('nav') || header.closest('footer') || header.closest('header')) {
@@ -119,6 +115,5 @@ export function extractTOC() {
     });
   });
 
-  console.log('[TOC] Extracted TOC:', toc);
   return { toc, headers: headerElements };
 }

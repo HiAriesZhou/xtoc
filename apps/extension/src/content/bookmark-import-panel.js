@@ -8,7 +8,6 @@ import { closeMenuOutside, importCommands, importLabel, importProgress, importSc
 import { startImportScroll } from './bookmark-import-scroll.js';
 
 const SCAN_DELAY_MS = 1500;
-const ROUTE_CHECK_MS = 1500;
 const MAX_ITEMS = 1000;
 const IDLE_MS = 6000; // only stationary, empty scans count towards the end
 const MAX_PENDING = 32; // stop moving if local saves cannot keep up
@@ -431,13 +430,12 @@ export function initBookmarkImport() {
 
   render();
   refresh();
-  const timer = setInterval(refresh, ROUTE_CHECK_MS);
   return {
     status,
     perform,
+    refresh,
     destroy() {
       stopped = true;
-      clearInterval(timer);
       document.removeEventListener('pointerdown', onOutsidePointer, true);
       host.remove();
     }
