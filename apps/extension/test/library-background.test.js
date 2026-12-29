@@ -6,11 +6,13 @@ let listener, menuListener;
 const tabMessages = [];
 let failWrite = false;
 let localWrites = 0;
+let localGetCalls = [];
 let local = {},
   session = {};
 const area = (ref) => ({
   async get(keys) {
     await new Promise((r) => setTimeout(r, 1));
+    if (ref() === local) localGetCalls.push(keys);
     const data = ref();
     return Object.fromEntries(
       (keys === null ? Object.keys(data) : Array.isArray(keys) ? keys : [keys])
@@ -222,6 +224,61 @@ test('highlights:edit and highlights:delete support Focus mode /article/<id> whe
   );
   assert.equal(deleted.ok, true);
   assert.equal(local.twitterTocExcerpts.highlight_focus_1, undefined);
+
+  // Deleting an already-deleted highlight succeeds idempotently.
+  const deletedAgain = await call(
+    'highlights:delete',
+    { id: 'highlight_focus_1', articleId: 'article_888' },
+    focusSender
+  );
+  assert.equal(deletedAgain.ok, true);
+  assert.equal(deletedAgain.data.alreadyDeleted, true);
+});
+
+test('highlights:delete supports article-to-status cross-mode, sender.tab.url fallback, and scoped storage reads', async () => {
+  const focusSender = { id: 'test-extension', url: 'https://x.com/bidi_author/article/555555', tab: { id: 8, url: 'https://x.com/bidi_author/article/555555' } };
+  const statusSenderViaTab = { id: 'test-extension', url: 'https://x.com/home', tab: { id: 9, url: 'https://x.com/bidi_author/status/444444' } };
+
+  localGetCalls = [];
+  const saved = await call(
+    'library:saveHighlight',
+    {
+      article: {
+        id: 'article_555555',
+        canonicalUrl: 'https://x.com/bidi_author/article/555555',
+        authorHandle: '@bidi_author',
+        title: 'Bidirectional article'
+      },
+      highlight: {
+        id: 'highlight_bidi_1',
+        articleId: 'article_555555',
+        text: 'Fast highlight passage',
+        root: 'longform',
+        startOffset: 0,
+        endOffset: 22,
+        pageUrl: 'https://x.com/bidi_author/article/555555'
+      }
+    },
+    focusSender
+  );
+  assert.equal(saved.ok, true);
+  // Save and load should not read xtocLibraryItems (bookmarks).
+  assert.ok(localGetCalls.length > 0);
+  assert.ok(localGetCalls.every((keys) => Array.isArray(keys) && !keys.includes('xtocLibraryItems')));
+
+  localGetCalls = [];
+  const loaded = await call('highlights:load', { articleId: 'article_555555' }, focusSender);
+  assert.equal(loaded.ok, true);
+  assert.deepEqual(localGetCalls, [['twitterTocExcerpts']]);
+
+  // Same author's status tab (matched via sender.tab.url) claiming article_555555 can delete.
+  const deleted = await call(
+    'highlights:delete',
+    { id: 'highlight_bidi_1', articleId: 'article_555555' },
+    statusSenderViaTab
+  );
+  assert.equal(deleted.ok, true);
+  assert.equal(local.twitterTocExcerpts.highlight_bidi_1, undefined);
 });
 
 test('import status is bounded and scoped; duplicate imports avoid storage writes', async () => {

@@ -1,4 +1,6 @@
 // DOM and extension-context helpers shared by the content-script features.
+import { isSameAuthorCanonicalUrl } from './highlight-utils.js';
+
 export function isExtensionElement(element) {
   return Boolean(
     element?.closest?.('#twitter-toc-panel') ||
@@ -40,7 +42,11 @@ export function getCanonicalUrl() {
   }
 
   const canonicalLink = document.querySelector('link[rel="canonical"]');
-  if (canonicalLink?.href && getStatusId(canonicalLink.href)) {
+  if (
+    canonicalLink?.href &&
+    getStatusId(canonicalLink.href) &&
+    isSameAuthorCanonicalUrl(currentUrl, canonicalLink.href)
+  ) {
     return canonicalLink.href.split('?')[0].split('#')[0];
   }
 

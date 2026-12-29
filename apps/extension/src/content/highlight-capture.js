@@ -10,7 +10,11 @@ import {
   isExtensionContextAvailable,
   isExtensionElement
 } from './page-utils.js';
-import { allAppliedMarksPresent, findHighlightPosition, routeKeyFromUrl } from './highlight-utils.js';
+import {
+  allAppliedMarksPresent,
+  planHighlightWraps,
+  routeKeyFromUrl
+} from './highlight-utils.js';
 import { pickTocTheme } from './toc-placement.js';
 
 const BUTTON_ID = 'xtoc-highlight-button';
@@ -21,6 +25,7 @@ const TARGET_CLASS = 'xtoc-highlight-target';
 const CONTEXT_LENGTH = 80;
 const MIN_HIGHLIGHT_LENGTH = 3;
 const JUMP_MAX_RETRIES = 6;
+const UNDO_WINDOW_MS = 3200;
 const ROOT_SELECTORS = [
   ['longform', '[data-testid="longformRichTextComponent"]'],
   ['tweet', '[data-testid="tweetText"]'],
@@ -32,6 +37,7 @@ let highlightButton = null;
 let highlightPopover = null;
 let jumpNotice = null;
 let currentSelection = null;
+let recentHighlight = null;
 let lastRouteKey = routeKeyFromUrl(window.location.href);
 let lastAppliedSignature = '';
 let lastAppliedHighlightIds = [];
@@ -40,7 +46,6 @@ let refreshVersion = 0;
 let routeTimer = null;
 let selectionTimer = null;
 let highlightButtonTimer = null;
-let popoverDeleteTimer = null;
 let popoverSaveCloseTimer = null;
 let popoverPositionRaf = 0;
 let jumpNoticeTimer = null;
@@ -52,7 +57,6 @@ let onHighlightsChange = () => {};
 let loadedHighlights = new Map();
 let activePopoverId = '';
 let activePopoverUpdatedAt = '';
-let popoverDeleteConfirm = false;
 let pendingJumpId = '';
 let pendingJumpRetries = 0;
 let handledJumpHash = '';
@@ -209,8 +213,7 @@ function rangeOffset(root, container, offset, nodes = textNodes(root)) {
   return total;
 }
 
-function rangeData(root, range) {
-  const nodes = textNodes(root);
+function rangeData(root, range, nodes = textNodes(root)) {
   const source = rootText(root, nodes);
   const rawStart = rangeOffset(root, range.startContainer, range.startOffset, nodes);
   const rawEnd = rangeOffset(root, range.endContainer, range.endOffset, nodes);
@@ -229,32 +232,6 @@ function rangeData(root, range) {
   };
 }
 
-function rangeFromOffsets(root, nodes, startOffset, endOffset) {
-  let cursor = 0;
-  let startNode = null;
-  let endNode = null;
-  let startLocal = 0;
-  let endLocal = 0;
-  for (const node of nodes) {
-    const next = cursor + node.nodeValue.length;
-    if (!startNode && startOffset <= next) {
-      startNode = node;
-      startLocal = Math.max(0, startOffset - cursor);
-    }
-    if (!endNode && endOffset <= next) {
-      endNode = node;
-      endLocal = Math.max(0, endOffset - cursor);
-      break;
-    }
-    cursor = next;
-  }
-  if (!startNode || !endNode) return null;
-  const range = document.createRange();
-  range.setStart(startNode, Math.min(startLocal, startNode.nodeValue.length));
-  range.setEnd(endNode, Math.min(endLocal, endNode.nodeValue.length));
-  return range;
-}
-
 function pageTheme() {
   return pickTocTheme({
     background: getComputedStyle(document.body).backgroundColor,
@@ -262,36 +239,58 @@ function pageTheme() {
   });
 }
 
-function wrapRange(root, startOffset, endOffset, id) {
-  const nodes = textNodes(root);
+function buildNodeSpans(nodes) {
+  const spans = [];
   let cursor = 0;
-  const segments = [];
   for (const node of nodes) {
-    const next = cursor + node.nodeValue.length;
-    const start = Math.max(0, startOffset - cursor);
-    const end = Math.min(node.nodeValue.length, endOffset - cursor);
-    if (start < end) segments.push({ node, start, end });
-    cursor = next;
-    if (cursor >= endOffset) break;
+    const length = node.nodeValue.length;
+    spans.push({ node, start: cursor, end: cursor + length });
+    cursor += length;
   }
+  return spans;
+}
+
+function wrapRangeInSpans(spans, startOffset, endOffset, id, theme) {
+  const segments = [];
+  for (const span of spans) {
+    if (span.end <= startOffset) continue;
+    if (span.start >= endOffset) break;
+    if (span.node.parentElement?.closest?.(`mark.${HIGHLIGHT_CLASS}`)) continue;
+    const start = Math.max(0, startOffset - span.start);
+    const end = Math.min(span.node.nodeValue.length, endOffset - span.start);
+    if (start < end) segments.push({ node: span.node, start, end });
+  }
+  if (!segments.length) return false;
   for (const segment of segments.reverse()) {
     const range = document.createRange();
     range.setStart(segment.node, segment.start);
     range.setEnd(segment.node, segment.end);
     const mark = document.createElement('mark');
     mark.className = HIGHLIGHT_CLASS;
-    mark.dataset.theme = pageTheme();
+    mark.dataset.theme = theme;
     mark.dataset.xtocHighlightId = id;
     mark.setAttribute('role', 'button');
     mark.title = 'Click to add tags, note, or remove';
     range.surroundContents(mark);
   }
+  return true;
+}
+
+function unwrapMarks(marks) {
+  const parents = new Set();
+  marks.forEach((mark) => {
+    if (mark.parentNode) parents.add(mark.parentNode);
+    mark.replaceWith(...mark.childNodes);
+  });
+  parents.forEach((parent) => parent.normalize());
 }
 
 function removeHighlightMarks() {
-  document.querySelectorAll(`mark.${HIGHLIGHT_CLASS}`).forEach((mark) => {
-    mark.replaceWith(...mark.childNodes);
-  });
+  unwrapMarks(Array.from(document.querySelectorAll(`mark.${HIGHLIGHT_CLASS}`)));
+}
+
+function removeMarksById(id) {
+  unwrapMarks(findMarksById(id));
 }
 
 function findMarksById(id) {
@@ -417,6 +416,29 @@ function queueJumpFromLocation() {
   tryPendingJump();
 }
 
+function computeHighlightSignature(article, articleId, theme, highlights) {
+  const root = rootForKey(article, 'article');
+  const source = rootText(root);
+  const items = Array.from(highlights)
+    .sort((a, b) => String(a.id || '').localeCompare(String(b.id || '')))
+    .map((highlight) => `${highlight.id}:${highlight.startOffset}:${highlight.endOffset}:${highlight.text}`)
+    .join('|');
+  return `${articleId}:${theme}:${source}:${items}`;
+}
+
+function syncAppliedSignature(article = findArticleContainer(), articleId = currentArticleId()) {
+  if (!article || !articleId) {
+    lastAppliedSignature = '';
+    return;
+  }
+  lastAppliedSignature = computeHighlightSignature(
+    article,
+    articleId,
+    pageTheme(),
+    loadedHighlights.values()
+  );
+}
+
 export async function refreshHighlights() {
   const articleId = currentArticleId();
   const article = findArticleContainer();
@@ -427,12 +449,8 @@ export async function refreshHighlights() {
     if (version !== refreshVersion) return;
     loadedHighlights = new Map(highlights.map((highlight) => [highlight.id, highlight]));
     if (activePopoverId && !loadedHighlights.has(activePopoverId)) closeHighlightPopover();
-    const root = rootForKey(article, 'article');
-    const source = rootText(root);
     const theme = pageTheme();
-    const signature = `${articleId}:${theme}:${source}:${highlights
-      .map((highlight) => `${highlight.id}:${highlight.startOffset}:${highlight.endOffset}:${highlight.text}`)
-      .join('|')}`;
+    const signature = computeHighlightSignature(article, articleId, theme, highlights);
     const renderedIds = Array.from(
       document.querySelectorAll(`mark.${HIGHLIGHT_CLASS}`),
       (el) => el.dataset.xtocHighlightId
@@ -447,16 +465,23 @@ export async function refreshHighlights() {
     }
     removeHighlightMarks();
     const appliedIds = [];
+    const byRoot = new Map();
     for (const highlight of highlights) {
       const highlightRoot = rootForKey(article, highlight.root || 'article');
+      if (!highlightRoot) continue;
+      if (!byRoot.has(highlightRoot)) byRoot.set(highlightRoot, []);
+      byRoot.get(highlightRoot).push(highlight);
+    }
+    for (const [highlightRoot, rootHighlights] of byRoot.entries()) {
       const nodes = textNodes(highlightRoot);
-      const text = rootText(highlightRoot, nodes);
-      const position = findHighlightPosition(text, highlight);
-      if (!position) continue;
-      const range = rangeFromOffsets(highlightRoot, nodes, position.start, position.end);
-      if (range) {
-        wrapRange(highlightRoot, position.start, position.end, highlight.id);
-        appliedIds.push(highlight.id);
+      const source = rootText(highlightRoot, nodes);
+      const wraps = planHighlightWraps(source, rootHighlights);
+      if (!wraps.length) continue;
+      const spans = buildNodeSpans(nodes);
+      for (const item of wraps) {
+        if (wrapRangeInSpans(spans, item.start, item.end, item.id, theme)) {
+          appliedIds.push(item.id);
+        }
       }
     }
     lastAppliedSignature = signature;
@@ -474,12 +499,46 @@ function scheduleRefresh() {
   refreshTimer = setTimeout(() => refreshHighlights(), 120);
 }
 
+async function removeHighlightOptimistically(id, articleId) {
+  if (!id) return false;
+  if (!isExtensionContextAvailable()) {
+    showJumpNotice('Reload page to reconnect.');
+    return false;
+  }
+  const previous = loadedHighlights.get(id) || null;
+  const resolvedArticleId = articleId || previous?.articleId || currentArticleId();
+  refreshVersion++;
+  if (activePopoverId === id) closeHighlightPopover();
+  removeMarksById(id);
+  loadedHighlights.delete(id);
+  lastAppliedHighlightIds = lastAppliedHighlightIds.filter((item) => item !== id);
+  syncAppliedSignature(findArticleContainer(), resolvedArticleId);
+  onHighlightsChange();
+  try {
+    const response = await chrome.runtime.sendMessage({
+      action: 'highlights:delete',
+      payload: { id, articleId: resolvedArticleId }
+    });
+    if (!response?.ok) throw new Error(response?.error || 'Could not delete highlight.');
+    return true;
+  } catch (error) {
+    if (previous) loadedHighlights.set(id, previous);
+    lastAppliedSignature = '';
+    lastAppliedHighlightIds = [];
+    await refreshHighlights();
+    showJumpNotice(error.message || 'Could not delete highlight.');
+    return false;
+  }
+}
+
 async function saveHighlightToStorage(selectedText) {
+  if (!isExtensionContextAvailable()) throw new Error('Reload page to reconnect.');
   const selection = currentSelection;
   const articleElement = selection?.articleElement || findArticleContainer();
   const rootInfo = rootForSelection(articleElement, selection.range);
   if (!rootInfo?.element) throw new Error('Open the article text before highlighting.');
-  const data = rangeData(rootInfo.element, selection.range);
+  const nodes = textNodes(rootInfo.element);
+  const data = rangeData(rootInfo.element, selection.range, nodes);
   if (!data.text || data.text !== selectedText) throw new Error('The selection changed. Select it again.');
   const article = extractArticleMetadata(articleElement);
   const timestamp = new Date().toISOString();
@@ -492,14 +551,81 @@ async function saveHighlightToStorage(selectedText) {
     createdAt: timestamp,
     source: window.location.hostname
   };
-  const response = await chrome.runtime.sendMessage({
-    action: 'library:saveHighlight',
-    payload: { article, highlight }
-  });
-  if (!response?.ok) throw new Error(response?.error || 'Could not save highlight.');
-  lastAppliedSignature = '';
-  await refreshHighlights();
-  return response.data;
+
+  // Optimistically render the highlight immediately so the user sees feedback at 0ms.
+  refreshVersion++;
+  const theme = pageTheme();
+  const wrappedOptimistically = wrapRangeInSpans(
+    buildNodeSpans(nodes),
+    data.startOffset,
+    data.endOffset,
+    highlight.id,
+    theme
+  );
+  window.getSelection()?.removeAllRanges();
+  if (wrappedOptimistically) {
+    loadedHighlights.set(highlight.id, highlight);
+    lastAppliedHighlightIds = [...new Set([...lastAppliedHighlightIds, highlight.id])];
+    syncAppliedSignature(articleElement, article.id);
+    onHighlightsChange();
+  }
+
+  try {
+    const response = await chrome.runtime.sendMessage({
+      action: 'library:saveHighlight',
+      payload: { article, highlight }
+    });
+    if (!response?.ok) throw new Error(response?.error || 'Could not save highlight.');
+    const result = response.data || {};
+    if (result.duplicate) {
+      if (wrappedOptimistically) {
+        removeMarksById(highlight.id);
+        loadedHighlights.delete(highlight.id);
+        lastAppliedHighlightIds = lastAppliedHighlightIds.filter((item) => item !== highlight.id);
+      }
+      if (result.highlight?.id) {
+        loadedHighlights.set(result.highlight.id, result.highlight);
+        if (!findMarksById(result.highlight.id).length) {
+          lastAppliedSignature = '';
+          await refreshHighlights();
+        } else {
+          syncAppliedSignature(articleElement, article.id);
+        }
+      } else {
+        syncAppliedSignature(articleElement, article.id);
+      }
+      onHighlightsChange();
+      return result;
+    }
+
+    const savedHighlight = result.highlight || highlight;
+    if (savedHighlight.id !== highlight.id && wrappedOptimistically) {
+      findMarksById(highlight.id).forEach((mark) => {
+        mark.dataset.xtocHighlightId = savedHighlight.id;
+      });
+      loadedHighlights.delete(highlight.id);
+      lastAppliedHighlightIds = lastAppliedHighlightIds.map((item) =>
+        item === highlight.id ? savedHighlight.id : item
+      );
+    }
+    loadedHighlights.set(savedHighlight.id, savedHighlight);
+    if (!wrappedOptimistically) {
+      lastAppliedSignature = '';
+      await refreshHighlights();
+    } else {
+      syncAppliedSignature(articleElement, article.id);
+    }
+    return { ...result, highlight: savedHighlight };
+  } catch (error) {
+    if (wrappedOptimistically) {
+      removeMarksById(highlight.id);
+      loadedHighlights.delete(highlight.id);
+      lastAppliedHighlightIds = lastAppliedHighlightIds.filter((item) => item !== highlight.id);
+      syncAppliedSignature(articleElement, article.id);
+      onHighlightsChange();
+    }
+    throw error;
+  }
 }
 
 function createHighlightButton() {
@@ -516,26 +642,46 @@ function createHighlightButton() {
   highlightButton.addEventListener('click', async (event) => {
     event.preventDefault();
     event.stopPropagation();
+    const state = highlightButton.dataset.state;
+    if ((state === 'saved' || state === 'duplicate') && recentHighlight?.id) {
+      const target = recentHighlight;
+      hideHighlightButton();
+      await removeHighlightOptimistically(target.id, target.articleId);
+      return;
+    }
     const selectedText = currentSelection?.text;
-    if (!selectedText) return;
+    if (!selectedText || state !== 'idle') return;
     highlightButton.dataset.state = 'saving';
     highlightButton.disabled = true;
     highlightButton.textContent = 'highlighting…';
     try {
       const result = await saveHighlightToStorage(selectedText);
       if (highlightButton.dataset.state !== 'saving') return;
+      const savedId = result.highlight?.id || '';
+      const savedArticleId = result.highlight?.articleId || currentArticleId();
+      recentHighlight = savedId ? { id: savedId, articleId: savedArticleId } : null;
+      highlightButton.disabled = !recentHighlight;
       highlightButton.dataset.state = result.duplicate ? 'duplicate' : 'saved';
-      highlightButton.textContent = result.duplicate ? 'already highlighted' : 'highlighted';
+      if (result.duplicate) {
+        highlightButton.textContent = recentHighlight ? 'Already saved · Undo' : 'Already highlighted';
+      } else {
+        highlightButton.textContent = recentHighlight ? 'Highlighted · Undo' : 'Highlighted';
+      }
+      if (recentHighlight) {
+        highlightButton.title = 'Click to undo highlight';
+        highlightButton.setAttribute('aria-label', 'Undo highlight');
+      }
       clearTimeout(highlightButtonTimer);
       highlightButtonTimer = setTimeout(() => {
         highlightButtonTimer = null;
         hideHighlightButton();
-        window.getSelection()?.removeAllRanges();
-      }, 900);
+      }, UNDO_WINDOW_MS);
     } catch (error) {
       console.error('[XTOC] Failed to save highlight:', error);
       if (highlightButton.dataset.state !== 'saving') return;
+      recentHighlight = null;
       highlightButton.dataset.state = 'error';
+      highlightButton.disabled = true;
       highlightButton.textContent = 'highlight failed';
       clearTimeout(highlightButtonTimer);
       highlightButtonTimer = setTimeout(() => {
@@ -551,11 +697,14 @@ function createHighlightButton() {
 function hideHighlightButton() {
   clearTimeout(highlightButtonTimer);
   highlightButtonTimer = null;
+  recentHighlight = null;
   if (!highlightButton) return;
   highlightButton.style.display = 'none';
   highlightButton.disabled = false;
   highlightButton.dataset.state = 'idle';
   highlightButton.textContent = 'highlight';
+  highlightButton.removeAttribute('title');
+  highlightButton.removeAttribute('aria-label');
   currentSelection = null;
 }
 
@@ -566,7 +715,8 @@ function showHighlightButton(range, text) {
     return;
   }
   const button = createHighlightButton();
-  if (button.dataset.state !== 'idle') return;
+  if (button.dataset.state === 'saving') return;
+  if (button.dataset.state !== 'idle') hideHighlightButton();
   button.dataset.theme = pageTheme();
   button.style.display = 'flex';
   button.disabled = false;
@@ -614,10 +764,11 @@ function getSelectedArticleRange() {
 }
 
 function updateHighlightSelection() {
-  if (highlightButton?.dataset.state && highlightButton.dataset.state !== 'idle') return;
+  const state = highlightButton?.dataset.state;
+  if (state === 'saving') return;
   const selectedRange = getSelectedArticleRange();
   if (!selectedRange) {
-    hideHighlightButton();
+    if (state === 'idle') hideHighlightButton();
     return;
   }
   showHighlightButton(selectedRange.range, selectedRange.text);
@@ -626,17 +777,6 @@ function updateHighlightSelection() {
 function scheduleSelectionUpdate() {
   clearTimeout(selectionTimer);
   selectionTimer = setTimeout(updateHighlightSelection, 60);
-}
-
-function resetPopoverDeleteState() {
-  clearTimeout(popoverDeleteTimer);
-  popoverDeleteTimer = null;
-  popoverDeleteConfirm = false;
-  const deleteBtn = highlightPopover?.querySelector('[data-action="delete"]');
-  if (deleteBtn) {
-    deleteBtn.textContent = 'Delete';
-    deleteBtn.dataset.confirm = 'false';
-  }
 }
 
 function setPopoverStatus(text = '', tone = 'muted') {
@@ -659,7 +799,6 @@ function schedulePopoverReposition() {
 }
 
 function closeHighlightPopover() {
-  resetPopoverDeleteState();
   clearTimeout(popoverSaveCloseTimer);
   popoverSaveCloseTimer = null;
   if (popoverPositionRaf) {
@@ -698,7 +837,7 @@ async function savePopoverHighlight() {
       action: 'highlights:edit',
       payload: {
         id,
-        articleId: currentArticleId(),
+        articleId: current.articleId || currentArticleId(),
         expectedUpdatedAt: activePopoverUpdatedAt,
         tags: splitClipTagInput(tagsInput.value),
         note: noteInput.value
@@ -725,40 +864,12 @@ async function savePopoverHighlight() {
 async function deletePopoverHighlight() {
   const id = activePopoverId;
   if (!id || !highlightPopover) return;
-  if (!popoverDeleteConfirm) {
-    popoverDeleteConfirm = true;
-    const deleteBtn = highlightPopover.querySelector('[data-action="delete"]');
-    if (deleteBtn) {
-      deleteBtn.textContent = 'Confirm?';
-      deleteBtn.dataset.confirm = 'true';
-    }
-    clearTimeout(popoverDeleteTimer);
-    popoverDeleteTimer = setTimeout(resetPopoverDeleteState, 3500);
-    return;
-  }
   if (!isExtensionContextAvailable()) {
     setPopoverStatus('Reload page to reconnect.', 'error');
     return;
   }
-  setPopoverBusy(true);
-  setPopoverStatus('Removing…');
-  try {
-    const response = await chrome.runtime.sendMessage({
-      action: 'highlights:delete',
-      payload: { id, articleId: currentArticleId() }
-    });
-    if (!response?.ok) throw new Error(response?.error || 'Could not delete highlight.');
-    loadedHighlights.delete(id);
-    setPopoverBusy(false);
-    closeHighlightPopover();
-    lastAppliedSignature = '';
-    lastAppliedHighlightIds = [];
-    await refreshHighlights();
-  } catch (error) {
-    setPopoverBusy(false);
-    resetPopoverDeleteState();
-    setPopoverStatus(error.message || 'Could not delete.', 'error');
-  }
+  const current = loadedHighlights.get(id);
+  await removeHighlightOptimistically(id, current?.articleId || currentArticleId());
 }
 
 function createHighlightPopover() {
@@ -820,7 +931,6 @@ function createHighlightPopover() {
   deleteBtn.type = 'button';
   deleteBtn.className = 'hl-pop-btn danger';
   deleteBtn.dataset.action = 'delete';
-  deleteBtn.dataset.confirm = 'false';
   deleteBtn.textContent = 'Delete';
   deleteBtn.addEventListener('click', deletePopoverHighlight);
 
@@ -891,7 +1001,6 @@ function openHighlightPopover(highlightId, anchorElement) {
   const pop = createHighlightPopover();
   activePopoverId = highlightId;
   activePopoverUpdatedAt = highlight.updatedAt || '';
-  resetPopoverDeleteState();
   setPopoverBusy(false);
   setPopoverStatus('');
   pop.dataset.theme = pageTheme();
@@ -1015,7 +1124,6 @@ export function destroyHighlightFeature() {
   clearTimeout(refreshTimer);
   clearTimeout(selectionTimer);
   clearTimeout(highlightButtonTimer);
-  clearTimeout(popoverDeleteTimer);
   clearTimeout(popoverSaveCloseTimer);
   clearTimeout(jumpNoticeTimer);
   clearTimeout(targetClearTimer);

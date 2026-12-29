@@ -73,3 +73,44 @@ export function allAppliedMarksPresent(appliedIds, renderedIds) {
   if (!expected.length) return present.size === 0;
   return expected.every((id) => present.has(id));
 }
+
+const xPathHandle = (rawUrl) => {
+  try {
+    const match = new URL(rawUrl).pathname.match(/^\/([A-Za-z0-9_]{1,15})\/(?:status|statuses|article)\/\d+(?:\/|$)/i);
+    return match ? match[1].toLowerCase() : '';
+  } catch {
+    return '';
+  }
+};
+
+// Guard against stale <link rel="canonical"> left behind during X SPA navigation
+// from another author's status page into a Focus-mode /<user>/article/<id> view.
+export function isSameAuthorCanonicalUrl(currentUrl, canonicalHref) {
+  if (!canonicalHref) return false;
+  const currentHandle = xPathHandle(currentUrl);
+  const canonicalHandle = xPathHandle(canonicalHref);
+  if (!currentHandle || !canonicalHandle) return true;
+  if (currentHandle === 'i' || canonicalHandle === 'i') return true;
+  return currentHandle === canonicalHandle;
+}
+
+// Compute non-overlapping wrap ranges sorted from end to start so a single
+// DOM walk can wrap every highlight in a root without invalidating earlier offsets.
+export function planHighlightWraps(source, highlights) {
+  const located = [];
+  for (const highlight of highlights || []) {
+    if (!highlight?.id) continue;
+    const position = findHighlightPosition(source, highlight);
+    if (!position || position.end <= position.start) continue;
+    located.push({ id: highlight.id, start: position.start, end: position.end });
+  }
+  located.sort((a, b) => a.start - b.start || b.end - a.end);
+  const nonOverlapping = [];
+  let lastEnd = -1;
+  for (const item of located) {
+    if (item.start < lastEnd) continue;
+    nonOverlapping.push(item);
+    lastEnd = item.end;
+  }
+  return nonOverlapping.sort((a, b) => b.start - a.start);
+}
