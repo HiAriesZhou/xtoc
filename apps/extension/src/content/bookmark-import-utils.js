@@ -1,4 +1,4 @@
-import { MAX_COVERED } from '../library/bookmark-import.js';
+import { ANCHOR_SIZE, MAX_COVERED } from '../library/bookmark-import.js';
 
 // X moved Bookmarks from /i/bookmarks into a tab of /i/history. Both routes are
 // supported; the History page also has a Likes tab, so each post is checked.
@@ -42,7 +42,7 @@ export function importProgress(checkpoint) {
     observe(id, ready) {
       if (observed.has(id)) return false;
       observed.add(id);
-      if (head.length < 5) head.push(id);
+      if (head.length < ANCHOR_SIZE) head.push(id);
       if (!checkpoint || failed) return false;
       matched = ready && id === checkpoint.head[matched]
         ? matched + 1 : ready && id === checkpoint.head[0] ? 1 : 0;
@@ -50,7 +50,7 @@ export function importProgress(checkpoint) {
     },
     fail() { failed = true; matched = 0; },
     checkpoint(startedAt, scope, incremental) {
-      if (failed || head.length < 5) return null;
+      if (failed || head.length < ANCHOR_SIZE) return null;
       return { scope, startedAt, head,
         covered: [...observed].slice(0, MAX_COVERED),
         ...(incremental ? { previousStartedAt: checkpoint.startedAt } : {}) };
