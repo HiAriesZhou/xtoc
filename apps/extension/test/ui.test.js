@@ -796,3 +796,82 @@ test('in-flight Analytics and Data async actions do not overwrite main after rou
     globalThis.document = prevDocument;
   }
 });
+
+test('analytics view handles unknown hashes, focuses post button on drawer close, and recovers from failed sync', async () => {
+  const prevChrome = globalThis.chrome;
+  const prevLocation = globalThis.location;
+  const prevDocument = globalThis.document;
+  const prevCSS = globalThis.CSS;
+  globalThis.chrome = {
+    storage: {
+      local: { async get() { return {}; }, async set() {} },
+      onChanged: { addListener() {} }
+    }
+  };
+  globalThis.location = { href: 'chrome-extension://test/analytics/index.html#unknown', hash: '#unknown', search: '' };
+  globalThis.document = {
+    querySelector: () => null,
+    createElement: () => ({ className: '', hidden: false, style: {}, setAttribute() {} }),
+    body: { append() {}, appendChild() {} }
+  };
+  globalThis.CSS = { escape: (value) => String(value) };
+  try {
+    const { createAnalyticsView } = await import('../src/options/analytics-view.js');
+    const queriedSelectors = [];
+    let drawerOpts = null;
+    const postBtn = { tagName: 'BUTTON', isConnected: true };
+    const postRow = { tagName: 'TR', isConnected: true };
+    const main = {
+      innerHTML: '',
+      contains() { return false; },
+      querySelector(sel) {
+        queriedSelectors.push(sel);
+        if (sel.startsWith('button[data-post=')) return postBtn;
+        if (sel.startsWith('[data-post=')) return postRow;
+        return null;
+      },
+      querySelectorAll() { return []; },
+      addEventListener() {}
+    };
+    const ctx = {
+      ai: { configured: false },
+      toast() {},
+      openDrawer(_html, opts) { drawerOpts = opts; return {}; },
+      closeDrawer() {},
+      guard: (fn) => fn,
+      isDrawerOpen: () => false,
+      async rpc(action) {
+        if (action === 'analytics:sync') throw new Error('Sync failed');
+        return { data: { accounts: {} }, sync: { running: false, accounts: {} }, prefs: { mode: 'manual' } };
+      }
+    };
+    const view = createAnalyticsView(ctx);
+    await view.render(main);
+    assert.match(main.innerHTML, /data-action="preview-sample"/, 'Unrecognized hash must fall back to Analytics view');
+
+    // Open sample preview and click a post row; returnFocus must target the focusable button, not <tr>.
+    await main.onclick({ target: { closest() { return { dataset: { action: 'preview-sample' } }; } } });
+    const sample = createSampleAnalyticsAccount(Date.now());
+    const firstPostId = Object.keys(sample.posts)[0];
+    await main.onclick({ target: { closest() { return { dataset: { post: firstPostId } }; } } });
+    assert.equal(typeof drawerOpts?.returnFocus, 'function');
+    const target = drawerOpts.returnFocus();
+    assert.equal(target, postBtn, 'returnFocus must return button[data-post], not non-focusable <tr>');
+    assert.ok(queriedSelectors.some((sel) => sel === `button[data-post="${firstPostId}"]`));
+
+    // Exit preview and trigger a failing Sync from X; button must not stay stuck in Syncing….
+    await main.onclick({ target: { closest() { return { dataset: { action: 'exit-preview' } }; } } });
+    await assert.rejects(
+      () => main.onclick({ target: { closest() { return { dataset: { action: 'sync' } }; } } }),
+      /Sync failed/
+    );
+    assert.doesNotMatch(main.innerHTML, /Syncing…/, 'Failed sync must clear optimistic Syncing… state');
+    assert.match(main.innerHTML, /data-action="sync">Sync from X</);
+    assert.match(main.innerHTML, /Sync failed/);
+  } finally {
+    globalThis.chrome = prevChrome;
+    globalThis.location = prevLocation;
+    globalThis.document = prevDocument;
+    globalThis.CSS = prevCSS;
+  }
+});

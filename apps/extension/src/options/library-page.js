@@ -69,8 +69,11 @@ const ctx = {
   },
   openDrawer(html, { returnFocus = null } = {}) {
     const active = document.activeElement;
-    if (active && active !== document.body && active !== document.documentElement && !drawer.contains(active)) {
-      drawerOpener = active;
+    if (!drawer.contains(active)) {
+      drawerOpener =
+        active && active !== document.body && active !== document.documentElement && active !== main
+          ? active
+          : null;
     }
     drawerReturnFocus = returnFocus;
     drawer.onclick = null;
