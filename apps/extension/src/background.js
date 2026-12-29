@@ -1,4 +1,5 @@
 import { summary } from './analytics/metrics.js';
+import { validAccountId } from './analytics/store.js';
 import { viewAccount } from './analytics/view-account.js';
 import { contentId, KEYS, readState, writeState, mutate, validId } from './library/model.js';
 import { aiInput, generateInterpretation, generateSuggestion, listModels, normalizeBaseUrl } from './library/ai.js';
@@ -69,7 +70,7 @@ const fromLibrary = (sender) =>
 const fromPopup = sender => sender.id === chrome.runtime.id && sender.url === chrome.runtime.getURL('popup/index.html');
 async function openPage(page, route = '', accountId = '') {
   if (!['library','analytics','settings'].includes(page)) throw new Error('Unknown page.');
-  const url = chrome.runtime.getURL(`${page}/index.html`) + (page === 'analytics' && /^\d{1,25}$/.test(accountId) ? `?account=${accountId}` : '');
+  const url = chrome.runtime.getURL(`${page}/index.html`) + (page === 'analytics' && validAccountId(accountId) ? `?account=${accountId}` : '');
   let existing;
   try { existing = await chrome.runtime.sendMessage({ action: 'app:locate', page }); } catch {}
   if (existing) { await chrome.tabs.update(existing.id, { active: true, ...((route || accountId) ? { url: url + (route ? `#${route}` : '') } : {}) }); await chrome.windows.update(existing.windowId, { focused: true }); }

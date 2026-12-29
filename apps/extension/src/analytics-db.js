@@ -1,6 +1,6 @@
 // Extension-origin IndexedDB. Legacy chrome.storage.local data remains a
 // recovery copy until the user explicitly deletes analytics. No cloud storage.
-import { ANALYTICS_KEYS, applyCapture, emptyAnalytics, readAnalytics } from './analytics/store.js';
+import { ANALYTICS_KEYS, applyCapture, emptyAnalytics, readAnalytics, validAccountId } from './analytics/store.js';
 import { dayKey } from './analytics/time.js';
 
 const FIELDS = ['daily', 'hourly', 'heatmap', 'posts', 'inbound', 'postDetails', 'followers'];
@@ -104,7 +104,7 @@ export function createAnalyticsRepository({ storage, indexedDB = globalThis.inde
   async function apply(parsed, { accountHint = '', now = Date.now(), source = 'capture' } = {}) {
     const db = await ready();
     const id = parsed.accountId || accountHint;
-    if (!/^\d{1,25}$/.test(id)) throw new Error('Could not tell which X account this data belongs to.');
+    if (!validAccountId(id)) throw new Error('Could not tell which X account this data belongs to.');
     const tx = db.transaction(['accounts', 'records'], 'readwrite');
     const completion = done(tx);
     try {

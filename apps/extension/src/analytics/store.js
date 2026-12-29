@@ -18,7 +18,7 @@ const RESERVED = ['__proto__', 'constructor', 'prototype'];
 export const emptyAnalytics = () => ({ version: VERSION, accounts: {} });
 
 const plainObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
-const validAccountId = (id) => typeof id === 'string' && /^\d{1,25}$/.test(id);
+export const validAccountId = (id) => typeof id === 'string' && /^\d{1,25}$/.test(id);
 
 // Storage may hold an older or damaged value; keep only well-formed accounts.
 export function readAnalytics(raw) {
