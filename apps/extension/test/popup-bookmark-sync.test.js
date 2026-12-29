@@ -74,6 +74,7 @@ test('popup header, fallback, deep links, static recent items, and describePage 
       highlights: 4,
       recent: [
         { kind: 'Highlight', title: 'Quoted insight', url: 'https://x.com/alice/status/1' },
+        { kind: 'Underline', title: 'Underlined claim', url: 'https://x.com/alice/status/2' },
         { kind: 'Bookmark', title: 'Missing URL item', url: 'javascript:alert(1)' }
       ],
       accounts: [],
@@ -84,6 +85,7 @@ test('popup header, fallback, deep links, static recent items, and describePage 
     assert.match(summary, /data-page="library" data-route="bookmarks">1 bookmark<\/a>/);
     assert.match(summary, /data-page="library" data-route="highlights">4 highlights<\/a>/);
     assert.match(summary, /<a class="recent-item" href="https:\/\/x\.com\/alice\/status\/1"/);
+    assert.match(summary, /title="Underline: Underlined claim"><span class="recent-icon"[^>]*>.*<\/span><span class="visually-hidden">Underline: <\/span>/);
     assert.match(summary, /<span class="recent-item is-static"/);
     assert.doesNotMatch(summary, /<small>Highlight<\/small>/);
 

@@ -35,7 +35,7 @@ let snapshot = null;
 function safeLink(value) { try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) ? esc(url.href) : ''; } catch { return ''; } }
 function renderRecentItem(item) {
   const title = item.title || 'Untitled';
-  const kind = item.kind === 'Bookmark' ? 'Bookmark' : 'Highlight';
+  const kind = item.kind === 'Bookmark' ? 'Bookmark' : item.kind === 'Underline' ? 'Underline' : 'Highlight';
   const glyph = `<span class="recent-icon" aria-hidden="true">${icon(kind === 'Bookmark' ? 'bookmarks' : 'highlights')}</span>`;
   const body = `${glyph}<span class="visually-hidden">${esc(kind)}: </span><span class="recent-title">${esc(title)}</span>`;
   const href = safeLink(item.url);
