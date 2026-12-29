@@ -3,7 +3,6 @@
 .a-card h3, .suggestion h3 { margin: var(--xtoc-space-1) 0 var(--xtoc-space-2); color: var(--xtoc-text-muted); font-size: var(--xtoc-text-xs); font-weight: 700; }
 .a-sync { margin: -4px 0 var(--xtoc-space-3); color: var(--xtoc-text-muted); font-size: var(--xtoc-text-sm); }
 .a-sync.is-error { color: var(--xtoc-danger); }
-.a-empty-note { max-width: 520px; margin: var(--xtoc-space-3) auto 0; text-align: center; }
 
 .input-sm { width: auto; min-height: var(--xtoc-control-sm); height: var(--xtoc-control-sm); padding: 2px var(--xtoc-space-2); font-size: var(--xtoc-text-sm); }
 
