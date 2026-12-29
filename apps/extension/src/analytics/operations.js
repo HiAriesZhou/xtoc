@@ -28,15 +28,8 @@ const HOSTS = ['x.com', 'api.x.com', 'twitter.com', 'api.twitter.com'];
 // Matches /graphql/<queryId>/<operation> and /i/api/graphql/<queryId>/<operation>.
 // The query ID changes with every X deploy; the operation name is the stable part.
 export function analyticsOperation(value) {
-  let url;
-  try {
-    url = new URL(String(value), 'https://x.com');
-  } catch {
-    return null;
-  }
-  if (url.protocol !== 'https:' || !HOSTS.includes(url.hostname)) return null;
-  const match = url.pathname.match(/^(?:\/i\/api)?\/graphql\/[\w-]+\/(\w+)\/?$/);
-  return match && NAMES.has(match[1]) ? match[1] : null;
+  const name = graphqlOperationName(value);
+  return name && NAMES.has(name) ? name : null;
 }
 
 // Any GraphQL operation name, used only to report which operations a page

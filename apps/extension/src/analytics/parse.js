@@ -203,13 +203,19 @@ function dimensionTotals(rows, dimensions) {
   return totals;
 }
 
+const COUNTRY_DIMENSION = {
+  country: (row) => (row.country && row.country !== 'Other' ? str(row.country, 60) : '')
+};
+
+function parseAudienceTotals(source) {
+  const totals = dimensionTotals(source.uec_metrics_daily_time_series_count, AUDIENCE_DIMENSIONS);
+  const { country } = dimensionTotals(source.uec_country_metrics_daily_time_series_count, COUNTRY_DIMENSION);
+  return { ...totals, country };
+}
+
 function parseAudience(user) {
-  const totals = dimensionTotals(user.uec_metrics_daily_time_series_count, AUDIENCE_DIMENSIONS);
-  const { country } = dimensionTotals(user.uec_country_metrics_daily_time_series_count, {
-    country: (row) => (row.country && row.country !== 'Other' ? str(row.country, 60) : '')
-  });
   return {
-    audience: { ...totals, country },
+    audience: parseAudienceTotals(user),
     heatmap: organicSeries(user.organic_metrics_time_series, hourKey)
   };
 }
@@ -234,12 +240,7 @@ function replyTarget(tweet) {
 // Some rows arrive wrapped as TweetWithVisibilityResults { tweet }.
 const unwrapTweet = (result) => (result?.__typename === 'TweetWithVisibilityResults' && result.tweet ? result.tweet : result);
 
-function parsePost(item) {
-  const tweet = unwrapTweet(item?.result);
-  const id = str(tweet?.rest_id || item?.rest_id, 25);
-  if (!/^\d+$/.test(id)) return null;
-  const createdAt = toMs(tweet?.details?.created_at_ms);
-  if (createdAt === null) return null;
+function buildPost(tweet, id, createdAt) {
   const replyTo = replyTarget(tweet);
   const media = list(tweet.media_entities2, 10)
     .map((m) => str(m?.type, 20))
@@ -259,27 +260,38 @@ function parsePost(item) {
   };
 }
 
-// Why rows were not read, by type name and missing field (diagnostics; no values).
-function droppedRows(rows) {
-  const reasons = {};
-  for (const item of rows) {
-    const tweet = unwrapTweet(item?.result);
-    let reason = '';
-    if (!tweet) reason = 'no result';
-    else if (tweet.__typename && tweet.__typename !== 'Tweet')
-      reason = `type ${str(String(tweet.__typename), 40)} (${Object.keys(tweet).sort().join(' ').slice(0, 120)})`;
-    else if (!/^\d+$/.test(str(tweet.rest_id || item?.rest_id, 25))) reason = 'no id';
-    else if (toMs(tweet.details?.created_at_ms) === null) reason = 'no time';
-    if (reason) reasons[reason] = (reasons[reason] || 0) + 1;
-  }
-  return reasons;
-}
-
 function parseContent(user) {
   const rows = list(user.tweets_results, MAX_POSTS);
+  const posts = [];
+  const dropped = {};
+  const drop = (reason) => {
+    dropped[reason] = (dropped[reason] || 0) + 1;
+  };
+  for (const item of rows) {
+    const tweet = unwrapTweet(item?.result);
+    if (!tweet) {
+      drop('no result');
+      continue;
+    }
+    const wrongType = tweet.__typename && tweet.__typename !== 'Tweet';
+    if (wrongType) {
+      drop(`type ${str(String(tweet.__typename), 40)} (${Object.keys(tweet).sort().join(' ').slice(0, 120)})`);
+    }
+    const id = str(tweet.rest_id || item?.rest_id, 25);
+    if (!/^\d+$/.test(id)) {
+      if (!wrongType) drop('no id');
+      continue;
+    }
+    const createdAt = toMs(tweet.details?.created_at_ms);
+    if (createdAt === null) {
+      if (!wrongType) drop('no time');
+      continue;
+    }
+    posts.push(buildPost(tweet, id, createdAt));
+  }
   return {
-    posts: rows.map(parsePost).filter(Boolean),
-    dropped: droppedRows(rows),
+    posts,
+    dropped,
     rowCount: Array.isArray(user.tweets_results) ? user.tweets_results.length : 0,
     truncated: (user.tweets_results?.length || 0) > MAX_POSTS,
     profile: {
@@ -354,11 +366,7 @@ function parsePostDetail(operation, body) {
   const postId = str(tweet?.rest_id || item?.rest_id, 25);
   if (!tweet || !/^\d+$/.test(postId)) throw new Error('X returned no post analytics.');
   if (operation === OPERATIONS.postAudience) {
-    const totals = dimensionTotals(tweet.uec_metrics_daily_time_series_count, AUDIENCE_DIMENSIONS);
-    const { country } = dimensionTotals(tweet.uec_country_metrics_daily_time_series_count, {
-      country: (row) => (row.country && row.country !== 'Other' && !RESERVED.has(row.country) ? str(row.country, 60) : '')
-    });
-    return { operation, accountId: '', postId, audience: { ...totals, country } };
+    return { operation, accountId: '', postId, audience: parseAudienceTotals(tweet) };
   }
   return { operation, accountId: '', postId, series: organicSeries(tweet.organic_metrics_time_series, hourKey) };
 }
