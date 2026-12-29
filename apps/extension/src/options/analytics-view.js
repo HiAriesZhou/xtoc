@@ -25,7 +25,7 @@ import {
   timingCard,
   trendCards
 } from './analytics-sections.js';
-import { emptyState, esc, icon } from './ui.js';
+import { download, emptyState, esc, icon, today as todayKey } from './ui.js';
 
 const PERIODS = [7, 28, 90];
 const PAGE = 15;
@@ -186,11 +186,8 @@ export function createAnalyticsView(ctx) {
 
   function downloadDigest(account) {
     const markdown = digestMarkdown(account, { days: view.days, today: Date.now() });
-    const name = noteName(`${account.handle || 'x'} analytics ${new Date().toISOString().slice(0, 10)}`, 'xtoc-analytics');
-    const url = URL.createObjectURL(new Blob([markdown], { type: 'text/markdown' }));
-    const link = Object.assign(document.createElement('a'), { href: url, download: `${name}.md` });
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const name = noteName(`${account.handle || 'x'} analytics ${todayKey()}`, 'xtoc-analytics');
+    download(`${name}.md`, markdown, 'text/markdown;charset=utf-8');
   }
 
   async function interpret(account) {
@@ -260,37 +257,11 @@ export function createAnalyticsView(ctx) {
       downloadDigest(account);
     } else if (action === 'interpret' && account && !isSample) {
       await interpret(account);
-    } else if (action === 'clear-account' && account && !isSample) {
-      if (!confirm(`Delete XTOC's local analytics for @${account.handle || account.id}? X keeps its own data.`)) return;
-      loaded = await ctx.rpc('analytics:clear', { accountId: account.id });
-      view.accountId = '';
-      view.preview = false;
-      await reload();
-      render();
-    }
-  }
-
-  const MAX_CSV_BYTES = 10 * 1024 * 1024;
-
-  async function importFiles(input) {
-    const files = [...input.files];
-    input.value = ''; // the same file can be chosen again
-    try {
-      for (const file of files) {
-        if (file.size > MAX_CSV_BYTES) throw new Error(`${file.name} is larger than 10 MB.`);
-        const result = await ctx.rpc('analytics:importCsv', { text: await file.text(), accountId: view.accountId });
-        view.preview = false;
-        ctx.toast(result.kind === 'content' ? `Imported ${result.posts} posts from ${file.name}.` : `Imported ${result.days} days from ${file.name}.`);
-      }
-    } finally {
-      await reload();
-      render();
     }
   }
 
   async function onChange(event) {
     const action = event.target.dataset.action;
-    if (action === 'import-csv') return ctx.guard(() => importFiles(event.target))();
     if (action === 'sort') view.sort = event.target.value;
     if (action === 'account') {
       view.accountId = event.target.value;

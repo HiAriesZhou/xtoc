@@ -1,10 +1,9 @@
 // Section renderers for the Analytics page. Each takes computed results from
 // src/analytics and returns HTML; every dynamic value is escaped.
 import { contentPerformance, metricValue, derived, audienceGrid, breakdown, heatmapMetric, postingGrid, topSlots } from '../analytics/metrics.js';
-import { growthCurve, halfLife, medianHalfLife, postDetailSeries } from '../analytics/insights.js';
+import { growthCurve, halfLife, postDetailSeries } from '../analytics/insights.js';
 import {
   barList,
-  columns,
   dataTable,
   divergingColumns,
   format,
@@ -12,7 +11,7 @@ import {
   lineChart,
   sparkline
 } from './analytics-charts.js';
-import { esc, icon } from './ui.js';
+import { esc, icon, iconButton } from './ui.js';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DEVICES = { 129032: 'iOS', 191841: 'iOS', 557701: 'iOS', 258901: 'Android', 3033300: 'Web' };
@@ -31,14 +30,6 @@ const postDate = (ms) =>
   new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 const hourLabel = (hour) => `${String(hour).padStart(2, '0')}:00`;
-
-export function digestCard(digest) {
-  return `
-    <section class="card a-digest" aria-label="Summary">
-      <div class="card-head"><h2>This ${digest.days === 7 ? 'week' : `${digest.days}-day period`} in brief</h2></div>
-      <ul class="a-lines">${digest.lines.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
-    </section>`;
-}
 
 function deltaBadge(kpi) {
   if (kpi.change === null) return '<span class="a-delta">no comparison</span>';
@@ -122,8 +113,8 @@ const KINDS = [
   ['reply', 'Replies']
 ];
 
-export function postsCard(account, posts, { sort, kind, limit, preview = false }) {
-  const controls = preview ? '' : `
+export function postsCard(account, posts, { sort, kind, limit }) {
+  const controls = `
     <div class="a-controls">
       <div class="segment" role="group" aria-label="Show">${KINDS.map(([key, label]) => `<button type="button" data-kind="${key}" aria-pressed="${kind === key}">${label}</button>`).join('')}</div>
       <label class="a-sort"><span class="subtle">Sort</span>
@@ -146,9 +137,9 @@ export function postsCard(account, posts, { sort, kind, limit, preview = false }
       </tr>`
     )
     .join('');
-  const more = preview ? '<button type="button" class="btn btn-secondary btn-sm" data-section="content">Explore all content</button>' : posts.length > limit ? `<button type="button" class="btn btn-secondary btn-sm" data-action="more-posts">Show ${Math.min(15, posts.length - limit)} more</button>` : '';
+  const more = posts.length > limit ? `<button type="button" class="btn btn-secondary btn-sm" data-action="more-posts">Show ${Math.min(15, posts.length - limit)} more</button>` : '';
   return card(
-    preview ? 'Top original posts' : 'Published content',
+    'Published content',
     `${controls}
      <div class="table-scroll"><table class="a-table a-post-table">
        <thead><tr><th scope="col">Post</th><th scope="col" class="num">Impressions</th><th scope="col" class="num">Eng. rate</th><th scope="col" class="num">Bookmarks</th><th scope="col" class="num">Visits</th><th scope="col" class="num">Follows</th><th scope="col" class="num" title="Captured impressions at 48–50 hours, compared with at least 5 prior posts of the same kind at that age">At 48h</th></tr></thead>
@@ -291,19 +282,6 @@ export function audienceCard(account) {
   });
 }
 
-export function cadenceCard(weeks) {
-  const labels = weeks.map((w) => w.weekStart);
-  return card(
-    'Posting rhythm',
-    `<div class="a-split">
-       <div><h3>Posts per week</h3>${columns({ labels, values: weeks.map((w) => w.posts), label: 'Posts' })}</div>
-       <div><h3>Impressions per week</h3>${columns({ labels, values: weeks.map((w) => w.impressions), kind: 'compact', label: 'Impressions' })}</div>
-     </div>
-     ${dataTable(['Week of', 'Posts', 'Replies', 'Impressions', 'Follows'], weeks.map((w) => [w.weekStart, w.posts, w.replies, format(w.impressions), w.follows]))}`,
-    { sub: 'Last 12 weeks. Two charts, one scale each.' }
-  );
-}
-
 export function aiCard(aiState, configured) {
   const button = configured
     ? `<button type="button" class="btn btn-secondary btn-sm" data-action="interpret"${aiState.loading ? ' disabled' : ''}>${icon('sparkles')}${aiState.loading ? 'Reading…' : aiState.result ? 'Read again' : 'Explain with AI'}</button>`
@@ -376,7 +354,7 @@ export function postDrawer(account, post, detail = null, { isSample = false } = 
       : '<p class="hint">Growth appears after XTOC has synced this post more than once.</p>';
   return `
     <header class="drawer-head"><span class="eyebrow">Post analytics</span>
-      <button class="icon-btn icon-btn-md" type="button" aria-label="Close" data-tip="Close" data-action="close-drawer">${icon('close')}</button>
+      ${iconButton({ name: 'close', label: 'Close', action: 'close-drawer' })}
     </header>
     <div class="drawer-body">
       <blockquote class="quote">${esc(post.text || '(no text)')}</blockquote>
@@ -387,11 +365,6 @@ export function postDrawer(account, post, detail = null, { isSample = false } = 
       ${postDetailBlock(account, post, detail, { isSample })}
     </div>`;
 }
-
-export const halfLifeNote = (posts) => {
-  const value = medianHalfLife(posts);
-  return value === null ? '' : `Your posts typically reach half their impressions within ${value < 48 ? `${value.toFixed(1)} hours` : `${(value / 24).toFixed(1)} days`}.`;
-};
 
 export function performanceCard(posts, label = 'Original posts') {
   const p = contentPerformance(posts);

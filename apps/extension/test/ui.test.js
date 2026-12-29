@@ -292,10 +292,9 @@ test('analytics sample preview disables Digest download, strips external sample 
     assert.doesNotMatch(main.innerHTML, /Sample preview/, 'Real data must clear sample preview');
     assert.match(main.innerHTML, /data-action="digest"/, 'Real account must expose Digest download');
 
-    // Deleting the last real account must return to the opt-in intro card, not resurrect Sample preview.
-    await main.onclick({
-      target: { closest() { return { dataset: { action: 'clear-account' } }; } }
-    });
+    // Deleting the last real account via #data must return to the opt-in intro card, not resurrect Sample preview.
+    await ctx.rpc('analytics:clear', { accountId: '123456' });
+    await view.render(main);
     assert.match(main.innerHTML, /data-action="preview-sample"/);
     assert.doesNotMatch(main.innerHTML, /Sample preview/);
 
