@@ -4,7 +4,7 @@ import { autoSyncDue, isCapturePage, isDiagnosticPath, OPERATIONS, POST_DETAIL_O
 import { parseCapture } from './analytics/parse.js';
 import { accountSummary, responseShape } from './analytics/diagnostics.js';
 import { parseAnalyticsCsv } from './analytics/csv.js';
-import { ANALYTICS_KEYS } from './analytics/store.js';
+import { ANALYTICS_KEYS, validAccountId } from './analytics/store.js';
 import { createAnalyticsRepository } from './analytics-db.js';
 import { createAnalyticsSync } from './analytics-sync.js';
 import { DAY, syncMode } from './analytics/schedule.js';
@@ -67,7 +67,7 @@ export function createAnalyticsService({
         if (runner.isRetired(tabId)) throw new Error('This sync was stopped; late capture ignored.');
         const owner = POST_DETAIL_OPERATIONS.has(parsed.operation) ? await repository.ownerOf(parsed.postId) : '';
         const hint = owner || tabAccounts.get(tabId) || runner.hint(tabId) || '';
-        if (!/^\d{1,25}$/.test(parsed.accountId || hint)) throw new Error('Could not tell which X account this data belongs to.');
+        if (!validAccountId(parsed.accountId || hint)) throw new Error('Could not tell which X account this data belongs to.');
         await repository.apply(parsed, { now: now(), accountHint: hint });
       });
     } catch (error) { await note(payload.operation, sender, { accepted: true, error: error.message }, payload.body); throw error; }
