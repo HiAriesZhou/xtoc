@@ -126,8 +126,6 @@
 
 .a-sub { display: block; color: var(--xtoc-text-muted); font-size: 11px; }
 
-/* Analytics uses the available workspace; detail panels overlay without reflow. */
-.main.main-analytics { max-width: 1440px; min-width: 0; padding-inline: var(--xtoc-space-8); }
 .a-period { display: grid; gap: 3px; font-size: var(--xtoc-text-xs); color: var(--xtoc-text-muted); }
 .a-period strong { color: var(--xtoc-text); font-weight: 600; }
 .a-coverage { padding: var(--xtoc-space-3) var(--xtoc-space-4); background: var(--xtoc-surface-muted); border-radius: var(--xtoc-radius-control); margin: 0; }
@@ -153,17 +151,14 @@
 @media (max-width: 720px) {
   .a-split, .a-grid-2 { grid-template-columns: 1fr; }
   .a-kpi-value { font-size: 22px; }
-  .main.main-analytics { padding-inline: var(--xtoc-space-4); }
-  .main-analytics .page-head { flex-wrap: wrap; gap: var(--xtoc-space-3); }
   .a-performance { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .a-side { grid-template-columns: 1fr; }
 }
 
 .a-sync-wrap { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--xtoc-space-2); }
 .a-sync-wrap .a-sync { margin: 0 0 var(--xtoc-space-3); }
-.data-link { display: inline-flex; align-items: center; gap: var(--xtoc-space-2); margin-bottom: var(--xtoc-space-3); font-size: var(--xtoc-text-sm); }
+.data-link { display: inline-flex; align-items: center; gap: var(--xtoc-space-2); margin-left: auto; margin-bottom: var(--xtoc-space-3); font-size: var(--xtoc-text-sm); }
 .a-sync-wrap .is-error { flex-basis: 100%; }
-.a-empty-card { display: grid; justify-items: center; gap: var(--xtoc-space-4); }
-.a-empty-card .empty { width: 100%; padding-bottom: var(--xtoc-space-6); }
-.a-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--xtoc-space-3); }
+.a-empty-card { display: grid; justify-items: center; gap: var(--xtoc-space-3); }
+.a-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--xtoc-space-3); margin-top: var(--xtoc-space-2); }
 .a-sample-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--xtoc-space-3); padding: var(--xtoc-space-3) var(--xtoc-space-4); border: 1px solid var(--xtoc-border); border-radius: var(--xtoc-radius-control); background: var(--xtoc-surface-muted); font-size: var(--xtoc-text-sm); color: var(--xtoc-text); }

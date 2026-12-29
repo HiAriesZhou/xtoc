@@ -13,14 +13,16 @@ document.title = `XTOC ${moduleName[0].toUpperCase() + moduleName.slice(1)}`;
 document.body.insertAdjacentHTML('afterbegin', `
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="global-nav">
-    <a class="brand" href="../library/index.html" aria-label="XTOC Library"><img id="brandIcon" alt="" width="24" height="24">XTOC</a>
-    <nav aria-label="XTOC">
-      <a href="../library/index.html" ${isLibrary ? 'aria-current="page"' : ''}>Library</a>
-      <a href="../analytics/index.html" ${moduleName === 'analytics' ? 'aria-current="page"' : ''}>Analytics</a>
-    </nav>
-    <a class="settings-link" href="../settings/index.html" aria-label="Settings" ${moduleName === 'settings' ? 'aria-current="page"' : ''}>${icon('settings')}<span>Settings</span></a>
+    <div class="global-nav-inner">
+      <a class="brand" href="../library/index.html" aria-label="XTOC Library"><img id="brandIcon" alt="" width="24" height="24">XTOC</a>
+      <nav aria-label="XTOC">
+        <a href="../library/index.html" ${isLibrary ? 'aria-current="page"' : ''}>Library</a>
+        <a href="../analytics/index.html" ${moduleName === 'analytics' ? 'aria-current="page"' : ''}>Analytics</a>
+      </nav>
+      <a class="settings-link" href="../settings/index.html" aria-label="Settings" ${moduleName === 'settings' ? 'aria-current="page"' : ''}>${icon('settings')}<span>Settings</span></a>
+    </div>
   </header>
-  <div class="app"><main class="main ${isLibrary ? 'main-library' : ''}" id="main" tabindex="-1"></main><aside class="drawer" id="drawer" aria-label="Details" hidden></aside></div>
+  <div class="app"><main class="main" id="main" tabindex="-1"></main><aside class="drawer" id="drawer" role="dialog" aria-label="Details" tabindex="-1" hidden></aside></div>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>`);
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
@@ -33,6 +35,7 @@ const main = document.getElementById('main');
 const drawer = document.getElementById('drawer');
 const toastEl = document.getElementById('toast');
 let toastTimer = null;
+let drawerOpener = null;
 
 async function rpc(action, payload = {}) {
   const response = await chrome.runtime.sendMessage({ action, payload });
@@ -68,6 +71,7 @@ const ctx = {
     return true;
   },
   openDrawer(html) {
+    if (!drawer.contains(document.activeElement)) drawerOpener = document.activeElement;
     drawer.onclick = null;
     drawer.onchange = null;
     drawer.oninput = null;
@@ -76,10 +80,13 @@ const ctx = {
     drawer.hidden = false;
     ctx.dirty = false;
     drawer.querySelector('form')?.addEventListener('input', () => (ctx.dirty = true));
+    drawer.focus({ preventScroll: true });
     return drawer;
   },
   isDrawerOpen: () => !drawer.hidden,
-  closeDrawer() {
+  closeDrawer({ restoreFocus = false } = {}) {
+    const opener = restoreFocus ? drawerOpener : null;
+    drawerOpener = null;
     drawer.hidden = true;
     drawer.onclick = null;
     drawer.onchange = null;
@@ -87,6 +94,7 @@ const ctx = {
     drawer.onkeydown = null;
     drawer.innerHTML = '';
     ctx.dirty = false;
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
   },
   async reload() {
     ctx.state = await rpc('library:load');
@@ -102,6 +110,17 @@ const ctx = {
       render();
     }
     views.bookmarks.open(id);
+  },
+  openHighlight(id) {
+    if (!isLibrary || !id || !ctx.state.highlights[id]) return;
+    if (!ctx.confirmDiscard()) return;
+    if (currentRoute() !== 'highlights') {
+      lastRoute = 'highlights';
+      history.replaceState(null, '', '#highlights');
+      ctx.closeDrawer();
+      render();
+    }
+    views.highlights.open?.(id);
   },
   render: () => render()
 };
@@ -134,7 +153,10 @@ function render() {
   main.onchange = null;
   main.oninput = null;
   main.onkeydown = null;
-  main.classList.toggle('main-analytics', route === 'analytics');
+  main.onpointermove = null;
+  main.onpointerleave = null;
+  main.onfocusin = null;
+  main.onfocusout = null;
   document.querySelector('.viz-tip')?.setAttribute('hidden', '');
   if (isLibrary) chrome.storage.local.set({ xtocLibraryRoute: route });
   views[route].render(main);
@@ -158,18 +180,18 @@ window.addEventListener('hashchange', () => {
   render();
 });
 
+function dismissDrawer() {
+  if (!ctx.confirmDiscard()) return;
+  ctx.closeDrawer({ restoreFocus: true });
+  views[currentRoute()]?.onDrawerClose?.();
+}
+
 drawer.addEventListener('click', (event) => {
-  if (event.target.closest('[data-action="close-drawer"]') && ctx.confirmDiscard()) {
-    ctx.closeDrawer();
-    render();
-  }
+  if (event.target.closest('[data-action="close-drawer"]')) dismissDrawer();
 });
 
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !drawer.hidden && ctx.confirmDiscard()) {
-    ctx.closeDrawer();
-    render();
-  }
+  if (event.key === 'Escape' && !drawer.hidden) dismissDrawer();
 });
 
 // Saves from X tabs show up live unless an edit is in progress.
