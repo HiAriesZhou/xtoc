@@ -112,10 +112,6 @@ export function halfLife(post) {
   return null;
 }
 
-export function medianHalfLife(posts) {
-  return median(posts.map(halfLife).filter((value) => value !== null));
-}
-
 const pct = (value) => (value === null ? 'n/a' : `${(value * 100).toFixed(1)}%`);
 const signed = (value) => (value === null ? 'n/a' : value > 0 ? `+${value}` : String(value));
 const fmt = (value) => value === null || value === undefined ? 'n/a' : Math.round(value).toLocaleString('en-US');
