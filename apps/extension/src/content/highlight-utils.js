@@ -204,3 +204,73 @@ export function computePopoverPosition(
     left: Math.round(left)
   };
 }
+
+// Match an active text selection against loaded highlights so the capsule
+// toolbar can display remove/switch states instead of creating duplicates.
+export function findMatchingHighlight(
+  highlights,
+  {
+    root = '',
+    text = '',
+    startOffset = -1,
+    endOffset = -1,
+    containedMarkId = '',
+    intersectedMarkIds = []
+  } = {}
+) {
+  const list = Array.from(highlights || []).filter(Boolean);
+  if (!list.length) return null;
+
+  const byId = new Map(list.map((item) => [item.id, item]));
+  if (containedMarkId && byId.has(containedMarkId)) {
+    return byId.get(containedMarkId);
+  }
+
+  const rootMatches = (item) => !root || !item.root || item.root === root;
+  const hasOffsets =
+    Number.isInteger(startOffset) && Number.isInteger(endOffset) && endOffset > startOffset;
+
+  if (hasOffsets) {
+    const exact = list.find(
+      (item) =>
+        rootMatches(item) &&
+        Number.isInteger(item.startOffset) &&
+        Number.isInteger(item.endOffset) &&
+        item.startOffset === startOffset &&
+        item.endOffset === endOffset
+    );
+    if (exact) return exact;
+
+    const containing = list.filter(
+      (item) =>
+        rootMatches(item) &&
+        Number.isInteger(item.startOffset) &&
+        Number.isInteger(item.endOffset) &&
+        item.startOffset <= startOffset &&
+        item.endOffset >= endOffset
+    );
+    if (containing.length === 1) return containing[0];
+  }
+
+  const trimmedText = String(text || '').trim();
+  if (trimmedText) {
+    const intersected = new Set((intersectedMarkIds || []).filter(Boolean));
+    const byIntersectedText = list.filter(
+      (item) =>
+        rootMatches(item) &&
+        intersected.has(item.id) &&
+        String(item.text || '').trim() === trimmedText
+    );
+    if (byIntersectedText.length === 1) return byIntersectedText[0];
+
+    const byLegacyText = list.filter(
+      (item) =>
+        rootMatches(item) &&
+        String(item.text || '').trim() === trimmedText &&
+        (!hasOffsets || !Number.isInteger(item.startOffset) || !Number.isInteger(item.endOffset))
+    );
+    if (byLegacyText.length === 1) return byLegacyText[0];
+  }
+
+  return null;
+}

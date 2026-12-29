@@ -29,11 +29,13 @@
   --hl-pill-border: rgba(255, 255, 255, 0.14);
   --hl-pill-divider: rgba(255, 255, 255, 0.18);
   --hl-pill-shadow: rgba(15, 20, 25, 0.22) 0 4px 16px, rgba(15, 20, 25, 0.12) 0 1px 3px;
-  --hl-highlight-icon: rgb(255, 212, 0);
+  --hl-highlight-swatch: rgb(255, 212, 0);
+  --hl-highlight-swatch-border: rgba(255, 212, 0, 0.24);
+  --hl-highlight-ink: rgb(15, 20, 25);
   --hl-underline-icon: rgb(61, 169, 245);
-  --hl-saved-bg: rgb(0, 186, 124);
-  --hl-saved-hover: rgb(0, 162, 108);
-  --hl-status-bg: rgb(83, 100, 113);
+  --hl-active-btn-bg: rgba(255, 255, 255, 0.16);
+  --hl-active-btn-hover: rgba(255, 255, 255, 0.24);
+  --hl-slash-cutout: rgb(53, 57, 61);
   --hl-on-status: #ffffff;
   --hl-style-active-bg: #ffffff;
   --hl-style-active-shadow: 0 1px 2px rgba(15, 20, 25, 0.08);
@@ -62,8 +64,13 @@
   --hl-pill-border: rgba(15, 20, 25, 0.12);
   --hl-pill-divider: rgba(15, 20, 25, 0.16);
   --hl-pill-shadow: rgba(0, 0, 0, 0.55) 0 4px 16px, rgba(255, 255, 255, 0.12) 0 0 0 1px;
-  --hl-highlight-icon: rgb(184, 134, 11);
+  --hl-highlight-swatch: rgb(255, 212, 0);
+  --hl-highlight-swatch-border: rgba(161, 114, 0, 0.36);
+  --hl-highlight-ink: rgb(15, 20, 25);
   --hl-underline-icon: rgb(9, 109, 176);
+  --hl-active-btn-bg: rgba(15, 20, 25, 0.11);
+  --hl-active-btn-hover: rgba(15, 20, 25, 0.17);
+  --hl-slash-cutout: rgb(208, 210, 211);
   --hl-style-active-bg: rgb(47, 51, 54);
   --hl-style-active-shadow: none;
   --hl-notice-bg: rgb(22, 24, 28);
@@ -146,14 +153,6 @@
   display: block;
 }
 
-#xtoc-highlight-toolbar .hl-cap-icon-undo {
-  opacity: 0.84;
-}
-
-#xtoc-highlight-toolbar #xtoc-highlight-button[data-state="saved"]:hover:not(:disabled) .hl-cap-icon-undo {
-  opacity: 1;
-}
-
 @keyframes xtoc-cap-spin {
   to {
     transform: rotate(360deg);
@@ -186,6 +185,14 @@
   background: var(--hl-pill-hover);
 }
 
+#xtoc-highlight-toolbar .hl-cap-btn[data-active="true"] {
+  background: var(--hl-active-btn-bg);
+}
+
+#xtoc-highlight-toolbar .hl-cap-btn[data-active="true"]:hover:not(:disabled) {
+  background: var(--hl-active-btn-hover);
+}
+
 #xtoc-highlight-toolbar .hl-cap-btn:disabled {
   cursor: default;
   opacity: 0.72;
@@ -194,22 +201,6 @@
 #xtoc-highlight-toolbar .hl-cap-btn:focus-visible {
   outline: 2px solid var(--hl-accent);
   outline-offset: -1px;
-}
-
-#xtoc-highlight-toolbar #xtoc-highlight-button[data-state="saved"] {
-  background: var(--hl-saved-bg);
-  color: var(--hl-on-status);
-  opacity: 1;
-}
-
-#xtoc-highlight-toolbar #xtoc-highlight-button[data-state="saved"]:hover:not(:disabled) {
-  background: var(--hl-saved-hover);
-}
-
-#xtoc-highlight-toolbar #xtoc-highlight-button[data-state="duplicate"] {
-  background: var(--hl-status-bg);
-  color: var(--hl-on-status);
-  opacity: 1;
 }
 
 #xtoc-highlight-toolbar #xtoc-highlight-button[data-state="error"] {

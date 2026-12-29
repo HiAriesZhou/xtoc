@@ -7,6 +7,7 @@ import {
   computePopoverPosition,
   computeSelectionButtonPosition,
   findHighlightPosition,
+  findMatchingHighlight,
   hashString,
   isSameAuthorCanonicalUrl,
   planHighlightWraps,
@@ -221,4 +222,80 @@ test('computePopoverPosition flips above near the bottom edge and clamps horizon
     { width: 1200, height: 800 }
   );
   assert.deepEqual(flippedAbove, { top: 472, left: 868 });
+});
+
+test('findMatchingHighlight matches contained marks, exact or sub-range offsets, and ignores unhighlighted spans', () => {
+  const highlights = [
+    { id: 'h1', root: 'read-view', text: 'First highlighted sentence.', startOffset: 10, endOffset: 37, style: 'highlight' },
+    { id: 'h2', root: 'read-view', text: 'Second underlined claim.', startOffset: 50, endOffset: 74, style: 'underline' },
+    { id: 'h3', root: 'read-view', text: 'Legacy quote without offsets.' }
+  ];
+
+  // Selection strictly inside a rendered mark matches even if DOM offsets shifted.
+  assert.equal(
+    findMatchingHighlight(highlights, {
+      root: 'read-view',
+      text: 'highlighted',
+      startOffset: 99,
+      endOffset: 110,
+      containedMarkId: 'h1'
+    })?.id,
+    'h1'
+  );
+
+  // Exact offset match (e.g. triple-clicking a paragraph containing the mark).
+  assert.equal(
+    findMatchingHighlight(highlights, {
+      root: 'read-view',
+      text: 'Second underlined claim.',
+      startOffset: 50,
+      endOffset: 74
+    })?.id,
+    'h2'
+  );
+
+  // Sub-range inside a saved highlight.
+  assert.equal(
+    findMatchingHighlight(highlights, {
+      root: 'read-view',
+      text: 'underlined',
+      startOffset: 57,
+      endOffset: 67
+    })?.id,
+    'h2'
+  );
+
+  // Selection spanning beyond the highlight returns null.
+  assert.equal(
+    findMatchingHighlight(highlights, {
+      root: 'read-view',
+      text: 'First highlighted sentence. Extra words.',
+      startOffset: 10,
+      endOffset: 49,
+      intersectedMarkIds: ['h1']
+    }),
+    null
+  );
+
+  // Unhighlighted text returns null.
+  assert.equal(
+    findMatchingHighlight(highlights, {
+      root: 'read-view',
+      text: 'Plain text.',
+      startOffset: 100,
+      endOffset: 111
+    }),
+    null
+  );
+
+  // Legacy record without offsets falls back to exact text match.
+  assert.equal(
+    findMatchingHighlight(highlights, {
+      root: 'read-view',
+      text: 'Legacy quote without offsets.',
+      startOffset: 200,
+      endOffset: 229
+    })?.id,
+    'h3'
+  );
 });

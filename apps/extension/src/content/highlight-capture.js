@@ -9,7 +9,7 @@ import {
   getCanonicalUrl,
   getPublishedAt,
   isExtensionContextAvailable,
-  isExtensionElement
+  isExtensionUiElement
 } from './page-utils.js';
 import { applyPageTheme, readPageThemeName, samplePageTheme } from './page-theme.js';
 import { getPageKind } from './toc-extract.js';
@@ -17,6 +17,7 @@ import {
   allAppliedMarksPresent,
   buildHighlightSignature,
   computeSelectionButtonPosition,
+  findMatchingHighlight,
   planHighlightWraps,
   routeKeyFromUrl
 } from './highlight-utils.js';
@@ -47,8 +48,8 @@ import { createHighlightPopoverController } from './highlight-popover.js';
 
 const MIN_HIGHLIGHT_LENGTH = 3;
 const JUMP_MAX_RETRIES = 6;
-const UNDO_WINDOW_MS = 3200;
-const UNDO_SCROLL_TOLERANCE = 24;
+const SAVED_WINDOW_MS = 3200;
+const SAVED_SCROLL_TOLERANCE = 24;
 
 let featureInitialized = false;
 let highlightToolbar = null;
@@ -59,8 +60,8 @@ let dividerAfterHighlight = null;
 let dividerBeforeNote = null;
 let popoverController = null;
 let currentSelection = null;
-let recentHighlight = null;
-let undoScrollY = 0;
+let activeHighlight = null;
+let savedScrollY = 0;
 let buttonHovered = false;
 let buttonFocused = false;
 let lastRouteKey = routeKeyFromUrl(window.location.href);
@@ -493,33 +494,77 @@ function createCapsuleIcon(kind) {
     for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
     svg.appendChild(el);
   };
-  if (kind === 'highlight') {
+  if (kind === 'highlight' || kind === 'unhighlight') {
+    const isRemove = kind === 'unhighlight';
+    add('rect', {
+      x: '1.5',
+      y: '2.2',
+      width: '13',
+      height: '11.6',
+      rx: '2.6',
+      fill: 'var(--hl-highlight-swatch)',
+      'fill-opacity': isRemove ? '0.86' : '1',
+      stroke: 'var(--hl-highlight-swatch-border)',
+      'stroke-width': '0.6'
+    });
     add('path', {
-      d: 'M3 10.2 9.4 3.8l2.8 2.8-6.4 6.4H3v-2.8Z',
-      stroke: 'currentColor',
-      'stroke-width': '1.45',
+      d: 'M5.2 11.4 8 4.6l2.8 6.8',
+      stroke: 'var(--hl-highlight-ink)',
+      'stroke-width': isRemove ? '1.55' : '1.65',
+      'stroke-linecap': 'round',
       'stroke-linejoin': 'round'
     });
     add('path', {
-      d: 'M2.5 14.2h11',
-      stroke: 'var(--hl-highlight-icon)',
-      'stroke-width': '2.2',
+      d: 'M6.1 9.4h3.8',
+      stroke: 'var(--hl-highlight-ink)',
+      'stroke-width': isRemove ? '1.4' : '1.5',
       'stroke-linecap': 'round'
     });
-  } else if (kind === 'underline') {
+    if (isRemove) {
+      add('path', {
+        d: 'M2.2 2.2 13.8 13.8',
+        stroke: 'var(--hl-slash-cutout)',
+        'stroke-width': '3.2',
+        'stroke-linecap': 'round'
+      });
+      add('path', {
+        d: 'M2.2 2.2 13.8 13.8',
+        stroke: 'currentColor',
+        'stroke-width': '1.7',
+        'stroke-linecap': 'round'
+      });
+    }
+  } else if (kind === 'underline' || kind === 'ununderline') {
+    const isRemove = kind === 'ununderline';
     add('path', {
-      d: 'M4.5 2.8v4.7a3.5 3.5 0 0 0 7 0V2.8',
+      d: 'M4.5 2.8v4.6a3.5 3.5 0 0 0 7 0V2.8',
       stroke: 'currentColor',
-      'stroke-width': '1.55',
+      'stroke-opacity': isRemove ? '0.72' : '1',
+      'stroke-width': isRemove ? '1.55' : '1.6',
       'stroke-linecap': 'round'
     });
     add('path', {
-      d: 'M3 13.8h10',
+      d: 'M3 13.6h10',
       stroke: 'var(--hl-underline-icon)',
+      'stroke-opacity': isRemove ? '0.88' : '1',
       'stroke-width': '2.2',
       'stroke-linecap': 'round'
     });
-  } else if (kind === 'note') {
+    if (isRemove) {
+      add('path', {
+        d: 'M2.2 2.2 13.8 13.8',
+        stroke: 'var(--hl-slash-cutout)',
+        'stroke-width': '3.2',
+        'stroke-linecap': 'round'
+      });
+      add('path', {
+        d: 'M2.2 2.2 13.8 13.8',
+        stroke: 'currentColor',
+        'stroke-width': '1.7',
+        'stroke-linecap': 'round'
+      });
+    }
+  } else if (kind === 'note' || kind === 'note-active') {
     add('path', {
       d: 'M3.2 3.2h9.6a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6.8l-2.8 2.2v-2.2h-.8a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1Z',
       stroke: 'currentColor',
@@ -532,6 +577,16 @@ function createCapsuleIcon(kind) {
       'stroke-width': '1.35',
       'stroke-linecap': 'round'
     });
+    if (kind === 'note-active') {
+      add('circle', {
+        cx: '13',
+        cy: '3.2',
+        r: '2.3',
+        fill: 'var(--hl-underline-icon)',
+        stroke: 'var(--hl-pill-bg)',
+        'stroke-width': '1.2'
+      });
+    }
   } else if (kind === 'saving') {
     add('circle', {
       cx: '8',
@@ -546,43 +601,6 @@ function createCapsuleIcon(kind) {
       stroke: 'currentColor',
       'stroke-width': '1.7',
       'stroke-linecap': 'round'
-    });
-  } else if (kind === 'check') {
-    add('path', {
-      d: 'M3.2 8.4 6.4 11.6 12.8 4.6',
-      stroke: 'currentColor',
-      'stroke-width': '1.9',
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round'
-    });
-  } else if (kind === 'undo') {
-    add('path', {
-      d: 'M5.6 4.2 2.6 7.2l3 3',
-      stroke: 'currentColor',
-      'stroke-width': '1.55',
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round'
-    });
-    add('path', {
-      d: 'M3.2 7.2h5.6a3 3 0 1 1 0 6H6.6',
-      stroke: 'currentColor',
-      'stroke-width': '1.55',
-      'stroke-linecap': 'round'
-    });
-  } else if (kind === 'duplicate') {
-    add('path', {
-      d: 'M1.8 8.6 4.4 11.2 9.4 5.2',
-      stroke: 'currentColor',
-      'stroke-width': '1.65',
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round'
-    });
-    add('path', {
-      d: 'M6.6 8.6 9.2 11.2 14.2 5.2',
-      stroke: 'currentColor',
-      'stroke-width': '1.65',
-      'stroke-linecap': 'round',
-      'stroke-linejoin': 'round'
     });
   } else if (kind === 'error') {
     add('circle', {
@@ -608,15 +626,24 @@ function createCapsuleIcon(kind) {
   return svg;
 }
 
-function setCapsuleButtonContent(button, iconKinds, srText) {
+function setCapsuleButtonContent(button, iconKind, srText) {
   if (!button) return;
-  const icons = (Array.isArray(iconKinds) ? iconKinds : [iconKinds])
-    .filter(Boolean)
-    .map((kind) => createCapsuleIcon(kind));
   const sr = document.createElement('span');
   sr.className = 'hl-cap-sr';
   sr.textContent = srText;
-  button.replaceChildren(...icons, sr);
+  if (iconKind) {
+    button.replaceChildren(createCapsuleIcon(iconKind), sr);
+  } else {
+    button.replaceChildren(sr);
+  }
+}
+
+function hasHighlightAnnotation(highlight) {
+  if (!highlight) return false;
+  return Boolean(
+    (typeof highlight.note === 'string' && highlight.note.trim()) ||
+      (Array.isArray(highlight.tags) && highlight.tags.length > 0)
+  );
 }
 
 function syncToolbarTheme(sampled = samplePageTheme()) {
@@ -625,28 +652,65 @@ function syncToolbarTheme(sampled = samplePageTheme()) {
   if (highlightButton) highlightButton.dataset.theme = sampled.theme;
 }
 
+function applyToggleButtons({ activeStyle = null, hasNote = false } = {}) {
+  const isHighlighted = activeStyle === 'highlight';
+  const isUnderlined = activeStyle === 'underline';
+  const hasExisting = isHighlighted || isUnderlined;
+
+  dividerAfterHighlight.hidden = false;
+  underlineButton.hidden = false;
+  dividerBeforeNote.hidden = false;
+  noteButton.hidden = false;
+  highlightButton.disabled = false;
+  underlineButton.disabled = false;
+  noteButton.disabled = false;
+
+  highlightButton.dataset.active = isHighlighted ? 'true' : 'false';
+  highlightButton.setAttribute('aria-pressed', isHighlighted ? 'true' : 'false');
+  const hlTitle = isHighlighted
+    ? 'Remove highlight'
+    : isUnderlined
+      ? 'Switch to highlight'
+      : 'Highlight';
+  setCapsuleButtonContent(highlightButton, isHighlighted ? 'unhighlight' : 'highlight', hlTitle);
+  highlightButton.title = hlTitle;
+  highlightButton.setAttribute('aria-label', hlTitle);
+
+  underlineButton.dataset.active = isUnderlined ? 'true' : 'false';
+  underlineButton.setAttribute('aria-pressed', isUnderlined ? 'true' : 'false');
+  const ulTitle = isUnderlined
+    ? 'Remove underline'
+    : isHighlighted
+      ? 'Switch to underline'
+      : 'Underline';
+  setCapsuleButtonContent(underlineButton, isUnderlined ? 'ununderline' : 'underline', ulTitle);
+  underlineButton.title = ulTitle;
+  underlineButton.setAttribute('aria-label', ulTitle);
+
+  const noteActive = hasExisting && hasNote;
+  noteButton.dataset.active = noteActive ? 'true' : 'false';
+  noteButton.setAttribute('aria-pressed', noteActive ? 'true' : 'false');
+  const noteTitle = noteActive
+    ? 'Edit tags or note'
+    : hasExisting
+      ? 'Add tags or a note'
+      : 'Highlight and add a note';
+  const noteAria = noteActive ? 'Edit note' : 'Add note';
+  setCapsuleButtonContent(noteButton, noteActive ? 'note-active' : 'note', noteAria);
+  noteButton.title = noteTitle;
+  noteButton.setAttribute('aria-label', noteAria);
+}
+
 function setToolbarState(state, options = {}) {
   if (!highlightToolbar || !highlightButton || !underlineButton || !noteButton) return;
   highlightToolbar.dataset.state = state;
   highlightButton.dataset.state = state;
 
-  if (state === 'idle') {
-    dividerAfterHighlight.hidden = false;
-    underlineButton.hidden = false;
-    dividerBeforeNote.hidden = false;
-    noteButton.hidden = false;
-    highlightButton.disabled = false;
-    underlineButton.disabled = false;
-    noteButton.disabled = false;
-    setCapsuleButtonContent(highlightButton, 'highlight', 'Highlight');
-    setCapsuleButtonContent(underlineButton, 'underline', 'Underline');
-    setCapsuleButtonContent(noteButton, 'note', 'Note');
-    highlightButton.title = 'Highlight';
-    highlightButton.setAttribute('aria-label', 'Highlight');
-    underlineButton.title = 'Underline';
-    underlineButton.setAttribute('aria-label', 'Underline');
-    noteButton.title = 'Highlight and add a note';
-    noteButton.setAttribute('aria-label', 'Add note');
+  if (state === 'idle' || state === 'saved') {
+    applyToggleButtons({
+      activeStyle: options.activeStyle || null,
+      hasNote: Boolean(options.hasNote)
+    });
     return;
   }
 
@@ -670,66 +734,14 @@ function setToolbarState(state, options = {}) {
     return;
   }
 
-  if (state === 'saved') {
-    const isUnderline = options.style === 'underline';
-    const canUndo = Boolean(options.canUndo);
-    const canOpenNote = Boolean(options.canOpenNote);
-    dividerAfterHighlight.hidden = true;
-    underlineButton.hidden = true;
-    dividerBeforeNote.hidden = !canOpenNote;
-    noteButton.hidden = !canOpenNote;
-    highlightButton.disabled = !canUndo;
-    noteButton.disabled = !canOpenNote;
-    const savedLabel = isUnderline
-      ? canUndo
-        ? 'Underlined · Undo'
-        : 'Underlined'
-      : canUndo
-        ? 'Highlighted · Undo'
-        : 'Highlighted';
-    setCapsuleButtonContent(highlightButton, canUndo ? ['check', 'undo'] : 'check', savedLabel);
-    if (canUndo) {
-      highlightButton.title = isUnderline ? 'Underlined · Click to undo' : 'Highlighted · Click to undo';
-      highlightButton.setAttribute('aria-label', isUnderline ? 'Undo underline' : 'Undo highlight');
-    } else {
-      highlightButton.title = isUnderline ? 'Underlined' : 'Highlighted';
-      highlightButton.setAttribute('aria-label', isUnderline ? 'Underlined' : 'Highlighted');
-    }
-    if (canOpenNote) {
-      setCapsuleButtonContent(noteButton, 'note', 'Add note');
-      noteButton.title = 'Add tags or a note';
-      noteButton.setAttribute('aria-label', 'Add note');
-    }
-    return;
-  }
-
-  if (state === 'duplicate') {
-    const isUnderline = options.style === 'underline';
-    const canOpenNote = Boolean(options.canOpenNote);
-    dividerAfterHighlight.hidden = true;
-    underlineButton.hidden = true;
-    dividerBeforeNote.hidden = !canOpenNote;
-    noteButton.hidden = !canOpenNote;
-    highlightButton.disabled = true;
-    noteButton.disabled = !canOpenNote;
-    const duplicateLabel = isUnderline ? 'Already underlined' : 'Already highlighted';
-    setCapsuleButtonContent(highlightButton, 'duplicate', duplicateLabel);
-    highlightButton.title = duplicateLabel;
-    highlightButton.setAttribute('aria-label', duplicateLabel);
-    if (canOpenNote) {
-      setCapsuleButtonContent(noteButton, 'note', 'Edit note');
-      noteButton.title = 'Edit tags or note';
-      noteButton.setAttribute('aria-label', 'Edit note');
-    }
-    return;
-  }
-
   if (state === 'error') {
     dividerAfterHighlight.hidden = true;
     underlineButton.hidden = true;
     dividerBeforeNote.hidden = true;
     noteButton.hidden = true;
     highlightButton.disabled = true;
+    highlightButton.dataset.active = 'false';
+    highlightButton.setAttribute('aria-pressed', 'false');
     setCapsuleButtonContent(highlightButton, 'error', 'Highlight failed');
     highlightButton.title = 'Highlight failed';
     highlightButton.setAttribute('aria-label', 'Highlight failed');
@@ -746,23 +758,55 @@ function openPopoverForHighlight(highlight, fallbackRect = null) {
 async function handleToolbarAction(action) {
   if (!highlightToolbar) return;
   const state = highlightToolbar.dataset.state;
+  if (state === 'saving' || state === 'error') return;
 
-  if (action === 'highlight' && state === 'saved' && recentHighlight?.id) {
-    const target = recentHighlight;
-    hideHighlightButton();
-    if (target.mode === 'style-switched' && target.previousStyle) {
-      await updateHighlightStyleOptimistically(target.id, target.articleId, target.previousStyle);
-    } else {
+  if (activeHighlight?.id) {
+    const target = activeHighlight;
+    const existing = loadedHighlights.get(target.id);
+    if (action === 'note') {
+      if (existing) {
+        openPopoverForHighlight(existing, target.fallbackRect || currentSelection?.rect || null);
+      }
+      return;
+    }
+
+    const requestedStyle = action === 'underline' ? 'underline' : 'highlight';
+    if (target.style === requestedStyle) {
+      window.getSelection()?.removeAllRanges();
+      hideHighlightButton();
       await removeHighlightOptimistically(target.id, target.articleId);
+      return;
     }
-    return;
-  }
 
-  if (action === 'note' && (state === 'saved' || state === 'duplicate') && recentHighlight?.id) {
-    const existing = loadedHighlights.get(recentHighlight.id);
-    if (existing) {
-      openPopoverForHighlight(existing, recentHighlight.fallbackRect || null);
+    const seq = ++toolbarActionSeq;
+    const fallbackRect = target.fallbackRect || currentSelection?.rect || null;
+    window.getSelection()?.removeAllRanges();
+    setToolbarState('saving', { action });
+    const updated = await updateHighlightStyleOptimistically(
+      target.id,
+      target.articleId,
+      requestedStyle
+    );
+    if (seq !== toolbarActionSeq || highlightToolbar?.dataset.state !== 'saving') return;
+    if (!updated) {
+      activeHighlight = null;
+      setToolbarState('error');
+      scheduleButtonHide(1400);
+      return;
     }
+    activeHighlight = {
+      id: updated.id,
+      articleId: updated.articleId || currentArticleId(),
+      style: requestedStyle,
+      hasNote: hasHighlightAnnotation(updated),
+      fallbackRect
+    };
+    savedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    setToolbarState('saved', {
+      activeStyle: requestedStyle,
+      hasNote: activeHighlight.hasNote
+    });
+    if (!buttonHovered && !buttonFocused) scheduleButtonHide(SAVED_WINDOW_MS);
     return;
   }
 
@@ -787,7 +831,7 @@ async function handleToolbarAction(action) {
         return;
       }
 
-      if ((action === 'highlight' || action === 'underline') && existing) {
+      if (existing) {
         const existingStyle = existing.style === 'underline' ? 'underline' : 'highlight';
         if (existingStyle !== requestedStyle) {
           const updated = await updateHighlightStyleOptimistically(
@@ -797,46 +841,37 @@ async function handleToolbarAction(action) {
           );
           if (seq !== toolbarActionSeq || highlightToolbar?.dataset.state !== 'saving') return;
           if (!updated) {
-            recentHighlight = null;
+            activeHighlight = null;
             setToolbarState('error');
             scheduleButtonHide(1400);
             return;
           }
-          recentHighlight = {
+          activeHighlight = {
             id: updated.id,
             articleId: updated.articleId || currentArticleId(),
             style: requestedStyle,
-            mode: 'style-switched',
-            previousStyle: existingStyle,
+            hasNote: hasHighlightAnnotation(updated),
             fallbackRect: selectionRect
           };
-          undoScrollY = window.scrollY || document.documentElement.scrollTop || 0;
-          setToolbarState('saved', {
-            style: requestedStyle,
-            canUndo: true,
-            canOpenNote: true
-          });
-          if (!buttonHovered && !buttonFocused) scheduleButtonHide(UNDO_WINDOW_MS);
-          return;
-        }
-      }
-
-      const existingStyle = existing?.style === 'underline' ? 'underline' : requestedStyle;
-      recentHighlight = existing
-        ? {
+        } else {
+          activeHighlight = {
             id: existing.id,
             articleId: existing.articleId || currentArticleId(),
             style: existingStyle,
-            mode: 'existing',
+            hasNote: hasHighlightAnnotation(existing),
             fallbackRect: selectionRect
-          }
-        : null;
-      undoScrollY = window.scrollY || document.documentElement.scrollTop || 0;
-      setToolbarState('duplicate', {
-        style: existingStyle,
-        canOpenNote: Boolean(recentHighlight?.id)
-      });
-      if (!buttonHovered && !buttonFocused) scheduleButtonHide(UNDO_WINDOW_MS);
+          };
+        }
+        savedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+        setToolbarState('saved', {
+          activeStyle: activeHighlight.style,
+          hasNote: activeHighlight.hasNote
+        });
+        if (!buttonHovered && !buttonFocused) scheduleButtonHide(SAVED_WINDOW_MS);
+        return;
+      }
+
+      hideHighlightButton();
       return;
     }
 
@@ -848,29 +883,28 @@ async function handleToolbarAction(action) {
 
     const savedId = savedHighlight?.id || '';
     const savedArticleId = savedHighlight?.articleId || currentArticleId();
-    recentHighlight = savedId
+    activeHighlight = savedId
       ? {
           id: savedId,
           articleId: savedArticleId,
           style: requestedStyle,
-          mode: 'created',
+          hasNote: hasHighlightAnnotation(savedHighlight),
           fallbackRect: selectionRect
         }
       : null;
-    undoScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    savedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
     setToolbarState('saved', {
-      style: requestedStyle,
-      canUndo: Boolean(recentHighlight),
-      canOpenNote: Boolean(recentHighlight)
+      activeStyle: activeHighlight ? requestedStyle : null,
+      hasNote: Boolean(activeHighlight?.hasNote)
     });
     if (!buttonHovered && !buttonFocused) {
-      scheduleButtonHide(UNDO_WINDOW_MS);
+      scheduleButtonHide(SAVED_WINDOW_MS);
     }
   } catch (error) {
     // The feature may have been torn down (extension update) while saving.
     if (seq !== toolbarActionSeq || highlightToolbar?.dataset.state !== 'saving') return;
     console.error('[XTOC] Failed to save highlight:', error);
-    recentHighlight = null;
+    activeHighlight = null;
     setToolbarState('error');
     scheduleButtonHide(1400);
   }
@@ -926,26 +960,26 @@ function createHighlightButton() {
   highlightToolbar.addEventListener('mouseenter', () => {
     buttonHovered = true;
     const state = highlightToolbar?.dataset.state;
-    if (state === 'saved' || state === 'duplicate') clearButtonHideTimer();
+    if (state === 'saved') clearButtonHideTimer();
   });
   highlightToolbar.addEventListener('mouseleave', () => {
     buttonHovered = false;
     const state = highlightToolbar?.dataset.state;
-    if ((state === 'saved' || state === 'duplicate') && !buttonFocused) {
-      scheduleButtonHide(UNDO_WINDOW_MS);
+    if (state === 'saved' && !buttonFocused) {
+      scheduleButtonHide(SAVED_WINDOW_MS);
     }
   });
   highlightToolbar.addEventListener('focusin', () => {
     buttonFocused = true;
     const state = highlightToolbar?.dataset.state;
-    if (state === 'saved' || state === 'duplicate') clearButtonHideTimer();
+    if (state === 'saved') clearButtonHideTimer();
   });
   highlightToolbar.addEventListener('focusout', (event) => {
     if (highlightToolbar?.contains(event.relatedTarget)) return;
     buttonFocused = false;
     const state = highlightToolbar?.dataset.state;
-    if ((state === 'saved' || state === 'duplicate') && !buttonHovered) {
-      scheduleButtonHide(UNDO_WINDOW_MS);
+    if (state === 'saved' && !buttonHovered) {
+      scheduleButtonHide(SAVED_WINDOW_MS);
     }
   });
   highlightToolbar.addEventListener('keydown', (event) => {
@@ -990,17 +1024,66 @@ function hideHighlightButton() {
     !highlightToolbar ||
     (highlightToolbar.style.display === 'none' &&
       highlightToolbar.dataset.state === 'idle' &&
-      !recentHighlight &&
+      !activeHighlight &&
       !currentSelection)
   ) {
-    recentHighlight = null;
+    activeHighlight = null;
     currentSelection = null;
     return;
   }
-  recentHighlight = null;
+  activeHighlight = null;
   currentSelection = null;
   highlightToolbar.style.display = 'none';
   setToolbarState('idle');
+}
+
+function findExistingHighlightForSelection(range, text, articleElement) {
+  if (!loadedHighlights.size || !range) return null;
+  const startEl =
+    range.startContainer.nodeType === Node.ELEMENT_NODE
+      ? range.startContainer
+      : range.startContainer.parentElement;
+  const endEl =
+    range.endContainer.nodeType === Node.ELEMENT_NODE
+      ? range.endContainer
+      : range.endContainer.parentElement;
+  const startMark = startEl?.closest?.(`mark.${HIGHLIGHT_CLASS}`) || null;
+  const endMark = endEl?.closest?.(`mark.${HIGHLIGHT_CLASS}`) || null;
+  const containedMarkId =
+    startMark && endMark && startMark.dataset.xtocHighlightId === endMark.dataset.xtocHighlightId
+      ? startMark.dataset.xtocHighlightId || ''
+      : '';
+
+  const intersectedMarkIds = [];
+  if (articleElement) {
+    for (const mark of articleElement.querySelectorAll(`mark.${HIGHLIGHT_CLASS}`)) {
+      try {
+        if (range.intersectsNode(mark) && mark.dataset.xtocHighlightId) {
+          intersectedMarkIds.push(mark.dataset.xtocHighlightId);
+        }
+      } catch {
+        // Ignore detached nodes during X rerenders.
+      }
+    }
+  }
+
+  const rootInfo = rootForSelection(articleElement, range);
+  let startOffset = -1;
+  let endOffset = -1;
+  if (rootInfo?.element) {
+    const data = rangeData(rootInfo.element, range);
+    startOffset = data.startOffset;
+    endOffset = data.endOffset;
+  }
+
+  return findMatchingHighlight(loadedHighlights.values(), {
+    root: rootInfo?.key || '',
+    text,
+    startOffset,
+    endOffset,
+    containedMarkId,
+    intersectedMarkIds
+  });
 }
 
 function showHighlightButton(range, text) {
@@ -1012,8 +1095,31 @@ function showHighlightButton(range, text) {
   const toolbar = createHighlightButton();
   if (toolbar.dataset.state === 'saving') return;
   if (toolbar.dataset.state !== 'idle') hideHighlightButton();
+  popoverController?.close();
+  const articleElement = findArticleContainerForElement(range.commonAncestorContainer);
+  const matched = findExistingHighlightForSelection(range, text, articleElement);
+  const selectionRect = {
+    top: rect.top,
+    right: rect.right,
+    bottom: rect.bottom,
+    left: rect.left,
+    width: rect.width,
+    height: rect.height
+  };
+  activeHighlight = matched
+    ? {
+        id: matched.id,
+        articleId: matched.articleId || currentArticleId(),
+        style: matched.style === 'underline' ? 'underline' : 'highlight',
+        hasNote: hasHighlightAnnotation(matched),
+        fallbackRect: selectionRect
+      }
+    : null;
   syncToolbarTheme();
-  setToolbarState('idle');
+  setToolbarState('idle', {
+    activeStyle: activeHighlight?.style || null,
+    hasNote: Boolean(activeHighlight?.hasNote)
+  });
   toolbar.style.display = 'flex';
   const toolbarRect = toolbar.getBoundingClientRect();
   const { top, left } = computeSelectionButtonPosition(
@@ -1026,15 +1132,8 @@ function showHighlightButton(range, text) {
   currentSelection = {
     text,
     range,
-    rect: {
-      top: rect.top,
-      right: rect.right,
-      bottom: rect.bottom,
-      left: rect.left,
-      width: rect.width,
-      height: rect.height
-    },
-    articleElement: findArticleContainerForElement(range.commonAncestorContainer)
+    rect: selectionRect,
+    articleElement
   };
 }
 
@@ -1049,7 +1148,7 @@ function getSelectedArticleRange() {
     range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
       ? range.commonAncestorContainer
       : range.commonAncestorContainer.parentElement;
-  if (isExtensionElement(commonAncestor)) return null;
+  if (isExtensionUiElement(commonAncestor)) return null;
   const article = findArticleContainer();
   const readView = document.querySelector('[data-testid="twitterArticleReadView"]');
   const isInArticle = Boolean(article?.contains(commonAncestor));
@@ -1198,7 +1297,7 @@ export function initHighlightFeature(options = {}) {
   document.addEventListener(
     'mousedown',
     (event) => {
-      if (!isExtensionElement(event.target)) {
+      if (!event.target?.closest?.(`#${TOOLBAR_ID}`)) {
         hideHighlightButton();
       }
       if (
@@ -1218,10 +1317,10 @@ export function initHighlightFeature(options = {}) {
       if (popoverController?.containsNode(event.target)) return;
       if (isHighlightButtonVisible()) {
         const state = highlightToolbar.dataset.state;
-        if (state === 'saved' || state === 'duplicate') {
+        if (state === 'saved') {
           if (isWindowScrollTarget(event.target)) {
             const currentY = window.scrollY || document.documentElement.scrollTop || 0;
-            if (Math.abs(currentY - undoScrollY) > UNDO_SCROLL_TOLERANCE) {
+            if (Math.abs(currentY - savedScrollY) > SAVED_SCROLL_TOLERANCE) {
               hideHighlightButton();
             }
           }

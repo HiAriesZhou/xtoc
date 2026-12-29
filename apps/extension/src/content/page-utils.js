@@ -1,16 +1,21 @@
 // DOM and extension-context helpers shared by the content-script features.
 import { isSameAuthorCanonicalUrl } from './highlight-utils.js';
 
-const EXTENSION_SELECTOR = [
+const EXTENSION_UI_SELECTOR = [
   '#twitter-toc-panel',
   '#xtoc-highlight-toolbar',
   '#xtoc-highlight-button',
   '#xtoc-highlight-popover',
   '#xtoc-jump-notice',
   '#xtoc-inline-toc',
-  '#xtoc-library-capture',
-  'mark.xtoc-highlight'
+  '#xtoc-library-capture'
 ].join(', ');
+
+const EXTENSION_SELECTOR = `${EXTENSION_UI_SELECTOR}, mark.xtoc-highlight`;
+
+export function isExtensionUiElement(element) {
+  return Boolean(element?.closest?.(EXTENSION_UI_SELECTOR));
+}
 
 export function isExtensionElement(element) {
   return Boolean(element?.closest?.(EXTENSION_SELECTOR));
