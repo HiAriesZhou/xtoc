@@ -70,12 +70,12 @@ export function isCapturePage(value, operation) {
     return false;
   }
 }
-export const PREMIUM_REDIRECTS = ['/i/premium_sign_up', '/i/flow/login', '/i/jf/onboarding', '/login'];
+const PREMIUM_REDIRECTS = ['/i/premium_sign_up', '/i/flow/login', '/i/jf/onboarding', '/login'];
 
 export const contentUrl = ({ from, to }) =>
   `${ANALYTICS_ORIGIN}/i/account_analytics/content/?type=all&from=${from}&to=${to}`;
 
-export const AUTO_SYNC_INTERVAL_MS = 20 * 60 * 60 * 1000; // about once a day
+const AUTO_SYNC_INTERVAL_MS = 20 * 60 * 60 * 1000; // about once a day
 
 export function autoSyncDue({ autoSync, lastAttemptAt }, now = Date.now()) {
   if (!autoSync) return false;

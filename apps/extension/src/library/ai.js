@@ -184,7 +184,7 @@ const INTERPRET_PROMPT = [
 const MAX_FINDINGS = 4;
 const MAX_ACTIONS = 3;
 
-export function parseInterpretation(raw) {
+function parseInterpretation(raw) {
   const value = parseJsonOutput(raw);
   const strings = (items, max) =>
     (Array.isArray(items) ? items : [])

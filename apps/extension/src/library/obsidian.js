@@ -3,7 +3,7 @@ import { escapeMarkdown, escapeText, safeMarkdown } from './markdown.js';
 
 // Obsidian-style export: one note per article or post, YAML properties,
 // tag lists, and highlights as quote callouts. Plain Markdown, no plugins needed.
-export const EXPORT_FOLDER = 'XTOC';
+const EXPORT_FOLDER = 'XTOC';
 const MAX_NAME_LENGTH = 80;
 
 export function noteName(title, fallback) {
