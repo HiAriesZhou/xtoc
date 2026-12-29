@@ -30,6 +30,7 @@ export function initAnalyticsBridge() {
       .catch(() => {});
   }
 
+  const abortController = new AbortController();
   window.addEventListener('message', onMessage);
   window.postMessage({ source: BRIDGE, type: 'ready' }, location.origin);
   chrome.runtime.sendMessage({ action: 'analytics:visit' }).catch(() => {});
@@ -37,10 +38,11 @@ export function initAnalyticsBridge() {
     const response = await chrome.runtime.sendMessage({ action, payload });
     if (!response?.ok) throw new Error(response?.error || 'Sync stopped.');
     return response.data;
-  }).catch(() => {});
+  }, abortController.signal).catch(() => {});
 
   return {
     destroy() {
+      abortController.abort();
       window.removeEventListener('message', onMessage);
     }
   };
