@@ -47,11 +47,10 @@ export function tagChoices(tags) {
 /**
  * Square icon-only button with a hover background, focus ring and an instant
  * tooltip. Every icon-only control in the Library uses this.
- * @param {{ name: string, label: string, action?: string, size?: 'sm'|'md', attrs?: string }} options
+ * @param {{ name: string, label: string, action?: string, attrs?: string }} options
  */
-export function iconButton({ name, label, action = '', size = 'md', attrs = '' }) {
-  const iconSize = 16;
-  return `<button class="icon-btn icon-btn-${size}" type="button" aria-label="${esc(label)}" data-tip="${esc(label)}" ${action ? `data-action="${esc(action)}"` : ''} ${attrs}>${icon(name, iconSize)}</button>`;
+export function iconButton({ name, label, action = '', attrs = '' }) {
+  return `<button class="icon-btn" type="button" aria-label="${esc(label)}" data-tip="${esc(label)}" ${action ? `data-action="${esc(action)}"` : ''} ${attrs}>${icon(name, 16)}</button>`;
 }
 
 /**
@@ -63,7 +62,7 @@ export function createSearch(container, { placeholder, value = '', onInput }) {
   container.innerHTML = `
     ${icon('search')}
     <input type="search" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" value="${esc(value)}">
-    ${iconButton({ name: 'close', label: 'Clear search', size: 'sm', action: 'clear-search' })}`;
+    ${iconButton({ name: 'close', label: 'Clear search', action: 'clear-search' })}`;
   const input = container.querySelector('input');
   const clear = container.querySelector('[data-action="clear-search"]');
   const sync = () => (clear.hidden = !input.value);

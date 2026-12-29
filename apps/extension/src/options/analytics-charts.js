@@ -125,22 +125,6 @@ export function divergingColumns({ days, up, down, upLabel, downLabel, height = 
     </div>`;
 }
 
-// Single-series columns (weekly cadence).
-export function columns({ labels, values, kind = 'number', label, height = 110 }) {
-  const max = niceMax(Math.max(1, ...values));
-  const cols = labels
-    .map(
-      (key, i) =>
-        `<div class="viz-col" data-viz-tip="${esc(`Week of ${shortDay(key)} · ${format(values[i], kind)} ${label.toLowerCase()}`)}"><span class="viz-up" style="height:${(values[i] / max) * 100}%"></span></div>`
-    )
-    .join('');
-  return `
-    <div class="viz viz-columns" role="img" aria-label="${esc(`${label} per week`)}">
-      <div class="viz-plot viz-cols viz-cols-single" style="height:${height}px">${gridLines(max, kind)}${cols}</div>
-      ${xAxis(labels)}
-    </div>`;
-}
-
 // Horizontal bars for one measure across named groups.
 export function barList(rows, { kind = 'number', valueLabel = '' } = {}) {
   if (!rows.length) return '<p class="viz-empty">Not enough data yet.</p>';
@@ -191,22 +175,6 @@ export function sparkline(values, { width = 72, height = 22 } = {}) {
   if (present.length < 2) return '';
   const max = Math.max(...present) || 1;
   return `<svg class="spark" width="${width}" height="${height}" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path d="${linePath(values.map((v) => (v === null || v === undefined ? null : v * 0.9 + max * 0.05)), max)}" vector-effect="non-scaling-stroke"/></svg>`;
-}
-
-// Funnel: three stages on the ordinal ramp, with the rate between stages.
-export function funnelChart(steps) {
-  const max = steps[0]?.value || 1;
-  return `<div class="funnel">${steps
-    .map(
-      (step, i) => `
-      <div class="funnel-step" data-viz-tip="${esc(`${step.label} · ${format(step.value)}`)}">
-        <span class="funnel-label">${esc(step.label)}</span>
-        <span class="funnel-track"><span class="funnel-bar f${i + 1}" style="width:${Math.max(1.5, (step.value / max) * 100)}%"></span></span>
-        <span class="funnel-value">${esc(format(step.value, 'compact'))}</span>
-        <span class="funnel-rate">${step.stepRate === null ? '' : esc(`${format(step.stepRate, 'percent')} of previous`)}</span>
-      </div>`
-    )
-    .join('')}</div>`;
 }
 
 // Table view: every charted value stays reachable without hover.

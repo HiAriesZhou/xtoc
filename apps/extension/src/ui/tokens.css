@@ -41,6 +41,7 @@
   --xtoc-danger: #b9233a;
   --xtoc-danger-tint: #fdecee;
   --xtoc-danger-action: #b9233a;
+  --xtoc-danger-action-hover: #991b2f;
   --xtoc-success: #08784f;
   --xtoc-success-tint: #e6f6f0;
   --xtoc-logo-tile: #f7f9f9;
@@ -55,9 +56,6 @@
   --xtoc-seq-3: #6da7ec;
   --xtoc-seq-4: #3987e5;
   --xtoc-seq-5: #1c5cab;
-  --xtoc-ord-1: #86b6ef;
-  --xtoc-ord-2: #3987e5;
-  --xtoc-ord-3: #1c5cab;
   --xtoc-up: #00875a;
   --xtoc-down: #c4314b;
 }
@@ -90,9 +88,6 @@
     --xtoc-seq-3: #3987e5;
     --xtoc-seq-4: #6da7ec;
     --xtoc-seq-5: #b7d3f6;
-    --xtoc-ord-1: #256abf;
-    --xtoc-ord-2: #5598e7;
-    --xtoc-ord-3: #9ec5f4;
     --xtoc-up: #2fc48d;
     --xtoc-down: #ff6c7b;
   }

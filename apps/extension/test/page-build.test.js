@@ -13,7 +13,12 @@ test('all independent pages declare local shell assets and legacy links retain a
   for (const dir of ['library','analytics','settings']) {
     const html = readFileSync(path.join(root,'src',dir,'index.html'),'utf8');
     assert.match(html, /library-page.js/); assert.match(html, /library.css/);
+    assert.doesNotMatch(html, /id="shell"/);
+    if (dir === 'analytics') assert.match(html, /analytics.css/);
+    else assert.doesNotMatch(html, /analytics.css/);
   }
+  const buildPages = readFileSync(path.join(root,'tooling/build-pages.mjs'),'utf8');
+  assert.match(buildPages, /\.endsWith\('\.md'\)/);
   const redirect = readFileSync(path.join(root,'src/options/redirect.js'),'utf8');
   assert.match(redirect,/location.replace/); assert.match(redirect,/bookmarks/);
 });

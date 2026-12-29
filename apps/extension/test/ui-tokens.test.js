@@ -25,7 +25,7 @@ test('shared text and action colors meet normal-text contrast in both themes', (
   const [light, dark] = tokens.split('@media');
   const values = text => Object.fromEntries([...text.matchAll(/--xtoc-([\w-]+):\s*#([\da-f]{6});/g)].map(m => [m[1], m[2]]));
   for (const theme of [values(light), { ...values(light), ...values(dark) }]) {
-    for (const [fg, bg] of [['text','surface'],['text-muted','surface'],['text-muted','canvas'],['accent','surface'],['accent','accent-tint'],['on-action','action'],['on-action','action-hover'],['on-action','danger-action']]) {
+    for (const [fg, bg] of [['text','surface'],['text-muted','surface'],['text-muted','canvas'],['accent','surface'],['accent','accent-tint'],['on-action','action'],['on-action','action-hover'],['on-action','danger-action'],['on-action','danger-action-hover']]) {
       const a = luminance(theme[fg]), b = luminance(theme[bg]);
       assert((Math.max(a,b) + .05) / (Math.min(a,b) + .05) >= 4.5, `${fg} on ${bg}`);
     }
