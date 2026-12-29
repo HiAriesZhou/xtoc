@@ -500,5 +500,53 @@ test('popup:summary ignores a stale prefs.accountId and falls back to an existin
   assert.equal(res.data.accounts.length, 1);
   assert.equal(res.data.accountId, ACCOUNT_ID);
   assert.ok(res.data.stats, 'existing account stats should load even when prefs.accountId is stale');
+  assert.ok(Array.isArray(res.data.recent) && res.data.recent.length <= 2);
+  for (const item of res.data.recent) {
+    assert.deepEqual(Object.keys(item).sort(), ['at', 'kind', 'title', 'url']);
+  }
   await call('analytics:clear', {});
+});
+
+test('bookmark capture, import, and library edits scope storage reads while delete reads all keys', async () => {
+  localGetCalls = [];
+  const cap = await call(
+    'library:capture',
+    {
+      article: { id: 'article_777', canonicalUrl: 'https://x.com/example/status/777', title: 'Scoped' },
+      bookmark: { markdown: 'Scoped body', fromXBookmarks: true, sortKey: 777 }
+    },
+    content
+  );
+  assert.equal(cap.ok, true);
+  assert.deepEqual(localGetCalls, [['twitterTocArticles', 'xtocLibraryItems']]);
+
+  localGetCalls = [];
+  assert.equal((await call('import:status', { ids: ['article_777'] }, content)).ok, true);
+  assert.deepEqual(localGetCalls, [['twitterTocArticles', 'xtocLibraryItems']]);
+
+  localGetCalls = [];
+  assert.equal((await call('library:edit', { type: 'bookmark', id: 'article_777', tags: ['scoped'], note: 'n' })).ok, true);
+  assert.deepEqual(localGetCalls, [['xtocLibraryItems']]);
+
+  assert.equal(
+    (
+      await call(
+        'library:saveHighlight',
+        {
+          article: { id: 'article_777', canonicalUrl: 'https://x.com/example/status/777', title: 'Scoped' },
+          highlight: { id: 'hl_777', articleId: 'article_777', text: 'Scoped hl', pageUrl: 'https://x.com/example/status/777' }
+        },
+        content
+      )
+    ).ok,
+    true
+  );
+
+  localGetCalls = [];
+  assert.equal((await call('library:edit', { type: 'highlight', id: 'hl_777', tags: ['h'], note: '' })).ok, true);
+  assert.deepEqual(localGetCalls, [['twitterTocExcerpts']]);
+
+  localGetCalls = [];
+  assert.equal((await call('library:delete', { type: 'highlight', ids: ['hl_777'] })).ok, true);
+  assert.deepEqual(localGetCalls, [['twitterTocArticles', 'twitterTocExcerpts', 'xtocLibraryItems']]);
 });
