@@ -3,6 +3,7 @@ import { buildHighlightJumpUrl } from '../library/highlight-link.js';
 import { bookmarkFiles, noteName, zipFiles } from '../library/obsidian.js';
 import { normalizeClipTags, splitClipTagInput } from '../library/tags.js';
 import {
+  findRowOpener,
   libraryShellHtml,
   mountLibraryToolbar,
   reconcileDrawer,
@@ -328,7 +329,9 @@ export function createBookmarksView(ctx) {
     if (!bookmark || !ctx.confirmDiscard()) return;
     if (view.openId !== id) view.suggestion = null;
     view.openId = id;
-    const drawer = ctx.openDrawer(renderDetail(bookmark));
+    const drawer = ctx.openDrawer(renderDetail(bookmark), {
+      returnFocus: () => findRowOpener(main, id)
+    });
     const form = drawer.querySelector('#editForm');
     form.onsubmit = ctx.guard(async (event) => {
       event.preventDefault();

@@ -65,6 +65,11 @@ export function syncOpenRow(main, openId) {
   }
 }
 
+export function findRowOpener(main, id) {
+  if (!main || !id || typeof CSS === 'undefined' || !CSS.escape) return null;
+  return main.querySelector(`[data-open="${CSS.escape(id)}"]`);
+}
+
 export function reconcileDrawer(ctx, view, exists, openDetail, renderList) {
   if (view.openId && ctx.isDrawerOpen() && exists(view.openId)) {
     renderList();

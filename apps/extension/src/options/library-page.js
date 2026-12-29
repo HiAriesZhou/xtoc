@@ -32,6 +32,7 @@ const drawer = document.getElementById('drawer');
 const toastEl = document.getElementById('toast');
 let toastTimer = null;
 let drawerOpener = null;
+let drawerReturnFocus = null;
 
 async function rpc(action, payload = {}) {
   const response = await chrome.runtime.sendMessage({ action, payload });
@@ -66,8 +67,12 @@ const ctx = {
     ctx.dirty = false;
     return true;
   },
-  openDrawer(html) {
-    if (!drawer.contains(document.activeElement)) drawerOpener = document.activeElement;
+  openDrawer(html, { returnFocus = null } = {}) {
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement && !drawer.contains(active)) {
+      drawerOpener = active;
+    }
+    drawerReturnFocus = returnFocus;
     drawer.onclick = null;
     drawer.onchange = null;
     drawer.oninput = null;
@@ -82,7 +87,9 @@ const ctx = {
   isDrawerOpen: () => !drawer.hidden,
   closeDrawer({ restoreFocus = false } = {}) {
     const opener = restoreFocus ? drawerOpener : null;
+    const fallback = restoreFocus ? drawerReturnFocus : null;
     drawerOpener = null;
+    drawerReturnFocus = null;
     drawer.hidden = true;
     drawer.onclick = null;
     drawer.onchange = null;
@@ -90,34 +97,17 @@ const ctx = {
     drawer.onkeydown = null;
     drawer.innerHTML = '';
     ctx.dirty = false;
-    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    if (restoreFocus) {
+      const target = opener?.isConnected ? opener : typeof fallback === 'function' ? fallback() : null;
+      (target?.isConnected ? target : main).focus({ preventScroll: true });
+    }
   },
   async reload() {
     ctx.state = await rpc('library:load');
     renderCounts();
   },
-  async openBookmark(id) {
-    if (!isLibrary || !id || !ctx.state.bookmarks[id]) return;
-    if (!ctx.confirmDiscard()) return;
-    if (currentRoute() !== 'bookmarks') {
-      lastRoute = 'bookmarks';
-      history.replaceState(null, '', '#bookmarks');
-      ctx.closeDrawer();
-      await render();
-    }
-    (await getView('bookmarks')).open(id);
-  },
-  async openHighlight(id) {
-    if (!isLibrary || !id || !ctx.state.highlights[id]) return;
-    if (!ctx.confirmDiscard()) return;
-    if (currentRoute() !== 'highlights') {
-      lastRoute = 'highlights';
-      history.replaceState(null, '', '#highlights');
-      ctx.closeDrawer();
-      await render();
-    }
-    (await getView('highlights')).open(id);
-  },
+  openBookmark: (id) => openRouteItem('bookmarks', 'bookmarks', id),
+  openHighlight: (id) => openRouteItem('highlights', 'highlights', id),
   render: () => render()
 };
 
@@ -130,11 +120,34 @@ const VIEW_LOADERS = {
 };
 
 const views = {};
+const pendingViews = {};
 let renderToken = 0;
 
 async function getView(route) {
-  if (!views[route]) views[route] = await VIEW_LOADERS[route]();
-  return views[route];
+  if (views[route]) return views[route];
+  if (!pendingViews[route]) {
+    pendingViews[route] = VIEW_LOADERS[route]()
+      .then((view) => (views[route] = view))
+      .finally(() => delete pendingViews[route]);
+  }
+  return pendingViews[route];
+}
+
+async function openRouteItem(route, bucket, id) {
+  if (!isLibrary || !id || !ctx.state[bucket][id]) return;
+  if (!ctx.confirmDiscard()) return;
+  let token = renderToken;
+  if (currentRoute() !== route) {
+    lastRoute = route;
+    history.replaceState(null, '', `#${route}`);
+    ctx.closeDrawer();
+    const rendering = render();
+    token = renderToken;
+    await rendering;
+  }
+  const view = await getView(route);
+  if (currentRoute() !== route || token !== renderToken || !ctx.state[bucket][id]) return;
+  view.open(id);
 }
 
 const currentRoute = () => {
@@ -166,6 +179,7 @@ async function render() {
   if (isLibrary) chrome.storage.local.set({ xtocLibraryRoute: route });
   const view = await getView(route);
   if (token !== renderToken) return;
+  lastRoute = route;
   view.render(main);
   renderCounts();
 }
@@ -231,7 +245,10 @@ try {
     if (!location.hash) {
       const saved = await chrome.storage.local.get('xtocLibraryRoute');
       const savedRoute = saved.xtocLibraryRoute === 'clips' ? 'highlights' : saved.xtocLibraryRoute;
-      if (ROUTES.includes(savedRoute)) history.replaceState(null, '', `#${savedRoute}`);
+      if (ROUTES.includes(savedRoute)) {
+        history.replaceState(null, '', `#${savedRoute}`);
+        lastRoute = savedRoute;
+      }
     }
     await ctx.reload();
   }
