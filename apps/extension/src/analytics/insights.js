@@ -1,7 +1,7 @@
 // Higher-level readings built on metrics.js: who replies pay off with, how
 // fast posts grow, posting cadence, and a plain-language weekly digest.
 import { DAY_MS, dayKey } from './time.js';
-import { periodBounds, dayRange, derived, median, postList, rate, sum, summary, totals } from './metrics.js';
+import { periodBounds, dayRange, median, postList, rate, sum, summary, totals } from './metrics.js';
 
 const WEEK_MS = 7 * DAY_MS;
 
@@ -170,9 +170,7 @@ export function digest(account, { days = 7, today = Date.now() } = {}) {
 // Weekly digest as an Obsidian-style Markdown note.
 export function digestMarkdown(account, options = {}) {
   const d = digest(account, options);
-  // Same window as summary(): complete days ending yesterday (UTC).
-  const end = dayKey(d.today - DAY_MS);
-  const start = dayKey(d.today - d.days * DAY_MS);
+  const { start, end } = d.summary;
   const handle = account.handle ? `@${account.handle}` : 'X account';
   const kpis = d.summary.kpis
     .map((k) => `| ${k.label} | ${k.value === null ? 'n/a' : k.format === 'percent' ? pct(k.value) : k.format === 'signed' ? signed(k.value) : fmt(k.value)} | ${k.change === null ? '' : `${(k.change * 100).toFixed(0)}%`} |`)
@@ -205,6 +203,13 @@ export function digestMarkdown(account, options = {}) {
   ].join('\n');
 }
 
+const completeTotals = (bucket) =>
+  Object.fromEntries(
+    Object.entries(bucket)
+      .filter(([key]) => key !== 'days' && key !== 'metricDays')
+      .map(([key, value]) => [key, bucket.metricDays[key] === bucket.days ? value : null])
+  );
+
 // Aggregates only, for the optional AI reading: no post text, no notes.
 export function interpretationInput(account, { days = 28, today = Date.now() } = {}) {
   const s = summary(account, { days, today });
@@ -215,9 +220,9 @@ export function interpretationInput(account, { days = 28, today = Date.now() } =
     periodStart: s.start, periodEnd: s.end,
     coverageDays: s.coverage, comparable: s.comparable,
     evidenceNotes: ['Daily totals include only observed days. Post metrics are captured lifetime values for posts published in the window. Ratios do not establish attribution.'],
-    totals: Object.fromEntries(Object.entries(s.current).filter(([key]) => key !== 'days' && key !== 'metricDays').map(([key,value]) => [key, s.current.metricDays[key] === s.current.days ? value : null])),
-    previousTotals: s.comparable ? Object.fromEntries(Object.entries(s.previous).filter(([key]) => key !== 'days' && key !== 'metricDays').map(([key,value]) => [key, s.previous.metricDays[key] === s.previous.days ? value : null])) : null,
-    ratios: Object.fromEntries(Object.entries(derived(s.current)).map(([k, v]) => [k, round(v)])),
+    totals: completeTotals(s.current),
+    previousTotals: s.comparable ? completeTotals(s.previous) : null,
+    ratios: Object.fromEntries(Object.entries(s.derived).map(([k, v]) => [k, round(v)])),
     posts: posts.length,
     replies: posts.filter((p) => p.kind === 'reply').length,
     medianImpressionsPerPost: median(posts.filter((p) => p.kind !== 'reply').map((p) => p.stats.impressions)),
