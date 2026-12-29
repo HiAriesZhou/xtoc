@@ -1,10 +1,6 @@
 // Shared module shell. Each module owns its local views and state.
 import { icon } from '../ui/icons.js';
 import { highlightGroups, KEYS } from '../library/model.js';
-import { createHighlightsView } from './highlights-view.js';
-import { createBookmarksView } from './bookmarks-view.js';
-import { createSettingsView } from './settings-view.js';
-import { createAnalyticsView } from './analytics-view.js';
 
 const moduleName = location.pathname.split('/')[1];
 const isLibrary = moduleName === 'library';
@@ -100,38 +96,46 @@ const ctx = {
     ctx.state = await rpc('library:load');
     renderCounts();
   },
-  openBookmark(id) {
+  async openBookmark(id) {
     if (!isLibrary || !id || !ctx.state.bookmarks[id]) return;
     if (!ctx.confirmDiscard()) return;
     if (currentRoute() !== 'bookmarks') {
       lastRoute = 'bookmarks';
       history.replaceState(null, '', '#bookmarks');
       ctx.closeDrawer();
-      render();
+      await render();
     }
-    views.bookmarks.open(id);
+    (await getView('bookmarks')).open(id);
   },
-  openHighlight(id) {
+  async openHighlight(id) {
     if (!isLibrary || !id || !ctx.state.highlights[id]) return;
     if (!ctx.confirmDiscard()) return;
     if (currentRoute() !== 'highlights') {
       lastRoute = 'highlights';
       history.replaceState(null, '', '#highlights');
       ctx.closeDrawer();
-      render();
+      await render();
     }
-    views.highlights.open?.(id);
+    (await getView('highlights')).open(id);
   },
   render: () => render()
 };
 
-const views = {
-  highlights: createHighlightsView(ctx),
-  bookmarks: createBookmarksView(ctx),
-  analytics: createAnalyticsView(ctx),
-  settings: createSettingsView(ctx),
-  data: createSettingsView(ctx, { analyticsOnly: true })
+const VIEW_LOADERS = {
+  highlights: async () => (await import('./highlights-view.js')).createHighlightsView(ctx),
+  bookmarks: async () => (await import('./bookmarks-view.js')).createBookmarksView(ctx),
+  analytics: async () => (await import('./analytics-view.js')).createAnalyticsView(ctx),
+  data: async () => (await import('./data-view.js')).createDataView(ctx),
+  settings: async () => (await import('./settings-view.js')).createSettingsView(ctx)
 };
+
+const views = {};
+let renderToken = 0;
+
+async function getView(route) {
+  if (!views[route]) views[route] = await VIEW_LOADERS[route]();
+  return views[route];
+}
 
 const currentRoute = () => {
   const route = location.hash.slice(1) === 'clips' ? 'highlights' : location.hash.slice(1);
@@ -147,8 +151,9 @@ function renderCounts() {
   if (bookmarks) bookmarks.textContent = Object.keys(ctx.state.bookmarks).length || '';
 }
 
-function render() {
+async function render() {
   const route = currentRoute();
+  const token = ++renderToken;
   main.onclick = null;
   main.onchange = null;
   main.oninput = null;
@@ -159,7 +164,9 @@ function render() {
   main.onfocusout = null;
   document.querySelector('.viz-tip')?.setAttribute('hidden', '');
   if (isLibrary) chrome.storage.local.set({ xtocLibraryRoute: route });
-  views[route].render(main);
+  const view = await getView(route);
+  if (token !== renderToken) return;
+  view.render(main);
   renderCounts();
 }
 

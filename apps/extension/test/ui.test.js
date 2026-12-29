@@ -618,3 +618,66 @@ test('library views preserve list DOM on checkbox/drawer toggles, expose row jum
     globalThis.window = prevWindow;
   }
 });
+
+test('data view hides single/empty account picker, disables inert buttons, and keeps CSV input keyboard-reachable', async () => {
+  const prevChrome = globalThis.chrome;
+  const prevLocation = globalThis.location;
+  const prevDocument = globalThis.document;
+  globalThis.chrome = {
+    storage: { local: { async get() { return {}; }, async set() {} } }
+  };
+  globalThis.location = { href: 'chrome-extension://test/analytics/index.html#data', hash: '#data', search: '' };
+  globalThis.document = {
+    createElement: () => ({ value: '', textContent: '' })
+  };
+  try {
+    const { createDataView } = await import('../src/options/data-view.js');
+    const makeEl = () => ({ hidden: false, disabled: false, value: '', textContent: '', replaceChildren() {} });
+    const els = {
+      '#accountField': makeEl(),
+      '[data-action="sync-account"]': makeEl(),
+      '#dataCounts': makeEl(),
+      '#dataStatus': makeEl(),
+      '[data-action="sync-now"]': makeEl(),
+      '[data-action="pause-sync"]': makeEl(),
+      '[data-action="clear-analytics"]': makeEl(),
+      '[data-action="sync-mode"]': makeEl()
+    };
+    const main = {
+      innerHTML: '',
+      onclick: null,
+      onchange: null,
+      oninput: null,
+      querySelector(sel) { return els[sel] || makeEl(); }
+    };
+    let payload = { data: { accounts: {} }, sync: { running: false, accounts: {} }, prefs: { mode: 'manual' } };
+    const ctx = { toast() {}, guard: (fn) => fn, async rpc() { return payload; } };
+    const view = createDataView(ctx);
+    await view.render(main);
+    assert.match(main.innerHTML, /class="visually-hidden" type="file"/);
+    assert.doesNotMatch(main.innerHTML, /type="file"[^>]*\bhidden\b/);
+    assert.equal(els['#accountField'].hidden, true);
+    assert.equal(els['[data-action="pause-sync"]'].disabled, true);
+    assert.equal(els['[data-action="clear-analytics"]'].disabled, true);
+
+    payload = {
+      data: {
+        accounts: {
+          '1': { id: '1', handle: 'one', counts: { daily: 7, posts: 2 } },
+          '2': { id: '2', handle: 'two', counts: { daily: 3, posts: 1 } }
+        }
+      },
+      sync: { running: true, accounts: {} },
+      prefs: { mode: 'visit' }
+    };
+    await view.render(main);
+    assert.equal(els['#accountField'].hidden, false);
+    assert.equal(els['[data-action="sync-now"]'].disabled, true);
+    assert.equal(els['[data-action="pause-sync"]'].disabled, false);
+    assert.equal(els['[data-action="clear-analytics"]'].disabled, false);
+  } finally {
+    globalThis.chrome = prevChrome;
+    globalThis.location = prevLocation;
+    globalThis.document = prevDocument;
+  }
+});

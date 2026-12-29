@@ -50,10 +50,10 @@ export function createAISettings(ctx, container) {
     const { keyUrl } = provider();
     return `
       ${provider().id === 'custom' ? `<label class="field"><span>API base URL</span><input class="input" name="endpoint" type="url" placeholder="https://api.example.com/v1" value="${esc(ui.customUrl)}"></label>` : ''}
-      <label class="field">
-        <span class="field-label">API key${keyUrl ? `<a href="${esc(keyUrl)}" target="_blank" rel="noopener noreferrer">Get a key${icon('external', 12)}</a>` : ''}</span>
-        <input class="input" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key">
-      </label>
+      <div class="field">
+        <div class="field-label"><label for="aiKey">API key</label>${keyUrl ? `<a href="${esc(keyUrl)}" target="_blank" rel="noopener noreferrer">Get a key${icon('external', 12)}</a>` : ''}</div>
+        <input class="input" id="aiKey" name="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key">
+      </div>
       ${rememberToggle(ctx.ai.remember)}
       <div class="inline-actions start"><button class="btn btn-primary" type="submit">Connect</button></div>`;
   }
