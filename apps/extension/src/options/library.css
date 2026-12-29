@@ -195,7 +195,8 @@
   .main { padding: var(--xtoc-space-4) var(--xtoc-space-4) var(--xtoc-space-10); }
   .page-top { margin: 0 calc(-1 * var(--xtoc-space-4)) var(--xtoc-space-3); padding: var(--xtoc-space-2) var(--xtoc-space-4) 0; }
   .page-head { flex-wrap: wrap; align-items: flex-start; gap: var(--xtoc-space-3); }
-  .toolbar { flex-wrap: wrap; }
+  .toolbar { flex-wrap: wrap; align-items: flex-start; }
+  .toolbar > .check { margin-top: 10px; }
   .toolbar-filters { flex-wrap: wrap; }
   .search { flex-basis: 100%; }
   .drawer { top: 0; }
