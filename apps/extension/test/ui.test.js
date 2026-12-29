@@ -153,7 +153,9 @@ test('analytics empty state offers read-only sample preview without persisting d
     };
     const view = createAnalyticsView(ctx);
     await view.render(main);
-    assert.match(main.innerHTML, /Optional · Requires X Premium · Local only/);
+    assert.match(main.innerHTML, /With X Premium, Sync reads your own X Analytics pages locally/);
+    assert.doesNotMatch(main.innerHTML, /a-empty-note/);
+    assert.equal(main.innerHTML.match(/data-action="sync"/g).length, 1);
     assert.match(main.innerHTML, /data-action="preview-sample"/);
 
     const setsBefore = storedSets.length;

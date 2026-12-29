@@ -133,7 +133,6 @@ export function createAnalyticsView(ctx) {
           <button type="button" class="btn btn-primary" data-action="sync"${running ? ' disabled' : ''}>${running ? 'Syncing…' : 'Sync from X'}</button>
           <button type="button" class="btn btn-secondary" data-action="preview-sample">Preview sample data</button>
         </div>
-        <p class="hint a-empty-note">Optional · Requires X Premium · Local only.</p>
       </section>`;
   }
 
