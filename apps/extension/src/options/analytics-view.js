@@ -50,7 +50,7 @@ export function createAnalyticsView(ctx) {
   let loaded = null; // { data, prefs, sync }
   const view = { accountId: '', days: 28, section: 'overview', sort: 'impressions', kind: 'post', limit: PAGE, preview: false, ai: { loading: false, result: null } };
   let sampleAccount = null;
-  const isAnalyticsRoute = () => Boolean(main) && (!location.hash || location.hash === '#analytics');
+  const isAnalyticsRoute = () => Boolean(main) && location.hash !== '#data';
 
   function activeAccount(accounts, today = Date.now()) {
     const real = accounts.find((a) => a.id === view.accountId);
@@ -231,7 +231,7 @@ export function createAnalyticsView(ctx) {
       if (post) {
         ctx.openDrawer(postDrawer(account, post, account.postDetails?.[post.id] || null, { isSample }), {
           returnFocus: () =>
-            typeof CSS !== 'undefined' && CSS.escape ? main.querySelector(`[data-post="${CSS.escape(post.id)}"]`) : null
+            typeof CSS !== 'undefined' && CSS.escape ? main.querySelector(`button[data-post="${CSS.escape(post.id)}"]`) : null
         });
       }
       return;
@@ -248,11 +248,18 @@ export function createAnalyticsView(ctx) {
       ctx.closeDrawer();
       return render();
     } else if (action === 'sync') {
+      const prevSync = loaded.sync;
       view.preview = false;
-      loaded.sync = { ...loaded.sync, running: true, error: null };
+      loaded.sync = { ...prevSync, running: true, error: null };
       render();
-      await ctx.rpc('analytics:sync', { accountId: view.accountId });
-      ctx.toast('Syncing in a background tab. Keep this browser signed in to X.');
+      try {
+        await ctx.rpc('analytics:sync', { accountId: view.accountId });
+        ctx.toast('Syncing in a background tab. Keep this browser signed in to X.');
+      } catch (error) {
+        loaded.sync = { ...(loaded?.sync || prevSync), running: false, error: error?.message || null };
+        render();
+        throw error;
+      }
     } else if (action === 'pause-sync') {
       await ctx.rpc('analytics:pause');
       await reload(); render();
