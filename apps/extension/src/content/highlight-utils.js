@@ -227,6 +227,7 @@ export function findMatchingHighlight(
   }
 
   const rootMatches = (item) => !root || !item.root || item.root === root;
+  const trimmedText = String(text || '').trim();
   const hasOffsets =
     Number.isInteger(startOffset) && Number.isInteger(endOffset) && endOffset > startOffset;
 
@@ -237,7 +238,8 @@ export function findMatchingHighlight(
         Number.isInteger(item.startOffset) &&
         Number.isInteger(item.endOffset) &&
         item.startOffset === startOffset &&
-        item.endOffset === endOffset
+        item.endOffset === endOffset &&
+        (!trimmedText || String(item.text || '').trim() === trimmedText)
     );
     if (exact) return exact;
 
@@ -247,12 +249,12 @@ export function findMatchingHighlight(
         Number.isInteger(item.startOffset) &&
         Number.isInteger(item.endOffset) &&
         item.startOffset <= startOffset &&
-        item.endOffset >= endOffset
+        item.endOffset >= endOffset &&
+        (!trimmedText || String(item.text || '').trim().includes(trimmedText))
     );
     if (containing.length === 1) return containing[0];
   }
 
-  const trimmedText = String(text || '').trim();
   if (trimmedText) {
     const intersected = new Set((intersectedMarkIds || []).filter(Boolean));
     const byIntersectedText = list.filter(
