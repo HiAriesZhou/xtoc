@@ -227,6 +227,13 @@ export async function refreshHighlights() {
     if (popoverController?.getActiveId() && !loadedHighlights.has(popoverController.getActiveId())) {
       popoverController.close();
     }
+    if (
+      activeHighlight?.id &&
+      !loadedHighlights.has(activeHighlight.id) &&
+      highlightToolbar?.dataset.state !== 'saving'
+    ) {
+      hideHighlightButton();
+    }
     if (highlights.length === 0) {
       const hadRendered =
         lastAppliedHighlightIds.length > 0 || Boolean(document.querySelector(`mark.${HIGHLIGHT_CLASS}`));
@@ -666,7 +673,6 @@ function applyToggleButtons({ activeStyle = null, hasNote = false } = {}) {
   noteButton.disabled = false;
 
   highlightButton.dataset.active = isHighlighted ? 'true' : 'false';
-  highlightButton.setAttribute('aria-pressed', isHighlighted ? 'true' : 'false');
   const hlTitle = isHighlighted
     ? 'Remove highlight'
     : isUnderlined
@@ -677,7 +683,6 @@ function applyToggleButtons({ activeStyle = null, hasNote = false } = {}) {
   highlightButton.setAttribute('aria-label', hlTitle);
 
   underlineButton.dataset.active = isUnderlined ? 'true' : 'false';
-  underlineButton.setAttribute('aria-pressed', isUnderlined ? 'true' : 'false');
   const ulTitle = isUnderlined
     ? 'Remove underline'
     : isHighlighted
@@ -689,7 +694,6 @@ function applyToggleButtons({ activeStyle = null, hasNote = false } = {}) {
 
   const noteActive = hasExisting && hasNote;
   noteButton.dataset.active = noteActive ? 'true' : 'false';
-  noteButton.setAttribute('aria-pressed', noteActive ? 'true' : 'false');
   const noteTitle = noteActive
     ? 'Edit tags or note'
     : hasExisting
@@ -715,6 +719,7 @@ function setToolbarState(state, options = {}) {
   }
 
   if (state === 'saving') {
+    clearButtonHideTimer();
     highlightButton.disabled = true;
     underlineButton.disabled = true;
     noteButton.disabled = true;
@@ -741,10 +746,23 @@ function setToolbarState(state, options = {}) {
     noteButton.hidden = true;
     highlightButton.disabled = true;
     highlightButton.dataset.active = 'false';
-    highlightButton.setAttribute('aria-pressed', 'false');
     setCapsuleButtonContent(highlightButton, 'error', 'Highlight failed');
     highlightButton.title = 'Highlight failed';
     highlightButton.setAttribute('aria-label', 'Highlight failed');
+  }
+}
+
+function restoreToolbarFocus(focusedButton) {
+  if (!focusedButton || !highlightToolbar || !focusedButton.isConnected) return;
+  if (focusedButton.hidden || focusedButton.disabled) return;
+  const active = document.activeElement;
+  if (
+    !active ||
+    active === document.body ||
+    active === document.documentElement ||
+    highlightToolbar.contains(active)
+  ) {
+    focusedButton.focus();
   }
 }
 
@@ -759,6 +777,9 @@ async function handleToolbarAction(action) {
   if (!highlightToolbar) return;
   const state = highlightToolbar.dataset.state;
   if (state === 'saving' || state === 'error') return;
+  const focusedButton = highlightToolbar.contains(document.activeElement)
+    ? document.activeElement
+    : null;
 
   if (activeHighlight?.id) {
     const target = activeHighlight;
@@ -806,6 +827,7 @@ async function handleToolbarAction(action) {
       activeStyle: requestedStyle,
       hasNote: activeHighlight.hasNote
     });
+    restoreToolbarFocus(focusedButton);
     if (!buttonHovered && !buttonFocused) scheduleButtonHide(SAVED_WINDOW_MS);
     return;
   }
@@ -867,6 +889,7 @@ async function handleToolbarAction(action) {
           activeStyle: activeHighlight.style,
           hasNote: activeHighlight.hasNote
         });
+        restoreToolbarFocus(focusedButton);
         if (!buttonHovered && !buttonFocused) scheduleButtonHide(SAVED_WINDOW_MS);
         return;
       }
@@ -897,6 +920,7 @@ async function handleToolbarAction(action) {
       activeStyle: activeHighlight ? requestedStyle : null,
       hasNote: Boolean(activeHighlight?.hasNote)
     });
+    restoreToolbarFocus(focusedButton);
     if (!buttonHovered && !buttonFocused) {
       scheduleButtonHide(SAVED_WINDOW_MS);
     }
@@ -944,6 +968,7 @@ function createHighlightButton() {
   noteButton.type = 'button';
   noteButton.className = 'hl-cap-btn hl-cap-note';
   noteButton.dataset.action = 'note';
+  noteButton.setAttribute('aria-haspopup', 'dialog');
 
   highlightToolbar.append(
     highlightButton,
@@ -1070,15 +1095,17 @@ function findExistingHighlightForSelection(range, text, articleElement) {
   const rootInfo = rootForSelection(articleElement, range);
   let startOffset = -1;
   let endOffset = -1;
+  let selectionText = text;
   if (rootInfo?.element) {
     const data = rangeData(rootInfo.element, range);
     startOffset = data.startOffset;
     endOffset = data.endOffset;
+    if (data.text) selectionText = data.text;
   }
 
   return findMatchingHighlight(loadedHighlights.values(), {
     root: rootInfo?.key || '',
-    text,
+    text: selectionText,
     startOffset,
     endOffset,
     containedMarkId,

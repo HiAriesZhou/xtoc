@@ -298,4 +298,24 @@ test('findMatchingHighlight matches contained marks, exact or sub-range offsets,
     })?.id,
     'h3'
   );
+
+  // Stale offsets after DOM prepend must not match unrelated unhighlighted text.
+  assert.equal(
+    findMatchingHighlight(highlights, {
+      root: 'read-view',
+      text: 'Newly prepended intro text.',
+      startOffset: 10,
+      endOffset: 37
+    }),
+    null
+  );
+  assert.equal(
+    findMatchingHighlight(highlights, {
+      root: 'read-view',
+      text: 'Newly prepended',
+      startOffset: 10,
+      endOffset: 25
+    }),
+    null
+  );
 });
