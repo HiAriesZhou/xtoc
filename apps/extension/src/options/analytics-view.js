@@ -25,7 +25,7 @@ import {
   timingCard,
   trendCards
 } from './analytics-sections.js';
-import { download, emptyState, esc, icon, today as todayKey } from './ui.js';
+import { download, esc, icon, today as todayKey } from './ui.js';
 
 const PERIODS = [7, 28, 90];
 const PAGE = 15;
@@ -79,13 +79,15 @@ export function createAnalyticsView(ctx) {
     if (id === reloadId) loaded = next;
   }
 
-  function syncLine(sync) {
+  function syncLine(sync, hasAccount) {
     const q = sync.accounts?.[view.accountId] || sync.accounts?.pending || {};
     const pending = q.pending?.length || 0;
+    const error = q.error || sync.error;
+    if (!hasAccount && !sync.running && !q.paused && !pending && !error) return '';
     const status = sync.running ? 'Syncing in an inactive tab' : q.paused ? 'Sync paused' : pending ? 'History sync queued' : 'Sync idle';
     const freshness = q.lastCaptureAt ? `Last capture ${relative(new Date(q.lastCaptureAt).toISOString())}` : sync.lastSuccessAt ? `Last capture ${relative(sync.lastSuccessAt)}` : 'No captures yet';
     return `<p class="a-sync" role="status">${esc(status)} · ${esc(freshness)}${loaded.prefs.mode === 'background' ? ' · updates every 6 hours' : ''}</p>
-      ${q.error || sync.error ? `<p class="a-sync is-error">${esc(q.error || sync.error)}</p>` : ''}`;
+      ${error ? `<p class="a-sync is-error">${esc(error)}</p>` : ''}`;
   }
 
   function header(accounts, account, isSample) {
@@ -98,7 +100,7 @@ export function createAnalyticsView(ctx) {
           ? '<span class="badge">Sample preview</span>'
           : account?.handle
             ? `<span class="subtle">@${esc(account.handle)}</span>`
-            : '<span class="badge">Optional · X Premium</span>';
+            : '';
     const running = Boolean(loaded.sync.running);
     const hasAccount = Boolean(account);
     return `
@@ -109,31 +111,29 @@ export function createAnalyticsView(ctx) {
             ${hasAccount ? `<div class="segment" role="group" aria-label="Period">${PERIODS.map((d) => `<button type="button" data-days="${d}" aria-pressed="${view.days === d}">${d}D</button>`).join('')}</div>` : ''}
             ${hasAccount && !isSample ? `<button type="button" class="btn btn-secondary" data-action="digest">${icon('download')}Digest</button>` : ''}
             <button type="button" class="btn btn-secondary" data-action="pause-sync"${running ? '' : ' hidden'}>Pause sync</button>
-            <button type="button" class="btn btn-primary" data-action="sync"${running ? ' disabled' : ''}>${running ? 'Syncing…' : 'Sync from X'}</button>
+            ${hasAccount || running ? `<button type="button" class="btn btn-primary" data-action="sync"${running ? ' disabled' : ''}>${running ? 'Syncing…' : 'Sync from X'}</button>` : ''}
           </div>
         </header>
-        <div class="a-sync-wrap">${syncWrap(loaded.sync)}</div>
+        <div class="a-sync-wrap">${syncWrap(loaded.sync, hasAccount)}</div>
       </div>`;
   }
 
-  function syncWrap(sync) {
-    return `${syncLine(sync)}<a class="data-link" href="#data" data-route="data">Data &amp; sync ${icon('arrow')}</a>`;
+  function syncWrap(sync, hasAccount) {
+    return `${syncLine(sync, hasAccount)}<a class="data-link" href="#data" data-route="data">Data &amp; sync ${icon('arrow')}</a>`;
   }
 
   function empty() {
     const running = Boolean(loaded.sync.running);
     return `
-      <section class="a-empty-card">
-        ${emptyState(
-          'sparkles',
-          'Local X Analytics, only if you want it',
-          'Reading tools, highlights, and bookmarks work on any X account. If you have X Premium, Sync reads your own X Analytics pages locally in this browser and uploads nothing.'
-        )}
+      <section class="empty a-empty-card">
+        <span class="empty-icon">${icon('sparkles', 20)}</span>
+        <h2>Local X Analytics, only if you want it</h2>
+        <p>Reading tools work on any X account. With X Premium, Sync reads your own X Analytics pages locally in IndexedDB and uploads nothing.</p>
         <div class="a-empty-actions">
           <button type="button" class="btn btn-primary" data-action="sync"${running ? ' disabled' : ''}>${running ? 'Syncing…' : 'Sync from X'}</button>
           <button type="button" class="btn btn-secondary" data-action="preview-sample">Preview sample data</button>
         </div>
-        <p class="hint a-empty-note">Optional · Requires X Premium · Local only. Sync checks history in small date windows and stores everything in this browser’s IndexedDB.</p>
+        <p class="hint a-empty-note">Optional · Requires X Premium · Local only.</p>
       </section>`;
   }
 
@@ -203,7 +203,7 @@ export function createAnalyticsView(ctx) {
   }
 
   async function onClick(event) {
-    const target = event.target.closest('[data-action], [data-days], [data-kind], [data-section], tr[data-post]');
+    const target = event.target.closest('[data-action], [data-days], [data-kind], [data-section], [data-post]');
     if (!target) return;
     const accounts = accountList(loaded?.data || { accounts: {} });
     const { account, isSample } = activeAccount(accounts);
@@ -273,14 +273,6 @@ export function createAnalyticsView(ctx) {
     if (action === 'sort' || action === 'account') render();
   }
 
-  function onKeydown(event) {
-    const row = event.target.closest('tr[data-post]');
-    if (row && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault();
-      row.click();
-    }
-  }
-
   // Captures and sync progress arrive while the page is open.
   let reloadTimer;
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -293,12 +285,15 @@ export function createAnalyticsView(ctx) {
       const next = await ctx.rpc('analytics:load');
       if (!loaded || (location.hash && location.hash !== '#analytics')) return;
       loaded.sync = next.sync; loaded.prefs = next.prefs;
+      const hasAccount = Boolean(activeAccount(accountList(loaded.data)).account);
       const line = main.querySelector('.a-sync-wrap');
-      if (line) line.innerHTML = syncWrap(next.sync);
+      if (line) line.innerHTML = syncWrap(next.sync, hasAccount);
       const pause = main.querySelector('[data-action="pause-sync"]');
       if (pause) pause.hidden = !next.sync.running;
-      const button = main.querySelector('[data-action="sync"]');
-      if (button) { button.disabled = Boolean(next.sync.running); button.textContent = next.sync.running ? 'Syncing…' : 'Sync from X'; }
+      for (const button of main.querySelectorAll('[data-action="sync"]')) {
+        button.disabled = Boolean(next.sync.running);
+        button.textContent = next.sync.running ? 'Syncing…' : 'Sync from X';
+      }
     })();
   });
 
@@ -308,7 +303,7 @@ export function createAnalyticsView(ctx) {
       main.onclick = ctx.guard(onClick);
       main.onchange = ctx.guard(onChange);
       main.oninput = null;
-      main.onkeydown = onKeydown;
+      main.onkeydown = null;
       render();
       try {
         await reload();

@@ -51,7 +51,7 @@
 
 .viz-cols { display: flex; align-items: stretch; gap: 2px; }
 .viz-col { position: relative; display: flex; flex: 1; flex-direction: column; justify-content: center; align-items: center; min-width: 0; cursor: default; }
-.viz-col:hover { background: var(--xtoc-surface-muted); }
+.viz-col:hover, .viz-col:focus-visible { background: var(--xtoc-surface-muted); }
 .viz-zero { position: absolute; top: 50%; right: 0; left: 0; border-top: 1px solid var(--xtoc-viz-grid); }
 .viz-up, .viz-down { display: block; width: 100%; max-width: 24px; }
 .viz-half { display: flex; flex: 1 1 0; justify-content: center; width: 100%; }
@@ -61,11 +61,11 @@
 .viz-diverging .viz-down { border-radius: 0 0 4px 4px; background: var(--xtoc-viz-2); }
 
 .viz-bars { display: grid; gap: 6px; }
-.viz-bar-row { display: grid; grid-template-columns: minmax(90px, 38%) 1fr auto; align-items: center; gap: 10px; font-size: var(--xtoc-text-sm); }
+.viz-bar-row { display: grid; grid-template-columns: minmax(90px, 38%) 1fr auto; align-items: center; gap: 10px; border-radius: var(--xtoc-radius-small); font-size: var(--xtoc-text-sm); }
 .viz-bar-label { overflow: hidden; color: var(--xtoc-text); text-overflow: ellipsis; white-space: nowrap; }
 .viz-bar-track { height: 10px; }
 .viz-bar { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--xtoc-viz-1); }
-.viz-bar-row:hover .viz-bar { filter: brightness(1.12); }
+.viz-bar-row:hover .viz-bar, .viz-bar-row:focus-visible .viz-bar { filter: brightness(1.12); }
 .viz-bar-value { color: var(--xtoc-text-muted); font-variant-numeric: tabular-nums; }
 
 /* Heatmap */
@@ -140,8 +140,9 @@
 .a-post-table { table-layout: fixed; min-width: 760px; }
 .a-post-table th:first-child { width: 40%; }
 .a-post-table .a-post-text { display: table-cell; min-width: 0; max-width: none; height: 64px; }
-.a-post-title, .a-post-text .row-meta { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.a-post-text .row-meta { margin-top: var(--xtoc-space-1); }
+.a-post-btn { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.a-post-btn:hover { color: var(--xtoc-accent); }
+.a-post-text .row-meta { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: var(--xtoc-space-1); }
 .a-post-table td { height: 64px; vertical-align: middle; }
 
 @media (max-width: 1100px) {
