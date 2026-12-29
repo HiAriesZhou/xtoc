@@ -16,15 +16,15 @@ export function importStatus(state, ids) {
   return ids.map((id) => ({ id, ready: saved.get(id)?.ready === true }));
 }
 
-export function usableCheckpoint(state, checkpoint) {
+export function usableCheckpoint(state, checkpoint, saved) {
   if (checkpoint?.version !== 1 || !Number.isFinite(checkpoint.startedAt) ||
       !validIds(checkpoint.head, ANCHOR_SIZE) || checkpoint.head.length !== ANCHOR_SIZE ||
       !validIds(checkpoint.covered, MAX_COVERED) ||
       !checkpoint.head.every((id) => checkpoint.covered.includes(id))) return null;
-  const saved = importedBookmarks(state);
+  const imported = saved || importedBookmarks(state);
   // Local deletions or incomplete records invalidate early stopping, even below the head.
-  if (!checkpoint.covered.every((id) => saved.has(id))) return null;
-  if (!checkpoint.head.every((id) => saved.get(id)?.ready)) return null;
+  if (!checkpoint.covered.every((id) => imported.has(id))) return null;
+  if (!checkpoint.head.every((id) => imported.get(id)?.ready)) return null;
   return checkpoint;
 }
 
@@ -32,14 +32,15 @@ export function nextCheckpoints(state, checkpoints, payload) {
   const { scope, head, startedAt, previousStartedAt } = payload;
   if (!validScope(scope)) throw new Error('Invalid import scope.');
   if (!validIds(payload.covered, MAX_COVERED)) return checkpoints;
+  const saved = importedBookmarks(state);
   let covered = payload.covered;
   if (previousStartedAt !== undefined) {
-    const previous = usableCheckpoint(state, checkpoints[scope]);
+    const previous = usableCheckpoint(state, checkpoints[scope], saved);
     if (!previous || previous.startedAt !== previousStartedAt) return checkpoints;
     covered = [...new Set([...covered, ...previous.covered])].slice(0, MAX_COVERED);
   }
   const candidate = { version: 1, head, covered, startedAt };
-  if (!usableCheckpoint(state, candidate)) return checkpoints;
+  if (!usableCheckpoint(state, candidate, saved)) return checkpoints;
   if ((checkpoints[scope]?.startedAt || 0) > startedAt) return checkpoints;
   // Bound local metadata; evicting a scope only means a later full check.
   return Object.fromEntries(Object.entries({ ...checkpoints, [scope]: candidate })
