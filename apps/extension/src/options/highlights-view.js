@@ -6,6 +6,7 @@ import { filterExcerptGroups } from './clip-utils.js';
 import { renderAllJson } from './export-utils.js';
 import { createDropdown } from './dropdown.js';
 import {
+  findRowOpener,
   libraryShellHtml,
   mountLibraryToolbar,
   reconcileDrawer,
@@ -206,7 +207,9 @@ export function createHighlightsView(ctx) {
           <button class="btn btn-secondary" type="button" data-action="export-one" title="${esc(bookmark ? 'Export this article and its highlights as an Obsidian Markdown note' : 'Export this highlight as an Obsidian Markdown note')}">${icon('download')}Export .md</button>
           <button class="btn btn-primary" type="submit" form="editForm">Save</button>
         </div>
-      </footer>`);
+      </footer>`,
+      { returnFocus: () => findRowOpener(main, id) }
+    );
     drawer.querySelector('#editForm').onsubmit = ctx.guard(async (event) => {
       event.preventDefault();
       const form = event.target.elements;
