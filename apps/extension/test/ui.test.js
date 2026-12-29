@@ -465,3 +465,156 @@ test('highlights and bookmarks views close an open drawer when its item disappea
     globalThis.confirm = prevConfirm;
   }
 });
+
+test('library views preserve list DOM on checkbox/drawer toggles, expose row jump and openHighlight, and disable empty filtered export', async () => {
+  const prevDocument = globalThis.document;
+  const prevWindow = globalThis.window;
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  const makeEl = () => {
+    const listeners = {};
+    const children = [];
+    const el = {
+      innerHTML: '',
+      textContent: '',
+      value: '',
+      hidden: false,
+      disabled: false,
+      checked: false,
+      indeterminate: false,
+      dataset: {},
+      style: {},
+      classList: {
+        _set: new Set(),
+        toggle(cls, force) { force === undefined ? (this._set.has(cls) ? this._set.delete(cls) : this._set.add(cls)) : (force ? this._set.add(cls) : this._set.delete(cls)); },
+        add(cls) { this._set.add(cls); },
+        remove(cls) { this._set.delete(cls); },
+        contains(cls) { return this._set.has(cls); }
+      },
+      addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
+      dispatch(type, event) { (listeners[type] || []).forEach((fn) => fn(event)); },
+      setAttribute() {},
+      focus() {},
+      querySelector(sel) {
+        if (sel === 'input') return el._input || (el._input = makeEl());
+        if (sel === '[data-action="clear-search"]') return el._clear || (el._clear = makeEl());
+        if (sel === 'button') return el._button || (el._button = makeEl());
+        return makeEl();
+      },
+      querySelectorAll() { return children; },
+      append(...nodes) { children.push(...nodes); },
+      appendChild(node) { children.push(node); }
+    };
+    return el;
+  };
+  globalThis.document = {
+    createElement: () => makeEl(),
+    querySelector: () => null,
+    addEventListener() {},
+    removeEventListener() {},
+    body: { append() {}, appendChild() {} }
+  };
+  try {
+    const { createHighlightsView } = await import('../src/options/highlights-view.js');
+    const { createBookmarksView } = await import('../src/options/bookmarks-view.js');
+    let openedHighlight = '';
+    const sharedDrawer = {
+      innerHTML: '',
+      onclick: null,
+      querySelector() { return { onsubmit: null, elements: { tags: { value: '' }, note: { value: '' } } }; }
+    };
+    const state = {
+      articles: {
+        article_1: { id: 'article_1', title: 'Local-first', canonicalUrl: 'https://x.com/a/status/1', url: 'https://x.com/a/status/1' }
+      },
+      bookmarks: {
+        article_1: { id: 'article_1', title: 'Local-first', markdown: 'Body', tags: ['sync'], note: '', capturedAt: '2026-10-01T00:00:00Z' }
+      },
+      highlights: {
+        hl_1: { id: 'hl_1', articleId: 'article_1', text: 'CRDTs solved text', tags: ['sync'], note: '', createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z' }
+      }
+    };
+    const ctx = {
+      state,
+      ai: { configured: false },
+      dirty: false,
+      toast() {},
+      guard: (fn) => fn,
+      confirmDiscard: () => true,
+      openDrawer(html) { sharedDrawer.innerHTML = html; return sharedDrawer; },
+      isDrawerOpen: () => Boolean(sharedDrawer.innerHTML),
+      closeDrawer() { sharedDrawer.innerHTML = ''; },
+      openHighlight(id) { openedHighlight = id; },
+      async reload() {},
+      async rpc() { return {}; }
+    };
+    const makeContainer = () => {
+      const list = makeEl();
+      let listWrites = 0;
+      const listProxy = new Proxy(list, {
+        set(target, prop, value) {
+          if (prop === 'innerHTML') listWrites++;
+          target[prop] = value;
+          return true;
+        }
+      });
+      const els = {
+        '#list': listProxy,
+        '#subtitle': makeEl(),
+        '#selectAll': makeEl(),
+        '#selectionCount': makeEl(),
+        '#search': makeEl(),
+        '#tagFilter': makeEl(),
+        '#exportMenu': makeEl(),
+        '#exportLabel': makeEl(),
+        '.toolbar': makeEl(),
+        '[data-action="export"]': makeEl()
+      };
+      return {
+        els,
+        get listWrites() { return listWrites; },
+        innerHTML: '',
+        onclick: null,
+        onchange: null,
+        oninput: null,
+        querySelector(sel) { return els[sel] || makeEl(); },
+        querySelectorAll() { return []; }
+      };
+    };
+
+    const hlView = createHighlightsView(ctx);
+    const hlMain = makeContainer();
+    hlView.render(hlMain);
+    assert.match(hlMain.els['#list'].innerHTML, /class="icon-btn row-jump"/);
+    assert.match(hlMain.els['#list'].innerHTML, /#xtoc-hl=hl_1/);
+    assert.equal(hlMain.els['#subtitle'].textContent, '1 article');
+    const writesAfterRender = hlMain.listWrites;
+
+    // Checkbox toggle and drawer open/close must not wipe #list.
+    hlMain.onchange({ target: { dataset: { select: 'hl_1' }, checked: true } });
+    assert.equal(hlMain.listWrites, writesAfterRender);
+    await hlMain.onclick({ target: { closest() { return { dataset: { open: 'hl_1' } }; } } });
+    assert.equal(hlMain.listWrites, writesAfterRender);
+    hlView.onDrawerClose();
+    assert.equal(hlMain.listWrites, writesAfterRender);
+
+    // Bookmark drawer links to ctx.openHighlight and disables Export when filtered to zero.
+    const bmView = createBookmarksView(ctx);
+    const bmMain = makeContainer();
+    bmView.render(bmMain);
+    assert.equal(bmMain.els['#subtitle'].textContent, '');
+    assert.equal(bmMain.els['[data-action="export"]'].disabled, false);
+    bmView.open('article_1');
+    assert.match(sharedDrawer.innerHTML, /data-action="open-highlight" data-id="hl_1"/);
+    await sharedDrawer.onclick({ target: { closest() { return { dataset: { action: 'open-highlight', id: 'hl_1' } }; } } });
+    assert.equal(openedHighlight, 'hl_1');
+
+    // Filter bookmarks to zero matches -> Export becomes disabled.
+    const searchInput = bmMain.els['#search'].querySelector('input');
+    searchInput.value = 'no-match-xyz';
+    searchInput.dispatch('input', { stopPropagation() {} });
+    assert.equal(bmMain.els['[data-action="export"]'].disabled, true);
+  } finally {
+    globalThis.document = prevDocument;
+    globalThis.window = prevWindow;
+  }
+});

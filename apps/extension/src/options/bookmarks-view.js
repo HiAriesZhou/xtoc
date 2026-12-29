@@ -1,22 +1,25 @@
-import { libraryTabs } from './ui.js';
 import { bookmarkList } from '../library/model.js';
 import { buildHighlightJumpUrl } from '../library/highlight-link.js';
 import { bookmarkFiles, noteName, zipFiles } from '../library/obsidian.js';
 import { normalizeClipTags, splitClipTagInput } from '../library/tags.js';
-import { getSelectionState } from './clip-utils.js';
-import { createDropdown } from './dropdown.js';
+import {
+  libraryShellHtml,
+  mountLibraryToolbar,
+  reconcileDrawer,
+  syncCheckboxes,
+  syncOpenRow,
+  syncSelectionUi
+} from './library-list.js';
 import {
   author,
+  bookmarkDate,
   chips,
-  createSearch,
   download,
   emptyState,
-  bookmarkDate,
   esc,
   formatDate,
   icon,
   iconButton,
-  selectionActions,
   tagChoices,
   today
 } from './ui.js';
@@ -75,17 +78,44 @@ export function createBookmarksView(ctx) {
     requestId: ''
   };
   let main = null;
+  let tagFilter = null;
+  let visibleIdsCache = [];
 
-  const visible = () =>
-    bookmarkList(ctx.state).filter(
+  const filterBookmarks = (all) =>
+    all.filter(
       (bookmark) => matches(bookmark, view.query) && (!view.tag || bookmark.tags.includes(view.tag))
     );
+
+  function bookmarkById(id) {
+    const raw = ctx.state.bookmarks[id];
+    if (!raw) return null;
+    const article = ctx.state.articles[id] || {};
+    const highlights = Object.values(ctx.state.highlights || ctx.state.clips || {}).filter(
+      (hl) => hl.articleId === id
+    );
+    return {
+      title: article.title || 'Untitled',
+      url: article.canonicalUrl || article.url || '',
+      authorName: article.authorName || '',
+      authorHandle: article.authorHandle || '',
+      publishedAt: article.publishedAt || '',
+      ...raw,
+      tags: raw.tags || [],
+      note: raw.note || '',
+      highlights
+    };
+  }
+
+  function updateExport({ selectedCount, visibleCount }) {
+    main.querySelector('#exportLabel').textContent = selectedCount ? `Export ${selectedCount}` : 'Export';
+    main.querySelector('[data-action="export"]').disabled = !selectedCount && !visibleCount;
+  }
 
   function renderRow(bookmark) {
     const preview = rowPreview(bookmark);
     const date = bookmarkDate(bookmark);
     return `
-      <div class="row ${bookmark.id === view.openId ? 'is-open' : ''}">
+      <div class="row ${bookmark.id === view.openId ? 'is-open' : ''}" data-row="${esc(bookmark.id)}">
         <input class="check" type="checkbox" data-select="${esc(bookmark.id)}" aria-label="Select bookmark" ${view.selected.has(bookmark.id) ? 'checked' : ''}>
         <button class="row-body" type="button" data-open="${esc(bookmark.id)}">
           <span class="row-title clamp-2">${esc(bookmark.title)}</span>
@@ -102,7 +132,6 @@ export function createBookmarksView(ctx) {
       </div>`;
   }
 
-  let tagFilter = null;
   const allTags = () =>
     Object.values(ctx.state.bookmarks).flatMap((bookmark) => bookmark.tags || []);
 
@@ -110,11 +139,12 @@ export function createBookmarksView(ctx) {
     // Edits can add or remove tags; keep the filter's options current.
     view.tag = tagFilter.setOptions(tagChoices(allTags()), view.tag);
     const all = bookmarkList(ctx.state);
-    const items = visible();
+    const items = filterBookmarks(all);
     const ids = items.map((item) => item.id);
+    visibleIdsCache = ids;
     view.selected = new Set([...view.selected].filter((id) => ctx.state.bookmarks[id]));
     main.querySelector('#subtitle').textContent =
-      `${all.length} ${all.length === 1 ? 'bookmark' : 'bookmarks'}`;
+      all.length && items.length < all.length ? `${items.length} of ${all.length} shown` : '';
     main.querySelector('#list').innerHTML = items.length
       ? `<section class="group">${items.map(renderRow).join('')}</section>`
       : all.length
@@ -124,22 +154,13 @@ export function createBookmarksView(ctx) {
             'No bookmarks yet',
             'Save a post from the XTOC popup, or import your X bookmarks.'
           );
-    // With a selection, the toolbar switches to selection mode in place (same height).
-    main.querySelector('.toolbar').classList.toggle('is-selecting', view.selected.size > 0);
-    main.querySelector('#selectionCount').textContent = `${view.selected.size} selected`;
-    const { allSelected, someSelected } = getSelectionState(ids, view.selected);
-    const selectAll = main.querySelector('#selectAll');
-    selectAll.checked = allSelected;
-    selectAll.indeterminate = someSelected;
-    selectAll.disabled = !ids.length;
-    main.querySelector('#exportLabel').textContent = view.selected.size
-      ? `Export ${view.selected.size}`
-      : 'Export';
-    main.querySelector('[data-action="export"]').disabled = !all.length;
+    syncSelectionUi(main, view, ids, { onExport: updateExport });
   }
 
   function exportMarkdown() {
-    const ids = view.selected.size ? [...view.selected] : visible().map((item) => item.id);
+    const ids = view.selected.size
+      ? [...view.selected]
+      : filterBookmarks(bookmarkList(ctx.state)).map((item) => item.id);
     download(`xtoc-bookmarks-${today()}.zip`, zipFiles(bookmarkFiles(ctx.state, ids)));
   }
 
@@ -177,7 +198,10 @@ export function createBookmarksView(ctx) {
             <div class="drawer-hl-meta">
               <span>${esc(formatDate(hl.createdAt))}</span>
               ${chips(hl.tags)}
-              ${jumpUrl ? `<a class="drawer-hl-jump" href="${esc(jumpUrl)}" target="_blank" rel="noopener noreferrer" title="Jump to this highlight on X">Jump${icon('external', 12)}</a>` : ''}
+              <span class="drawer-hl-actions">
+                <button class="drawer-hl-edit" type="button" data-action="open-highlight" data-id="${esc(hl.id)}">Open</button>
+                ${jumpUrl ? `<a class="drawer-hl-jump" href="${esc(jumpUrl)}" target="_blank" rel="noopener noreferrer" title="Jump to this highlight on X">Jump${icon('external', 12)}</a>` : ''}
+              </span>
             </div>
           </div>`;
       })
@@ -300,7 +324,7 @@ export function createBookmarksView(ctx) {
   }
 
   function openDetail(id) {
-    const bookmark = bookmarkList(ctx.state).find((item) => item.id === id);
+    const bookmark = bookmarkById(id);
     if (!bookmark || !ctx.confirmDiscard()) return;
     if (view.openId !== id) view.suggestion = null;
     view.openId = id;
@@ -315,9 +339,11 @@ export function createBookmarksView(ctx) {
       ctx.toast('Saved.');
     });
     drawer.onclick = ctx.guard(async (event) => {
-      const action = event.target.closest('[data-action]')?.dataset.action;
+      const target = event.target.closest('[data-action]');
+      const action = target?.dataset.action;
       if (action === 'delete-one') await deleteBookmarks([id]);
       if (action === 'export-one') exportOneMarkdown(bookmark);
+      if (action === 'open-highlight') ctx.openHighlight?.(target.dataset.id);
       if (action === 'ai-suggest') await suggest(bookmark);
       if (action === 'ai-cancel') await ctx.rpc('ai:cancel', { requestId: view.requestId });
       if (action === 'ai-dismiss') {
@@ -326,7 +352,7 @@ export function createBookmarksView(ctx) {
       }
       if (action === 'ai-apply') await applySuggestion(bookmark, form);
     });
-    renderList();
+    syncOpenRow(main, view.openId);
   }
 
   function bind() {
@@ -339,7 +365,8 @@ export function createBookmarksView(ctx) {
       if (action === 'import') chrome.tabs.create({ url: X_BOOKMARKS_URL });
       if (action === 'clear-selection') {
         view.selected.clear();
-        renderList();
+        syncCheckboxes(main, view.selected);
+        syncSelectionUi(main, view, visibleIdsCache, { onExport: updateExport });
       }
       if (action === 'delete-selected') await deleteBookmarks([...view.selected]);
     });
@@ -347,31 +374,20 @@ export function createBookmarksView(ctx) {
       const id = event.target.dataset.select;
       if (id) {
         event.target.checked ? view.selected.add(id) : view.selected.delete(id);
+        syncSelectionUi(main, view, visibleIdsCache, { onExport: updateExport });
       } else if (event.target.id === 'selectAll') {
-        visible().forEach((item) =>
-          event.target.checked ? view.selected.add(item.id) : view.selected.delete(item.id)
+        visibleIdsCache.forEach((itemId) =>
+          event.target.checked ? view.selected.add(itemId) : view.selected.delete(itemId)
         );
+        syncCheckboxes(main, view.selected);
+        syncSelectionUi(main, view, visibleIdsCache, { onExport: updateExport });
       }
-      renderList();
     };
     main.oninput = null;
-    createSearch(main.querySelector('#search'), {
-      placeholder: 'Search bookmarks',
-      value: view.query,
-      onInput: (query) => {
-        view.query = query;
-        renderList();
-      }
-    });
-    tagFilter = createDropdown(main.querySelector('#tagFilter'), {
-      ariaLabel: 'Filter by tag',
-      align: 'end',
-      options: tagChoices(allTags()),
-      value: view.tag,
-      onSelect: (tag) => {
-        view.tag = tag;
-        renderList();
-      }
+    tagFilter = mountLibraryToolbar(main, view, {
+      searchPlaceholder: 'Search bookmarks',
+      allTags,
+      onFilter: renderList
     });
   }
 
@@ -379,33 +395,23 @@ export function createBookmarksView(ctx) {
     open(id) {
       if (main && ctx.state.bookmarks[id]) openDetail(id);
     },
+    onDrawerClose() {
+      view.openId = '';
+      if (main) syncOpenRow(main, '');
+    },
     render(container) {
       main = container;
-      main.innerHTML = `
-        <div class="page-top">
-        <header class="page-head">
-          <div class="page-title"><h1>Library</h1><span class="subtle" id="subtitle"></span></div>
+      main.innerHTML = libraryShellHtml({
+        active: 'bookmarks',
+        actionsHtml: `
           <div class="inline-actions">
             <button class="btn btn-secondary" type="button" data-action="import">${icon('import')}Import from X</button>
             <button class="btn btn-primary" type="button" data-action="export">${icon('download')}<span id="exportLabel">Export</span></button>
-          </div>
-        </header>
-        ${libraryTabs('bookmarks')}
-        <div class="toolbar">
-          <input class="check" type="checkbox" id="selectAll" aria-label="Select all visible bookmarks">
-          <div class="toolbar-filters"><div id="search"></div><div id="tagFilter"></div></div>
-          ${selectionActions()}
-        </div>
-        </div>
-        <div class="list" id="list"></div>`;
+          </div>`,
+        selectAllLabel: 'Select all visible bookmarks'
+      });
       bind();
-      if (view.openId && ctx.isDrawerOpen() && ctx.state.bookmarks[view.openId]) {
-        openDetail(view.openId);
-      } else {
-        if (view.openId && ctx.isDrawerOpen()) ctx.closeDrawer();
-        view.openId = '';
-        renderList();
-      }
+      reconcileDrawer(ctx, view, (id) => Boolean(ctx.state.bookmarks[id]), openDetail, renderList);
     }
   };
 }

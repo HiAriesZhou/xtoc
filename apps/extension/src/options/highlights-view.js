@@ -1,22 +1,27 @@
-import { libraryTabs } from './ui.js';
 import { highlightGroups } from '../library/model.js';
 import { buildHighlightJumpUrl } from '../library/highlight-link.js';
 import { bookmarkFiles, highlightFiles, noteName, zipFiles } from '../library/obsidian.js';
 import { splitClipTagInput } from '../library/tags.js';
-import { filterExcerptGroups, getSelectionState } from './clip-utils.js';
+import { filterExcerptGroups } from './clip-utils.js';
 import { renderAllJson } from './export-utils.js';
 import { createDropdown } from './dropdown.js';
 import {
+  libraryShellHtml,
+  mountLibraryToolbar,
+  reconcileDrawer,
+  syncCheckboxes,
+  syncOpenRow,
+  syncSelectionUi
+} from './library-list.js';
+import {
   author,
   chips,
-  createSearch,
   download,
   emptyState,
   esc,
   formatDate,
   icon,
   iconButton,
-  selectionActions,
   tagChoices,
   today
 } from './ui.js';
@@ -31,11 +36,12 @@ export function createHighlightsView(ctx) {
   let main = null;
   let tagFilter = null;
   let exportMenu = null;
+  let visibleIdsCache = [];
 
   const allTags = () => Object.values(ctx.state.highlights).flatMap((clip) => clip.tags || []);
 
-  function visibleGroups() {
-    const groups = filterExcerptGroups(highlightGroups(ctx.state), view.query);
+  function filterGroups(all) {
+    const groups = filterExcerptGroups(all, view.query);
     if (!view.tag) return groups;
     return groups
       .map((group) => ({
@@ -45,11 +51,17 @@ export function createHighlightsView(ctx) {
       .filter((group) => group.excerpts.length);
   }
 
-  const visibleIds = (groups) => groups.flatMap((group) => group.excerpts.map((clip) => clip.id));
+  const groupIds = (groups) => groups.flatMap((group) => group.excerpts.map((clip) => clip.id));
 
-  function renderRow(clip) {
+  function updateExport({ selectedCount, visibleCount }) {
+    exportMenu.setLabel(selectedCount ? `Export ${selectedCount}` : 'Export');
+    exportMenu.setDisabled(!selectedCount && !visibleCount);
+  }
+
+  function renderRow(clip, articleUrl) {
+    const jumpUrl = buildHighlightJumpUrl(articleUrl, clip.id);
     return `
-      <div class="row ${clip.id === view.openId ? 'is-open' : ''}">
+      <div class="row ${clip.id === view.openId ? 'is-open' : ''}" data-row="${esc(clip.id)}">
         <input class="check" type="checkbox" data-select="${esc(clip.id)}" aria-label="Select highlight" ${view.selected.has(clip.id) ? 'checked' : ''}>
         <button class="row-body" type="button" data-open="${esc(clip.id)}">
           <span class="row-text clamp-3">${esc(clip.text)}</span>
@@ -59,6 +71,7 @@ export function createHighlightsView(ctx) {
             ${chips(clip.tags)}
           </span>
         </button>
+        ${jumpUrl ? `<a class="icon-btn row-jump" href="${esc(jumpUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Jump to highlight on X" data-tip="Jump on X">${icon('external', 15)}</a>` : ''}
       </div>`;
   }
 
@@ -74,7 +87,7 @@ export function createHighlightsView(ctx) {
           ${url ? `<a class="group-title" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(article.title || 'Untitled')}${icon('external', 13)}</a>` : `<span class="group-title">${esc(article.title || 'Untitled')}</span>`}
           <span class="subtle">${esc(meta.join(' · '))}</span>
         </header>
-        ${excerpts.map(renderRow).join('')}
+        ${excerpts.map((clip) => renderRow(clip, url)).join('')}
       </section>`;
   }
 
@@ -82,12 +95,16 @@ export function createHighlightsView(ctx) {
     // Edits can add or remove tags; keep the filter's options current.
     view.tag = tagFilter.setOptions(tagChoices(allTags()), view.tag);
     const all = highlightGroups(ctx.state);
-    const groups = visibleGroups();
-    const ids = visibleIds(groups);
+    const groups = filterGroups(all);
+    const ids = groupIds(groups);
+    visibleIdsCache = ids;
     view.selected = new Set([...view.selected].filter((id) => ctx.state.highlights[id]));
     const total = all.reduce((sum, group) => sum + group.excerpts.length, 0);
-    main.querySelector('#subtitle').textContent =
-      `${total} ${total === 1 ? 'highlight' : 'highlights'} · ${all.length} ${all.length === 1 ? 'article' : 'articles'}`;
+    main.querySelector('#subtitle').textContent = !total
+      ? ''
+      : ids.length < total
+        ? `${ids.length} of ${total} shown`
+        : `${all.length} ${all.length === 1 ? 'article' : 'articles'}`;
     main.querySelector('#list').innerHTML = groups.length
       ? groups.map(renderGroup).join('')
       : total
@@ -95,22 +112,13 @@ export function createHighlightsView(ctx) {
         : emptyState(
             'highlights',
             'No highlights yet',
-            'Select text in an X article and click "highlight".'
+            'Select text in an X article and click "Highlight".'
           );
-    // With a selection, the toolbar switches to selection mode in place (same height).
-    main.querySelector('.toolbar').classList.toggle('is-selecting', view.selected.size > 0);
-    main.querySelector('#selectionCount').textContent = `${view.selected.size} selected`;
-    const { allSelected, someSelected } = getSelectionState(ids, view.selected);
-    const selectAll = main.querySelector('#selectAll');
-    selectAll.checked = allSelected;
-    selectAll.indeterminate = someSelected;
-    selectAll.disabled = !ids.length;
-    exportMenu.setLabel(view.selected.size ? `Export ${view.selected.size}` : 'Export');
-    exportMenu.setDisabled(!total);
+    syncSelectionUi(main, view, ids, { onExport: updateExport });
   }
 
   function exportIds() {
-    return view.selected.size ? [...view.selected] : visibleIds(visibleGroups());
+    return view.selected.size ? [...view.selected] : groupIds(filterGroups(highlightGroups(ctx.state)));
   }
 
   function exportMarkdown() {
@@ -171,8 +179,11 @@ export function createHighlightsView(ctx) {
     const clip = ctx.state.highlights[id];
     if (!clip || !ctx.confirmDiscard()) return;
     view.openId = id;
-    const article =
-      highlightGroups(ctx.state).find((group) => group.article.id === clip.articleId)?.article || {};
+    const article = ctx.state.articles[clip.articleId] || {
+      id: clip.articleId,
+      title: 'Untitled',
+      url: clip.pageUrl || ''
+    };
     const bookmark = ctx.state.bookmarks?.[clip.articleId] || null;
     const url = article.canonicalUrl || article.url;
     const jumpUrl = buildHighlightJumpUrl(url, clip.id);
@@ -218,7 +229,7 @@ export function createHighlightsView(ctx) {
       if (action === 'export-one') exportOneMarkdown(clip, article, bookmark);
       if (action === 'open-bookmark') ctx.openBookmark?.(clip.articleId);
     });
-    renderList();
+    syncOpenRow(main, view.openId);
   }
 
   function bind() {
@@ -229,7 +240,8 @@ export function createHighlightsView(ctx) {
       const action = target.dataset.action;
       if (action === 'clear-selection') {
         view.selected.clear();
-        renderList();
+        syncCheckboxes(main, view.selected);
+        syncSelectionUi(main, view, visibleIdsCache, { onExport: updateExport });
       }
       if (action === 'delete-selected') await deleteClips([...view.selected]);
     });
@@ -237,33 +249,20 @@ export function createHighlightsView(ctx) {
       const id = event.target.dataset.select;
       if (id) {
         event.target.checked ? view.selected.add(id) : view.selected.delete(id);
-        renderList();
+        syncSelectionUi(main, view, visibleIdsCache, { onExport: updateExport });
       } else if (event.target.id === 'selectAll') {
-        const ids = visibleIds(visibleGroups());
-        ids.forEach((clipId) =>
+        visibleIdsCache.forEach((clipId) =>
           event.target.checked ? view.selected.add(clipId) : view.selected.delete(clipId)
         );
-        renderList();
+        syncCheckboxes(main, view.selected);
+        syncSelectionUi(main, view, visibleIdsCache, { onExport: updateExport });
       }
     };
     main.oninput = null;
-    createSearch(main.querySelector('#search'), {
-      placeholder: 'Search highlights',
-      value: view.query,
-      onInput: (query) => {
-        view.query = query;
-        renderList();
-      }
-    });
-    tagFilter = createDropdown(main.querySelector('#tagFilter'), {
-      ariaLabel: 'Filter by tag',
-      align: 'end',
-      options: tagChoices(allTags()),
-      value: view.tag,
-      onSelect: (tag) => {
-        view.tag = tag;
-        renderList();
-      }
+    tagFilter = mountLibraryToolbar(main, view, {
+      searchPlaceholder: 'Search highlights',
+      allTags,
+      onFilter: renderList
     });
     exportMenu = createDropdown(main.querySelector('#exportMenu'), {
       mode: 'menu',
@@ -277,30 +276,22 @@ export function createHighlightsView(ctx) {
   }
 
   return {
+    open(id) {
+      if (main && ctx.state.highlights[id]) openDetail(id);
+    },
+    onDrawerClose() {
+      view.openId = '';
+      if (main) syncOpenRow(main, '');
+    },
     render(container) {
       main = container;
-      main.innerHTML = `
-        <div class="page-top">
-        <header class="page-head">
-          <div class="page-title"><h1>Library</h1><span class="subtle" id="subtitle"></span></div>
-          <div id="exportMenu"></div>
-        </header>
-        ${libraryTabs('highlights')}
-        <div class="toolbar">
-          <input class="check" type="checkbox" id="selectAll" aria-label="Select all visible highlights">
-          <div class="toolbar-filters"><div id="search"></div><div id="tagFilter"></div></div>
-          ${selectionActions()}
-        </div>
-        </div>
-        <div class="list" id="list"></div>`;
+      main.innerHTML = libraryShellHtml({
+        active: 'highlights',
+        actionsHtml: '<div id="exportMenu"></div>',
+        selectAllLabel: 'Select all visible highlights'
+      });
       bind();
-      if (view.openId && ctx.isDrawerOpen() && ctx.state.highlights[view.openId]) {
-        openDetail(view.openId);
-      } else {
-        if (view.openId && ctx.isDrawerOpen()) ctx.closeDrawer();
-        view.openId = '';
-        renderList();
-      }
+      reconcileDrawer(ctx, view, (id) => Boolean(ctx.state.highlights[id]), openDetail, renderList);
     }
   };
 }
