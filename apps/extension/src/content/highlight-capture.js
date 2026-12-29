@@ -68,6 +68,7 @@ let lastAppliedSignature = '';
 let lastAppliedHighlightIds = [];
 let refreshTimer = null;
 let refreshVersion = 0;
+let toolbarActionSeq = 0;
 let selectionTimer = null;
 let highlightButtonTimer = null;
 let targetClearTimer = null;
@@ -335,27 +336,40 @@ async function updateHighlightStyleOptimistically(id, articleId, style) {
   }
   const previous = loadedHighlights.get(id) || null;
   const previousStyle = previous?.style === 'underline' ? 'underline' : 'highlight';
-  const resolvedArticleId = articleId || previous?.articleId || currentArticleId();
+  const startArticleId = currentArticleId();
+  const resolvedArticleId = articleId || previous?.articleId || startArticleId;
   refreshVersion++;
   if (previous) loadedHighlights.set(id, { ...previous, style: normalized });
-  updateMarkStyleById(id, normalized);
-  syncAppliedSignature(findArticleContainer(), resolvedArticleId);
+  const updatedOptimistically = updateMarkStyleById(id, normalized);
+  if (updatedOptimistically && lastAppliedHighlightIds.includes(id)) {
+    syncAppliedSignature(findArticleContainer(), resolvedArticleId);
+  } else {
+    lastAppliedSignature = '';
+  }
   try {
     const response = await chrome.runtime.sendMessage({
       action: 'highlights:edit',
       payload: { id, articleId: resolvedArticleId, style: normalized }
     });
     if (!response?.ok) throw new Error(response?.error || 'Could not update highlight style.');
+    if (startArticleId !== currentArticleId() || !loadedHighlights.has(id)) return null;
     const updated = response.data?.highlight || (previous ? { ...previous, style: normalized } : null);
     if (updated) loadedHighlights.set(id, updated);
-    updateMarkStyleById(id, normalized);
-    syncAppliedSignature(findArticleContainer(), resolvedArticleId);
+    const updatedInDom = updateMarkStyleById(id, normalized);
+    if (updatedInDom && lastAppliedHighlightIds.includes(id)) {
+      syncAppliedSignature(findArticleContainer(), resolvedArticleId);
+    } else {
+      lastAppliedSignature = '';
+      await refreshHighlights();
+    }
     return updated;
   } catch (error) {
-    if (previous) loadedHighlights.set(id, previous);
-    updateMarkStyleById(id, previousStyle);
-    lastAppliedSignature = '';
-    await refreshHighlights();
+    if (startArticleId === currentArticleId() && loadedHighlights.has(id)) {
+      if (previous) loadedHighlights.set(id, previous);
+      updateMarkStyleById(id, previousStyle);
+      lastAppliedSignature = '';
+      await refreshHighlights();
+    }
     popoverController?.showJumpNotice(error.message || 'Could not update highlight style.');
     return null;
   }
@@ -690,12 +704,13 @@ async function handleToolbarAction(action) {
   const selectionRect = currentSelection?.rect || null;
   if (!selectedText || state !== 'idle') return;
 
+  const seq = ++toolbarActionSeq;
   const requestedStyle = action === 'underline' ? 'underline' : 'highlight';
   setToolbarState('saving', { action });
 
   try {
     const result = await saveHighlightToStorage(selectedText, requestedStyle);
-    if (highlightToolbar?.dataset.state !== 'saving') return;
+    if (seq !== toolbarActionSeq || highlightToolbar?.dataset.state !== 'saving') return;
 
     if (result.duplicate) {
       const existing = result.highlight || null;
@@ -714,7 +729,7 @@ async function handleToolbarAction(action) {
             existing.articleId || currentArticleId(),
             requestedStyle
           );
-          if (highlightToolbar?.dataset.state !== 'saving') return;
+          if (seq !== toolbarActionSeq || highlightToolbar?.dataset.state !== 'saving') return;
           if (!updated) {
             recentHighlight = null;
             setToolbarState('error');
@@ -787,7 +802,7 @@ async function handleToolbarAction(action) {
     }
   } catch (error) {
     // The feature may have been torn down (extension update) while saving.
-    if (highlightToolbar?.dataset.state !== 'saving') return;
+    if (seq !== toolbarActionSeq || highlightToolbar?.dataset.state !== 'saving') return;
     console.error('[XTOC] Failed to save highlight:', error);
     recentHighlight = null;
     setToolbarState('error');
@@ -901,6 +916,7 @@ function isHighlightButtonVisible() {
 }
 
 function hideHighlightButton() {
+  toolbarActionSeq++;
   clearButtonHideTimer();
   buttonHovered = false;
   buttonFocused = false;
@@ -1077,15 +1093,26 @@ export function initHighlightFeature(options = {}) {
     getHighlight: (id) => loadedHighlights.get(id),
     getArticleId: currentArticleId,
     onUpdated: (id, highlight) => {
+      if (!loadedHighlights.has(id)) return;
+      if (highlight.articleId && highlight.articleId !== currentArticleId()) return;
       loadedHighlights.set(id, highlight);
-      updateMarkStyleById(id, highlight.style);
-      syncAppliedSignature(findArticleContainer(), highlight.articleId || currentArticleId());
+      const updatedInDom = updateMarkStyleById(id, highlight.style);
+      if (updatedInDom && lastAppliedHighlightIds.includes(id)) {
+        syncAppliedSignature(findArticleContainer(), highlight.articleId || currentArticleId());
+      } else {
+        lastAppliedSignature = '';
+      }
     },
     onStyleChange: (id, style) => {
       const existing = loadedHighlights.get(id);
-      if (existing) loadedHighlights.set(id, { ...existing, style });
-      updateMarkStyleById(id, style);
-      syncAppliedSignature(findArticleContainer(), existing?.articleId || currentArticleId());
+      if (!existing) return;
+      loadedHighlights.set(id, { ...existing, style });
+      const updatedInDom = updateMarkStyleById(id, style);
+      if (updatedInDom && lastAppliedHighlightIds.includes(id)) {
+        syncAppliedSignature(findArticleContainer(), existing.articleId || currentArticleId());
+      } else {
+        lastAppliedSignature = '';
+      }
     },
     onDelete: removeHighlightOptimistically
   });
@@ -1124,14 +1151,15 @@ export function initHighlightFeature(options = {}) {
     (event) => {
       if (popoverController?.containsNode(event.target)) return;
       if (isHighlightButtonVisible()) {
-        if (highlightToolbar.dataset.state === 'saved' || highlightToolbar.dataset.state === 'duplicate') {
+        const state = highlightToolbar.dataset.state;
+        if (state === 'saved' || state === 'duplicate') {
           if (isWindowScrollTarget(event.target)) {
             const currentY = window.scrollY || document.documentElement.scrollTop || 0;
             if (Math.abs(currentY - undoScrollY) > UNDO_SCROLL_TOLERANCE) {
               hideHighlightButton();
             }
           }
-        } else {
+        } else if (state !== 'saving') {
           hideHighlightButton();
         }
       }

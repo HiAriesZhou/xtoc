@@ -23,8 +23,9 @@ export function createHighlightPopoverController({
   let saveCloseTimer = null;
   let positionRaf = 0;
   let jumpNoticeTimer = null;
-  let pendingStyleSave = null;
-  let styleRequestSeq = 0;
+  const pendingStyleSaves = new Map();
+  const styleSeqById = new Map();
+  const committedStyleById = new Map();
 
   function normalizeStyle(style) {
     return style === 'underline' ? 'underline' : 'highlight';
@@ -35,7 +36,7 @@ export function createHighlightPopoverController({
     const normalized = normalizeStyle(style);
     popover.querySelectorAll('.hl-pop-style-btn').forEach((button) => {
       const active = button.dataset.styleChoice === normalized;
-      button.setAttribute('aria-checked', String(active));
+      button.setAttribute('aria-pressed', String(active));
       button.dataset.active = active ? 'true' : 'false';
     });
   }
@@ -102,7 +103,6 @@ export function createHighlightPopoverController({
     cachedAnchor = null;
     cachedFallbackRect = null;
     triggerElement = null;
-    pendingStyleSave = null;
     if (popover) {
       popover.style.display = 'none';
       setStatus('');
@@ -120,13 +120,16 @@ export function createHighlightPopoverController({
       setStatus('Reload page to reconnect.', 'error');
       return;
     }
-    const previousStyle = activeStyle;
-    const seq = ++styleRequestSeq;
+    if (!committedStyleById.has(id)) {
+      committedStyleById.set(id, activeStyle);
+    }
+    const seq = (styleSeqById.get(id) || 0) + 1;
+    styleSeqById.set(id, seq);
     activeStyle = normalized;
     syncStyleButtons(normalized);
     onStyleChange?.(id, normalized);
 
-    const prior = pendingStyleSave || Promise.resolve();
+    const prior = pendingStyleSaves.get(id) || Promise.resolve();
     const task = prior
       .catch(() => {})
       .then(async () => {
@@ -137,30 +140,39 @@ export function createHighlightPopoverController({
           payload: {
             id,
             articleId: current.articleId || getArticleId(),
-            expectedUpdatedAt: activeId === id ? activeUpdatedAt : current.updatedAt || '',
+            expectedUpdatedAt: current.updatedAt || (activeId === id ? activeUpdatedAt : ''),
             style: normalized
           }
         });
         if (!response?.ok) throw new Error(response?.error || 'Could not update style.');
-        if (response.data?.highlight) {
-          onUpdated(id, response.data.highlight);
+        const saved = response.data?.highlight;
+        const savedStyle = normalizeStyle(saved?.style || normalized);
+        committedStyleById.set(id, savedStyle);
+        if (saved && getHighlight(id)) {
+          onUpdated(id, saved);
           if (activeId === id) {
-            activeUpdatedAt = response.data.highlight.updatedAt || '';
-            if (seq === styleRequestSeq) setStatus('Updated');
+            activeUpdatedAt = saved.updatedAt || '';
+            if (seq === styleSeqById.get(id)) setStatus('Updated');
           }
         }
       })
       .catch((error) => {
-        if (getHighlight(id) && seq === styleRequestSeq) {
-          onStyleChange?.(id, previousStyle);
+        if (seq === styleSeqById.get(id) && getHighlight(id)) {
+          const rollbackStyle = committedStyleById.get(id) || 'highlight';
+          onStyleChange?.(id, rollbackStyle);
           if (activeId === id) {
-            activeStyle = previousStyle;
-            syncStyleButtons(previousStyle);
+            activeStyle = rollbackStyle;
+            syncStyleButtons(rollbackStyle);
             setStatus(error.message || 'Could not update style.', 'error');
           }
         }
+      })
+      .finally(() => {
+        if (pendingStyleSaves.get(id) === task) {
+          pendingStyleSaves.delete(id);
+        }
       });
-    pendingStyleSave = task;
+    pendingStyleSaves.set(id, task);
   }
 
   async function save() {
@@ -172,8 +184,9 @@ export function createHighlightPopoverController({
     }
     setBusy(true);
     setStatus('Saving…');
-    if (pendingStyleSave) {
-      await pendingStyleSave.catch(() => {});
+    const pending = pendingStyleSaves.get(id);
+    if (pending) {
+      await pending.catch(() => {});
       if (activeId !== id) return;
     }
     const current = getHighlight(id);
@@ -189,16 +202,19 @@ export function createHighlightPopoverController({
         payload: {
           id,
           articleId: current.articleId || getArticleId(),
-          expectedUpdatedAt: activeUpdatedAt,
+          expectedUpdatedAt: current.updatedAt || activeUpdatedAt,
           style: activeStyle,
           tags: splitClipTagInput(tagsInput.value),
           note: noteInput.value
         }
       });
       if (!response?.ok) throw new Error(response?.error || 'Could not save highlight.');
-      if (response.data?.highlight) {
+      if (response.data?.highlight && getHighlight(id)) {
+        committedStyleById.set(id, normalizeStyle(response.data.highlight.style));
         onUpdated(id, response.data.highlight);
-        activeUpdatedAt = response.data.highlight.updatedAt || '';
+        if (activeId === id) {
+          activeUpdatedAt = response.data.highlight.updatedAt || '';
+        }
       }
       setBusy(false);
       setStatus('Saved');
@@ -238,7 +254,7 @@ export function createHighlightPopoverController({
     head.className = 'hl-pop-head';
     const styles = document.createElement('div');
     styles.className = 'hl-pop-styles';
-    styles.setAttribute('role', 'radiogroup');
+    styles.setAttribute('role', 'group');
     styles.setAttribute('aria-label', 'Mark style');
     for (const [value, label] of [
       ['highlight', 'Highlight'],
@@ -247,9 +263,8 @@ export function createHighlightPopoverController({
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'hl-pop-style-btn';
-      btn.setAttribute('role', 'radio');
       btn.dataset.styleChoice = value;
-      btn.setAttribute('aria-checked', value === 'highlight' ? 'true' : 'false');
+      btn.setAttribute('aria-pressed', value === 'highlight' ? 'true' : 'false');
       btn.dataset.active = value === 'highlight' ? 'true' : 'false';
       btn.textContent = label;
       btn.addEventListener('click', () => switchStyle(value));
@@ -357,8 +372,9 @@ export function createHighlightPopoverController({
     activeId = highlight.id;
     activeUpdatedAt = highlight.updatedAt || '';
     activeStyle = normalizeStyle(highlight.style);
-    pendingStyleSave = null;
-    styleRequestSeq++;
+    if (!pendingStyleSaves.has(highlight.id)) {
+      committedStyleById.set(highlight.id, activeStyle);
+    }
     cachedAnchor = anchorDom;
     cachedFallbackRect = rectFallback;
     triggerElement = anchorDom;
@@ -404,6 +420,9 @@ export function createHighlightPopoverController({
   function destroy() {
     close();
     hideJumpNotice();
+    pendingStyleSaves.clear();
+    styleSeqById.clear();
+    committedStyleById.clear();
     popover?.remove();
     popover = null;
   }
