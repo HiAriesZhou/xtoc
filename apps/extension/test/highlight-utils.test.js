@@ -3,10 +3,15 @@ import test from 'node:test';
 
 import {
   allAppliedMarksPresent,
+  buildHighlightSignature,
+  computePopoverPosition,
+  computeSelectionButtonPosition,
   findHighlightPosition,
+  hashString,
   isSameAuthorCanonicalUrl,
   planHighlightWraps,
-  routeKeyFromUrl
+  routeKeyFromUrl,
+  trimSelectionOffsets
 } from '../src/content/highlight-utils.js';
 
 test('highlight restoration prefers the saved offset when the quote repeats', () => {
@@ -118,4 +123,92 @@ test('planHighlightWraps drops overlaps and orders ranges end-to-start for singl
     { id: 'h2', start: 17, end: 30 },
     { id: 'h1', start: 0, end: 10 }
   ]);
+});
+
+test('hashString and buildHighlightSignature stay compact and react to theme, source, and order-independent highlights', () => {
+  const longSource = 'A'.repeat(4000) + 'unique tail';
+  const sigA = buildHighlightSignature({
+    articleId: 'article_1',
+    theme: 'light',
+    source: longSource,
+    highlights: [
+      { id: 'h2', startOffset: 10, endOffset: 20, text: 'second' },
+      { id: 'h1', startOffset: 0, endOffset: 5, text: 'first' }
+    ]
+  });
+  const sigB = buildHighlightSignature({
+    articleId: 'article_1',
+    theme: 'light',
+    source: longSource,
+    highlights: [
+      { id: 'h1', startOffset: 0, endOffset: 5, text: 'first' },
+      { id: 'h2', startOffset: 10, endOffset: 20, text: 'second' }
+    ]
+  });
+  const sigDark = buildHighlightSignature({
+    articleId: 'article_1',
+    theme: 'dark',
+    source: longSource,
+    highlights: [
+      { id: 'h1', startOffset: 0, endOffset: 5, text: 'first' },
+      { id: 'h2', startOffset: 10, endOffset: 20, text: 'second' }
+    ]
+  });
+  const sigEdited = buildHighlightSignature({
+    articleId: 'article_1',
+    theme: 'light',
+    source: 'A'.repeat(4000) + 'edited tail',
+    highlights: [
+      { id: 'h1', startOffset: 0, endOffset: 5, text: 'first' },
+      { id: 'h2', startOffset: 10, endOffset: 20, text: 'second' }
+    ]
+  });
+  assert.equal(sigA, sigB);
+  assert.notEqual(sigA, sigDark);
+  assert.notEqual(sigA, sigEdited);
+  assert.ok(sigA.length < 200);
+  assert.notEqual(hashString('abc'), hashString('abd'));
+});
+
+test('trimSelectionOffsets strips surrounding whitespace and captures trimmed context', () => {
+  const source = 'Before text.   Selected quote here.   After text follows.';
+  const rawStart = source.indexOf('   Selected');
+  const rawEnd = rawStart + '   Selected quote here.   '.length;
+  const result = trimSelectionOffsets(source, rawStart, rawEnd, 12);
+  assert.equal(result.text, 'Selected quote here.');
+  assert.equal(source.slice(result.startOffset, result.endOffset), 'Selected quote here.');
+  assert.equal(result.contextBefore, 'ore text.');
+  assert.equal(result.contextAfter, 'After tex');
+});
+
+test('computeSelectionButtonPosition places above when room exists, below otherwise, and clamps to viewport', () => {
+  const above = computeSelectionButtonPosition(
+    { top: 120, bottom: 140, right: 400 },
+    { width: 176, height: 32 },
+    { width: 1200, height: 800 }
+  );
+  assert.deepEqual(above, { top: 80, left: 224 });
+
+  const belowNearTop = computeSelectionButtonPosition(
+    { top: 10, bottom: 30, right: 100 },
+    { width: 176, height: 32 },
+    { width: 1200, height: 800 }
+  );
+  assert.deepEqual(belowNearTop, { top: 38, left: 8 });
+});
+
+test('computePopoverPosition flips above near the bottom edge and clamps horizontally', () => {
+  const below = computePopoverPosition(
+    { top: 100, bottom: 120, left: 300, width: 100 },
+    { width: 320, height: 200 },
+    { width: 1200, height: 800 }
+  );
+  assert.deepEqual(below, { top: 128, left: 190 });
+
+  const flippedAbove = computePopoverPosition(
+    { top: 680, bottom: 700, left: 1120, width: 60 },
+    { width: 320, height: 200 },
+    { width: 1200, height: 800 }
+  );
+  assert.deepEqual(flippedAbove, { top: 472, left: 868 });
 });
