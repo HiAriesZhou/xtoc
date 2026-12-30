@@ -9,8 +9,8 @@ Read
 • In X's Focus mode, the contents sit in the space beside the article
 
 Highlight and save
-• Select a passage and click "Highlight" to mark it directly in the article and store it locally with its source and surrounding context; highlights return when you reopen the article
-• Click any saved highlight on the page to edit its note, jump straight to it in Library, or remove it without leaving the article
+• Select a passage to highlight, underline, or add a quick note from the compact selection toolbar; marks are stored locally with their source and surrounding context and return when you reopen the article
+• Select any existing mark or click it on the page to switch between highlight and underline, edit its tags or note, jump straight to it in Library, or remove it without leaving the article
 • Open a highlight's article link from Library (or click "Jump" on a linked highlight in a saved bookmark) to return to the original article and scroll straight to that passage
 • Save the post or article you are reading from the toolbar button, or import your X bookmarks from X's Bookmarks page in one click; XTOC only reads what the page loads and never changes your X bookmarks
 
