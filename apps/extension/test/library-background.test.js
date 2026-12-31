@@ -574,13 +574,29 @@ test('highlights:edit updates highlight style in place without clearing tags or 
 
   const toggled = await call(
     'highlights:edit',
-    { id: 'hl_style_555', articleId: 'article_555', style: 'highlight' },
+    { id: 'hl_style_555', articleId: 'article_555', style: 'comment' },
     pageSender
   );
   assert.equal(toggled.ok, true);
-  assert.equal(toggled.data.highlight.style, 'highlight');
+  assert.equal(toggled.data.highlight.style, 'comment');
   assert.deepEqual(toggled.data.highlight.tags, ['keep']);
   assert.equal(toggled.data.highlight.note, 'keep note');
+
+  const popup = { id: 'test-extension', url: 'chrome-extension://test-extension/popup/index.html' };
+  const summary = await call('popup:summary', {}, popup);
+  assert.equal(summary.ok, true);
+  assert.equal(
+    summary.data.recent.some((item) => item.kind === 'Comment' && item.title === 'Style passage'),
+    true
+  );
+
+  const upgraded = await call(
+    'highlights:edit',
+    { id: 'hl_style_555', articleId: 'article_555', style: 'highlight' },
+    pageSender
+  );
+  assert.equal(upgraded.ok, true);
+  assert.equal(upgraded.data.highlight.style, 'highlight');
 
   await call('highlights:delete', { id: 'hl_style_555', articleId: 'article_555' }, pageSender);
 });

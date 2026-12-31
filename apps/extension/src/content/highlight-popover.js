@@ -1,45 +1,81 @@
-// Anchored highlight editor popover and jump-notice banner on X pages.
+// Anchored slim Comment popover (read/edit + lazy draft) and jump-notice banner on X pages.
+import { normalizeHighlightStyle } from '../library/model.js';
 import { splitClipTagInput } from '../library/tags.js';
 import { isExtensionContextAvailable } from './page-utils.js';
 import { applyPageTheme } from './page-theme.js';
-import { computePopoverPosition } from './highlight-utils.js';
-import { JUMP_NOTICE_ID, POPOVER_ID, findMarksById } from './highlight-dom.js';
+import {
+  computePopoverPosition,
+  hasHighlightComment,
+  resolveCommentDeletion
+} from './highlight-utils.js';
+import {
+  JUMP_NOTICE_ID,
+  POPOVER_ID,
+  findCommentBadgesById,
+  findDraftMarks,
+  findMarksById
+} from './highlight-dom.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function createPopoverIcon(kind) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '14');
+  svg.setAttribute('height', '14');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  const add = (tag, attrs) => {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+    svg.appendChild(el);
+  };
+  if (kind === 'close') {
+    add('path', {
+      d: 'M4.2 4.2 11.8 11.8M11.8 4.2 4.2 11.8',
+      stroke: 'currentColor',
+      'stroke-width': '1.6',
+      'stroke-linecap': 'round'
+    });
+  } else if (kind === 'trash') {
+    add('path', {
+      d: 'M2.8 4.5h10.4M6.2 4.5V3.3a.8.8 0 0 1 .8-.8h2a.8.8 0 0 1 .8.8v1.2M4.3 4.5l.6 8.2a1 1 0 0 0 1 .9h4.2a1 1 0 0 0 1-.9l.6-8.2',
+      stroke: 'currentColor',
+      'stroke-width': '1.4',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round'
+    });
+  } else if (kind === 'library') {
+    add('path', {
+      d: 'M9.5 2.8h3.7v3.7M7.2 8.8l6-6M12.2 9.2v3a1 1 0 0 1-1 1H3.8a1 1 0 0 1-1-1V4.8a1 1 0 0 1 1-1h3',
+      stroke: 'currentColor',
+      'stroke-width': '1.4',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round'
+    });
+  }
+  return svg;
+}
 
 export function createHighlightPopoverController({
   getHighlight,
   getArticleId,
   onUpdated,
-  onStyleChange,
-  onDelete
+  onDeleteHighlight,
+  onSaveDraft,
+  onCancelDraft
 }) {
   let popover = null;
   let jumpNotice = null;
   let activeId = '';
   let activeUpdatedAt = '';
-  let activeStyle = 'highlight';
+  let draftContext = null;
+  let mode = 'read';
   let cachedAnchor = null;
   let cachedFallbackRect = null;
   let triggerElement = null;
-  let saveCloseTimer = null;
   let positionRaf = 0;
   let jumpNoticeTimer = null;
-  const pendingStyleSaves = new Map();
-  const styleSeqById = new Map();
-  const committedStyleById = new Map();
-
-  function normalizeStyle(style) {
-    return style === 'underline' ? 'underline' : 'highlight';
-  }
-
-  function syncStyleButtons(style) {
-    if (!popover) return;
-    const normalized = normalizeStyle(style);
-    popover.querySelectorAll('.hl-pop-style-btn').forEach((button) => {
-      const active = button.dataset.styleChoice === normalized;
-      button.setAttribute('aria-pressed', String(active));
-      button.dataset.active = active ? 'true' : 'false';
-    });
-  }
 
   function setStatus(text = '', tone = 'muted') {
     const status = popover?.querySelector('.hl-pop-status');
@@ -57,10 +93,23 @@ export function createHighlightPopoverController({
 
   function resolveAnchorRect() {
     if (cachedAnchor?.isConnected) return cachedAnchor.getBoundingClientRect();
-    const mark = findMarksById(activeId)[0];
-    if (mark) {
-      cachedAnchor = mark;
-      return mark.getBoundingClientRect();
+    if (activeId) {
+      const badge = findCommentBadgesById(activeId)[0];
+      if (badge) {
+        cachedAnchor = badge;
+        return badge.getBoundingClientRect();
+      }
+      const mark = findMarksById(activeId)[0];
+      if (mark) {
+        cachedAnchor = mark;
+        return mark.getBoundingClientRect();
+      }
+    } else if (draftContext) {
+      const draftMark = findDraftMarks()[0];
+      if (draftMark) {
+        cachedAnchor = draftMark;
+        return draftMark.getBoundingClientRect();
+      }
     }
     return cachedFallbackRect;
   }
@@ -78,28 +127,86 @@ export function createHighlightPopoverController({
   }
 
   function scheduleReposition() {
-    if (!activeId || !popover || popover.style.display !== 'block') return;
+    if ((!activeId && !draftContext) || !popover || popover.style.display !== 'block') return;
     if (positionRaf) cancelAnimationFrame(positionRaf);
     positionRaf = requestAnimationFrame(() => {
       positionRaf = 0;
-      if (!activeId || !popover || popover.style.display !== 'block') return;
+      if ((!activeId && !draftContext) || !popover || popover.style.display !== 'block') return;
       const anchorRect = resolveAnchorRect();
       if (!anchorRect) return;
       positionPopover(popover, anchorRect);
     });
   }
 
-  function close({ restoreFocus = false } = {}) {
-    clearTimeout(saveCloseTimer);
-    saveCloseTimer = null;
+  function syncTagsVisibility(tagsInput, tagsToggle, expanded) {
+    tagsInput.hidden = !expanded;
+    tagsToggle.hidden = expanded;
+  }
+
+  function renderReadView(highlight) {
+    if (!popover || !highlight) return;
+    const textEl = popover.querySelector('.hl-pop-comment-text');
+    const chipsEl = popover.querySelector('.hl-pop-chips');
+    const note = (highlight.note || '').trim();
+    textEl.textContent = note;
+    textEl.hidden = !note;
+
+    const tags = Array.isArray(highlight.tags) ? highlight.tags : [];
+    chipsEl.replaceChildren(
+      ...tags.map((tag) => {
+        const chip = document.createElement('span');
+        chip.className = 'hl-pop-chip';
+        chip.textContent = `#${tag}`;
+        return chip;
+      })
+    );
+    chipsEl.hidden = tags.length === 0;
+  }
+
+  function applyMode(nextMode, { focus = true } = {}) {
+    if (!popover) return;
+    mode = nextMode;
+    popover.dataset.mode = nextMode;
+    const readView = popover.querySelector('.hl-pop-read');
+    const editForm = popover.querySelector('.hl-pop-form');
+    const isRead = nextMode === 'read';
+    readView.hidden = !isRead;
+    editForm.hidden = isRead;
+
+    if (!isRead) {
+      const current = activeId ? getHighlight(activeId) : null;
+      const editDeleteBtn = editForm.querySelector('[data-action="delete"]');
+      editDeleteBtn.hidden =
+        !activeId ||
+        (!hasHighlightComment(current) && normalizeHighlightStyle(current?.style) !== 'comment');
+      const noteInput = editForm.querySelector('textarea[name="note"]');
+      const tagsInput = editForm.querySelector('input[name="tags"]');
+      const tagsToggle = editForm.querySelector('.hl-pop-tags-toggle');
+      const hasTags = Boolean(tagsInput.value.trim());
+      syncTagsVisibility(tagsInput, tagsToggle, hasTags);
+      if (focus) {
+        noteInput.focus();
+        const len = noteInput.value.length;
+        noteInput.setSelectionRange(len, len);
+      }
+    } else if (focus) {
+      popover.focus({ preventScroll: true });
+    }
+
+    positionPopover(popover, resolveAnchorRect());
+  }
+
+  function close({ restoreFocus = false, keepDraft = false } = {}) {
     if (positionRaf) {
       cancelAnimationFrame(positionRaf);
       positionRaf = 0;
     }
+    const hadDraft = Boolean(draftContext);
     const restoreTarget = restoreFocus ? triggerElement : null;
     activeId = '';
     activeUpdatedAt = '';
-    activeStyle = 'highlight';
+    draftContext = null;
+    mode = 'read';
     cachedAnchor = null;
     cachedFallbackRect = null;
     triggerElement = null;
@@ -107,95 +214,64 @@ export function createHighlightPopoverController({
       popover.style.display = 'none';
       setStatus('');
     }
+    if (hadDraft && !keepDraft) {
+      onCancelDraft?.();
+    }
     if (restoreTarget?.isConnected) {
       restoreTarget.focus();
     }
   }
 
-  function switchStyle(nextStyle) {
-    const id = activeId;
-    const normalized = normalizeStyle(nextStyle);
-    if (!id || !popover || normalized === activeStyle) return;
-    if (!isExtensionContextAvailable()) {
-      setStatus('Reload page to reconnect.', 'error');
-      return;
-    }
-    if (!committedStyleById.has(id)) {
-      committedStyleById.set(id, activeStyle);
-    }
-    const seq = (styleSeqById.get(id) || 0) + 1;
-    styleSeqById.set(id, seq);
-    activeStyle = normalized;
-    syncStyleButtons(normalized);
-    onStyleChange?.(id, normalized);
-
-    const prior = pendingStyleSaves.get(id) || Promise.resolve();
-    const task = prior
-      .catch(() => {})
-      .then(async () => {
-        const current = getHighlight(id);
-        if (!current) return;
-        const response = await chrome.runtime.sendMessage({
-          action: 'highlights:edit',
-          payload: {
-            id,
-            articleId: current.articleId || getArticleId(),
-            expectedUpdatedAt: current.updatedAt || (activeId === id ? activeUpdatedAt : ''),
-            style: normalized
-          }
-        });
-        if (!response?.ok) throw new Error(response?.error || 'Could not update style.');
-        const saved = response.data?.highlight;
-        const savedStyle = normalizeStyle(saved?.style || normalized);
-        committedStyleById.set(id, savedStyle);
-        if (saved && getHighlight(id)) {
-          onUpdated(id, saved);
-          if (activeId === id) {
-            activeUpdatedAt = saved.updatedAt || '';
-            if (seq === styleSeqById.get(id)) setStatus('Updated');
-          }
-        }
-      })
-      .catch((error) => {
-        if (seq === styleSeqById.get(id) && getHighlight(id)) {
-          const rollbackStyle = committedStyleById.get(id) || 'highlight';
-          onStyleChange?.(id, rollbackStyle);
-          if (activeId === id) {
-            activeStyle = rollbackStyle;
-            syncStyleButtons(rollbackStyle);
-            setStatus(error.message || 'Could not update style.', 'error');
-          }
-        }
-      })
-      .finally(() => {
-        if (pendingStyleSaves.get(id) === task) {
-          pendingStyleSaves.delete(id);
-        }
-      });
-    pendingStyleSaves.set(id, task);
-  }
-
   async function save() {
+    if (!popover) return;
+    const isDraft = Boolean(draftContext);
     const id = activeId;
-    if (!id || !popover) return;
+    if (!id && !isDraft) return;
     if (!isExtensionContextAvailable()) {
       setStatus('Reload page to reconnect.', 'error');
       return;
     }
-    setBusy(true);
-    setStatus('Saving…');
-    const pending = pendingStyleSaves.get(id);
-    if (pending) {
-      await pending.catch(() => {});
-      if (activeId !== id) return;
+
+    const noteInput = popover.querySelector('textarea[name="note"]');
+    const tagsInput = popover.querySelector('input[name="tags"]');
+    const note = noteInput.value;
+    const tags = splitClipTagInput(tagsInput.value);
+    const hasContent = Boolean(note.trim() || tags.length > 0);
+
+    if (isDraft) {
+      if (!hasContent) {
+        close({ restoreFocus: false });
+        return;
+      }
+      const pendingDraft = draftContext;
+      setBusy(true);
+      setStatus('');
+      try {
+        await onSaveDraft?.(pendingDraft, { note, tags });
+        if (draftContext !== pendingDraft) return;
+        setBusy(false);
+        close({ keepDraft: true });
+      } catch (error) {
+        if (draftContext !== pendingDraft) return;
+        setBusy(false);
+        setStatus(error.message || 'Could not save.', 'error');
+      }
+      return;
     }
+
     const current = getHighlight(id);
     if (!current) {
-      setBusy(false);
+      close();
       return;
     }
-    const tagsInput = popover.querySelector('input[name="tags"]');
-    const noteInput = popover.querySelector('textarea[name="note"]');
+
+    if (!hasContent) {
+      await handleDeleteComment();
+      return;
+    }
+
+    setBusy(true);
+    setStatus('');
     try {
       const response = await chrome.runtime.sendMessage({
         action: 'highlights:edit',
@@ -203,131 +279,157 @@ export function createHighlightPopoverController({
           id,
           articleId: current.articleId || getArticleId(),
           expectedUpdatedAt: current.updatedAt || activeUpdatedAt,
-          style: activeStyle,
-          tags: splitClipTagInput(tagsInput.value),
-          note: noteInput.value
+          tags,
+          note
         }
       });
-      if (!response?.ok) throw new Error(response?.error || 'Could not save highlight.');
+      if (!response?.ok) throw new Error(response?.error || 'Could not save comment.');
       if (response.data?.highlight && getHighlight(id)) {
-        committedStyleById.set(id, normalizeStyle(response.data.highlight.style));
-        onUpdated(id, response.data.highlight);
-        if (activeId === id) {
-          activeUpdatedAt = response.data.highlight.updatedAt || '';
-        }
+        onUpdated?.(id, response.data.highlight);
       }
-      setBusy(false);
-      setStatus('Saved');
-      clearTimeout(saveCloseTimer);
-      saveCloseTimer = setTimeout(() => {
-        saveCloseTimer = null;
-        if (activeId === id) {
-          close({ restoreFocus: Boolean(popover?.contains(document.activeElement)) });
-        }
-      }, 500);
+      if (activeId === id) {
+        setBusy(false);
+        close();
+      }
     } catch (error) {
+      if (activeId !== id) return;
       setBusy(false);
       setStatus(error.message || 'Could not save.', 'error');
     }
   }
 
-  async function handleDelete() {
+  async function handleDeleteComment() {
     const id = activeId;
-    if (!id || !popover) return;
+    if (!popover) return;
+    if (draftContext) {
+      close();
+      return;
+    }
+    if (!id) return;
     if (!isExtensionContextAvailable()) {
       setStatus('Reload page to reconnect.', 'error');
       return;
     }
     const current = getHighlight(id);
-    await onDelete(id, current?.articleId || getArticleId());
+    if (!current) {
+      close();
+      return;
+    }
+    const decision = resolveCommentDeletion(current);
+    const articleId = current.articleId || getArticleId();
+
+    if (decision.op === 'delete') {
+      close();
+      await onDeleteHighlight?.(id, articleId);
+      return;
+    }
+
+    setBusy(true);
+    setStatus('');
+    try {
+      const response = await chrome.runtime.sendMessage({
+        action: 'highlights:edit',
+        payload: {
+          id,
+          articleId,
+          expectedUpdatedAt: current.updatedAt || activeUpdatedAt,
+          tags: [],
+          note: ''
+        }
+      });
+      if (!response?.ok) throw new Error(response?.error || 'Could not delete comment.');
+      if (response.data?.highlight && getHighlight(id)) {
+        onUpdated?.(id, response.data.highlight);
+      }
+      if (activeId === id) {
+        setBusy(false);
+        close();
+      }
+    } catch (error) {
+      if (activeId !== id) return;
+      setBusy(false);
+      setStatus(error.message || 'Could not delete.', 'error');
+    }
+  }
+
+  function handleCancel() {
+    if (draftContext) {
+      close();
+      return;
+    }
+    const current = activeId ? getHighlight(activeId) : null;
+    if (current && hasHighlightComment(current)) {
+      const noteInput = popover.querySelector('textarea[name="note"]');
+      const tagsInput = popover.querySelector('input[name="tags"]');
+      noteInput.value = current.note || '';
+      tagsInput.value = (current.tags || []).join(', ');
+      renderReadView(current);
+      setStatus('');
+      applyMode('read');
+      return;
+    }
+    close({ restoreFocus: true });
   }
 
   function ensurePopover() {
     if (popover) return popover;
     const pop = document.createElement('div');
     pop.id = POPOVER_ID;
+    pop.tabIndex = -1;
     pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-label', 'Edit highlight');
+    pop.setAttribute('aria-label', 'Comment');
     applyPageTheme(pop);
 
     const head = document.createElement('div');
     head.className = 'hl-pop-head';
-    const styles = document.createElement('div');
-    styles.className = 'hl-pop-styles';
-    styles.setAttribute('role', 'group');
-    styles.setAttribute('aria-label', 'Mark style');
-    for (const [value, label] of [
-      ['highlight', 'Highlight'],
-      ['underline', 'Underline']
-    ]) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'hl-pop-style-btn';
-      btn.dataset.styleChoice = value;
-      btn.setAttribute('aria-pressed', value === 'highlight' ? 'true' : 'false');
-      btn.dataset.active = value === 'highlight' ? 'true' : 'false';
-      btn.textContent = label;
-      btn.addEventListener('click', () => switchStyle(value));
-      styles.append(btn);
-    }
+    const title = document.createElement('span');
+    title.className = 'hl-pop-title';
+    title.textContent = 'Comment';
     const status = document.createElement('span');
     status.className = 'hl-pop-status';
     status.setAttribute('aria-live', 'polite');
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
-    closeBtn.className = 'hl-pop-close';
+    closeBtn.className = 'hl-pop-icon-btn hl-pop-close';
     closeBtn.setAttribute('aria-label', 'Close');
-    closeBtn.textContent = '×';
+    closeBtn.title = 'Close';
+    closeBtn.appendChild(createPopoverIcon('close'));
     closeBtn.addEventListener('click', () => close({ restoreFocus: true }));
-    head.append(styles, status, closeBtn);
+    head.append(title, status, closeBtn);
 
-    const form = document.createElement('form');
-    form.className = 'hl-pop-form';
+    // Read mode view
+    const readView = document.createElement('div');
+    readView.className = 'hl-pop-read';
 
-    const body = document.createElement('div');
-    body.className = 'hl-pop-body';
-    const quote = document.createElement('p');
-    quote.className = 'hl-pop-quote';
+    const readBody = document.createElement('div');
+    readBody.className = 'hl-pop-read-body';
+    const commentText = document.createElement('p');
+    commentText.className = 'hl-pop-comment-text';
+    const chips = document.createElement('div');
+    chips.className = 'hl-pop-chips';
+    readBody.append(commentText, chips);
 
-    const tagsField = document.createElement('label');
-    tagsField.className = 'hl-pop-field';
-    const tagsLabel = document.createElement('span');
-    tagsLabel.textContent = 'Tags';
-    const tagsInput = document.createElement('input');
-    tagsInput.className = 'hl-pop-input';
-    tagsInput.type = 'text';
-    tagsInput.name = 'tags';
-    tagsInput.placeholder = 'Separate with commas';
-    tagsField.append(tagsLabel, tagsInput);
+    const readFoot = document.createElement('div');
+    readFoot.className = 'hl-pop-foot';
+    const readLeft = document.createElement('div');
+    readLeft.className = 'hl-pop-foot-left';
 
-    const noteField = document.createElement('label');
-    noteField.className = 'hl-pop-field';
-    const noteLabel = document.createElement('span');
-    noteLabel.textContent = 'Note';
-    const noteInput = document.createElement('textarea');
-    noteInput.className = 'hl-pop-input';
-    noteInput.name = 'note';
-    noteInput.rows = 3;
-    noteInput.placeholder = 'Add a quick note…';
-    noteField.append(noteLabel, noteInput);
+    const readDeleteBtn = document.createElement('button');
+    readDeleteBtn.type = 'button';
+    readDeleteBtn.className = 'hl-pop-icon-btn danger';
+    readDeleteBtn.dataset.action = 'delete';
+    readDeleteBtn.setAttribute('aria-label', 'Delete comment');
+    readDeleteBtn.title = 'Delete';
+    readDeleteBtn.appendChild(createPopoverIcon('trash'));
+    readDeleteBtn.addEventListener('click', handleDeleteComment);
 
-    body.append(quote, tagsField, noteField);
-
-    const foot = document.createElement('div');
-    foot.className = 'hl-pop-foot';
-    const deleteBtn = document.createElement('button');
-    deleteBtn.type = 'button';
-    deleteBtn.className = 'hl-pop-btn danger';
-    deleteBtn.dataset.action = 'delete';
-    deleteBtn.textContent = 'Delete';
-    deleteBtn.addEventListener('click', handleDelete);
-
-    const actions = document.createElement('div');
-    actions.className = 'hl-pop-actions';
     const libraryBtn = document.createElement('button');
     libraryBtn.type = 'button';
-    libraryBtn.className = 'hl-pop-btn';
-    libraryBtn.textContent = 'Library';
+    libraryBtn.className = 'hl-pop-icon-btn';
+    libraryBtn.dataset.action = 'library';
+    libraryBtn.setAttribute('aria-label', 'Open in Library');
+    libraryBtn.title = 'Library';
+    libraryBtn.appendChild(createPopoverIcon('library'));
     libraryBtn.addEventListener('click', () => {
       if (!isExtensionContextAvailable()) {
         setStatus('Reload page to reconnect.', 'error');
@@ -336,15 +438,97 @@ export function createHighlightPopoverController({
       chrome.runtime.sendMessage({ action: 'openHighlights' }).catch(() => {});
     });
 
+    readLeft.append(readDeleteBtn, libraryBtn);
+
+    const readActions = document.createElement('div');
+    readActions.className = 'hl-pop-actions';
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'hl-pop-btn';
+    editBtn.dataset.action = 'edit';
+    editBtn.textContent = 'Edit';
+    editBtn.addEventListener('click', () => {
+      const current = activeId ? getHighlight(activeId) : null;
+      if (!current) return;
+      pop.querySelector('textarea[name="note"]').value = current.note || '';
+      pop.querySelector('input[name="tags"]').value = (current.tags || []).join(', ');
+      setStatus('');
+      applyMode('edit');
+    });
+    readActions.append(editBtn);
+
+    readFoot.append(readLeft, readActions);
+    readView.append(readBody, readFoot);
+
+    // Edit mode form
+    const form = document.createElement('form');
+    form.className = 'hl-pop-form';
+
+    const body = document.createElement('div');
+    body.className = 'hl-pop-body';
+
+    const noteInput = document.createElement('textarea');
+    noteInput.className = 'hl-pop-input hl-pop-textarea';
+    noteInput.name = 'note';
+    noteInput.rows = 3;
+    noteInput.placeholder = 'Write a comment…';
+    noteInput.setAttribute('aria-label', 'Comment');
+
+    const tagsToggle = document.createElement('button');
+    tagsToggle.type = 'button';
+    tagsToggle.className = 'hl-pop-tags-toggle';
+    tagsToggle.textContent = '+ Tags';
+
+    const tagsInput = document.createElement('input');
+    tagsInput.className = 'hl-pop-input hl-pop-tags-input';
+    tagsInput.type = 'text';
+    tagsInput.name = 'tags';
+    tagsInput.placeholder = 'Tags, separated by commas';
+    tagsInput.setAttribute('aria-label', 'Tags');
+    tagsInput.hidden = true;
+
+    tagsToggle.addEventListener('click', () => {
+      syncTagsVisibility(tagsInput, tagsToggle, true);
+      tagsInput.focus();
+      scheduleReposition();
+    });
+
+    body.append(noteInput, tagsToggle, tagsInput);
+
+    const editFoot = document.createElement('div');
+    editFoot.className = 'hl-pop-foot';
+    const editLeft = document.createElement('div');
+    editLeft.className = 'hl-pop-foot-left';
+
+    const editDeleteBtn = document.createElement('button');
+    editDeleteBtn.type = 'button';
+    editDeleteBtn.className = 'hl-pop-icon-btn danger';
+    editDeleteBtn.dataset.action = 'delete';
+    editDeleteBtn.setAttribute('aria-label', 'Delete comment');
+    editDeleteBtn.title = 'Delete';
+    editDeleteBtn.appendChild(createPopoverIcon('trash'));
+    editDeleteBtn.addEventListener('click', handleDeleteComment);
+    editLeft.append(editDeleteBtn);
+
+    const editActions = document.createElement('div');
+    editActions.className = 'hl-pop-actions';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'hl-pop-btn ghost';
+    cancelBtn.dataset.action = 'cancel';
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.addEventListener('click', handleCancel);
+
     const saveBtn = document.createElement('button');
     saveBtn.type = 'submit';
     saveBtn.className = 'hl-pop-btn primary';
     saveBtn.textContent = 'Save';
 
-    actions.append(libraryBtn, saveBtn);
-    foot.append(deleteBtn, actions);
+    editActions.append(cancelBtn, saveBtn);
+    editFoot.append(editLeft, editActions);
+    form.append(body, editFoot);
 
-    form.append(body, foot);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       save();
@@ -356,38 +540,55 @@ export function createHighlightPopoverController({
       }
     });
 
-    pop.append(head, form);
+    pop.append(head, readView, form);
     document.body.appendChild(pop);
     popover = pop;
     return pop;
   }
 
-  function open(highlight, anchorElement, { fallbackRect = null } = {}) {
+  function open(highlight, anchorElement, { fallbackRect = null, mode: requestedMode } = {}) {
     const anchorDom = anchorElement?.getBoundingClientRect ? anchorElement : null;
     const rectFallback = fallbackRect || (!anchorDom && anchorElement ? anchorElement : null);
     if (!highlight || (!anchorDom && !rectFallback)) return;
-    clearTimeout(saveCloseTimer);
-    saveCloseTimer = null;
+    if (draftContext) {
+      draftContext = null;
+      onCancelDraft?.();
+    }
     const pop = ensurePopover();
     activeId = highlight.id;
     activeUpdatedAt = highlight.updatedAt || '';
-    activeStyle = normalizeStyle(highlight.style);
-    if (!pendingStyleSaves.has(highlight.id)) {
-      committedStyleById.set(highlight.id, activeStyle);
-    }
     cachedAnchor = anchorDom;
     cachedFallbackRect = rectFallback;
     triggerElement = anchorDom;
     setBusy(false);
     setStatus('');
     applyPageTheme(pop);
-    syncStyleButtons(activeStyle);
-    pop.querySelector('.hl-pop-quote').textContent = highlight.text || '';
+    renderReadView(highlight);
     pop.querySelector('input[name="tags"]').value = (highlight.tags || []).join(', ');
     pop.querySelector('textarea[name="note"]').value = highlight.note || '';
     pop.style.display = 'block';
-    positionPopover(pop, resolveAnchorRect());
-    pop.querySelector('textarea[name="note"]').focus();
+    const nextMode = requestedMode || (hasHighlightComment(highlight) ? 'read' : 'edit');
+    applyMode(nextMode, { focus: true });
+  }
+
+  function openDraft(draft, anchorElement, { fallbackRect = null } = {}) {
+    const anchorDom = anchorElement?.getBoundingClientRect ? anchorElement : null;
+    const rectFallback = fallbackRect || (!anchorDom && anchorElement ? anchorElement : null);
+    if (!draft || (!anchorDom && !rectFallback)) return;
+    const pop = ensurePopover();
+    activeId = '';
+    activeUpdatedAt = '';
+    draftContext = draft;
+    cachedAnchor = anchorDom;
+    cachedFallbackRect = rectFallback;
+    triggerElement = null;
+    setBusy(false);
+    setStatus('');
+    applyPageTheme(pop);
+    pop.querySelector('input[name="tags"]').value = '';
+    pop.querySelector('textarea[name="note"]').value = '';
+    pop.style.display = 'block';
+    applyMode('edit', { focus: true });
   }
 
   function hideJumpNotice() {
@@ -420,22 +621,21 @@ export function createHighlightPopoverController({
   function destroy() {
     close();
     hideJumpNotice();
-    pendingStyleSaves.clear();
-    styleSeqById.clear();
-    committedStyleById.clear();
     popover?.remove();
     popover = null;
   }
 
   return {
     open,
+    openDraft,
     close,
     scheduleReposition,
     showJumpNotice,
     hideJumpNotice,
     destroy,
     getActiveId: () => activeId,
-    isOpen: () => Boolean(activeId && popover?.style.display === 'block'),
+    isDraftOpen: () => Boolean(draftContext && popover?.style.display === 'block'),
+    isOpen: () => Boolean((activeId || draftContext) && popover?.style.display === 'block'),
     isJumpNoticeOpen: () => Boolean(jumpNotice),
     containsNode: (node) => Boolean(popover && node instanceof Node && popover.contains(node))
   };

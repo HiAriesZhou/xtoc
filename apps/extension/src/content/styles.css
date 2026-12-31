@@ -1,13 +1,15 @@
-/* Shared X Default / Lights out tokens for in-page highlight overlays. */
+/* Shared X Default / Lights out tokens for in-page highlight and comment overlays. */
 #xtoc-highlight-toolbar,
 #xtoc-highlight-popover,
-#xtoc-jump-notice {
+#xtoc-jump-notice,
+.xtoc-comment-badge {
   --hl-bg: #ffffff;
   --hl-surface: #f7f9f9;
   --hl-border: rgb(239, 243, 244);
   --hl-input-border: rgb(207, 217, 222);
   --hl-text: rgb(15, 20, 25);
   --hl-muted: rgb(83, 100, 113);
+  --hl-placeholder: rgba(83, 100, 113, 0.72);
   --hl-hover: rgba(15, 20, 25, 0.05);
   --hl-accent: var(--xtoc-accent, rgb(29, 155, 240));
   --hl-font: var(
@@ -37,8 +39,11 @@
   --hl-active-btn-hover: rgba(255, 255, 255, 0.24);
   --hl-slash-cutout: rgb(53, 57, 61);
   --hl-on-status: #ffffff;
-  --hl-style-active-bg: #ffffff;
-  --hl-style-active-shadow: 0 1px 2px rgba(15, 20, 25, 0.08);
+  --hl-badge-bg: rgba(15, 20, 25, 0.045);
+  --hl-badge-border: rgba(15, 20, 25, 0.12);
+  --hl-badge-color: rgb(83, 100, 113);
+  --hl-badge-hover-bg: rgba(29, 155, 240, 0.11);
+  --hl-badge-hover-border: rgba(29, 155, 240, 0.34);
   --hl-notice-bg: rgb(15, 20, 25);
   --hl-notice-text: #ffffff;
   --hl-notice-border: rgb(207, 217, 222);
@@ -48,13 +53,15 @@
 
 #xtoc-highlight-toolbar[data-theme="dark"],
 #xtoc-highlight-popover[data-theme="dark"],
-#xtoc-jump-notice[data-theme="dark"] {
+#xtoc-jump-notice[data-theme="dark"],
+.xtoc-comment-badge[data-theme="dark"] {
   --hl-bg: #000000;
   --hl-surface: rgb(22, 24, 28);
   --hl-border: rgb(47, 51, 54);
   --hl-input-border: rgb(62, 65, 68);
   --hl-text: rgb(231, 233, 234);
   --hl-muted: rgb(113, 118, 123);
+  --hl-placeholder: rgba(113, 118, 123, 0.85);
   --hl-hover: rgba(231, 233, 234, 0.08);
   --hl-danger: rgb(244, 33, 46);
   --hl-danger-bg: rgba(244, 33, 46, 0.14);
@@ -71,12 +78,15 @@
   --hl-active-btn-bg: rgba(15, 20, 25, 0.11);
   --hl-active-btn-hover: rgba(15, 20, 25, 0.17);
   --hl-slash-cutout: rgb(208, 210, 211);
-  --hl-style-active-bg: rgb(47, 51, 54);
-  --hl-style-active-shadow: none;
+  --hl-badge-bg: rgba(231, 233, 234, 0.07);
+  --hl-badge-border: rgba(231, 233, 234, 0.16);
+  --hl-badge-color: rgb(139, 152, 165);
+  --hl-badge-hover-bg: rgba(29, 155, 240, 0.18);
+  --hl-badge-hover-border: rgba(29, 155, 240, 0.44);
   --hl-notice-bg: rgb(22, 24, 28);
   --hl-notice-text: rgb(231, 233, 234);
   --hl-notice-border: rgb(47, 51, 54);
-  --hl-shadow: rgba(255, 255, 255, 0.2) 0 0 15px, rgba(255, 255, 255, 0.15) 0 0 3px 1px;
+  --hl-shadow: rgba(255, 255, 255, 0.18) 0 0 15px, rgba(255, 255, 255, 0.12) 0 0 3px 1px;
 }
 
 #xtoc-highlight-toolbar {
@@ -217,6 +227,9 @@ mark.xtoc-highlight {
   --hl-underline-hover: rgba(29, 155, 240, 0.12);
   --hl-underline-target-bg: rgba(29, 155, 240, 0.22);
   --hl-underline-target-ring: rgba(29, 155, 240, 0.5);
+  --hl-comment-line: rgba(83, 100, 113, 0.55);
+  --hl-comment-hover: rgba(15, 20, 25, 0.055);
+  --hl-draft-bg: rgba(29, 155, 240, 0.08);
   --hl-accent: var(--xtoc-accent, rgb(29, 155, 240));
   padding: 0;
   border-radius: 0.12em;
@@ -236,6 +249,9 @@ mark.xtoc-highlight[data-theme="dark"] {
   --hl-underline-hover: rgba(29, 155, 240, 0.2);
   --hl-underline-target-bg: rgba(29, 155, 240, 0.3);
   --hl-underline-target-ring: rgba(29, 155, 240, 0.65);
+  --hl-comment-line: rgba(139, 152, 165, 0.6);
+  --hl-comment-hover: rgba(231, 233, 234, 0.09);
+  --hl-draft-bg: rgba(29, 155, 240, 0.14);
 }
 
 mark.xtoc-highlight:hover {
@@ -256,6 +272,30 @@ mark.xtoc-highlight[data-style="underline"]:hover {
   background: var(--hl-underline-hover);
 }
 
+mark.xtoc-highlight[data-style="comment"] {
+  background: transparent;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--hl-comment-line);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: auto;
+}
+
+mark.xtoc-highlight[data-style="comment"]:hover {
+  background: var(--hl-comment-hover);
+}
+
+mark.xtoc-highlight[data-xtoc-draft="true"] {
+  background: var(--hl-draft-bg);
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-color: var(--hl-accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: default;
+}
+
 mark.xtoc-highlight:focus-visible {
   outline: 2px solid var(--hl-accent);
   outline-offset: 2px;
@@ -266,9 +306,47 @@ mark.xtoc-highlight.xtoc-highlight-target {
   box-shadow: 0 0 0 2px var(--hl-mark-target-ring);
 }
 
-mark.xtoc-highlight[data-style="underline"].xtoc-highlight-target {
+mark.xtoc-highlight[data-style="underline"].xtoc-highlight-target,
+mark.xtoc-highlight[data-style="comment"].xtoc-highlight-target {
   background: var(--hl-underline-target-bg);
   box-shadow: 0 0 0 2px var(--hl-underline-target-ring);
+}
+
+.xtoc-comment-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  transform: translateY(-0.08em);
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  margin: 0 1px 0 4px;
+  padding: 0;
+  border: 1px solid var(--hl-badge-border);
+  border-radius: 9999px;
+  background: var(--hl-badge-bg);
+  color: var(--hl-badge-color);
+  font-size: 0;
+  line-height: 0;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.xtoc-comment-badge svg {
+  display: block;
+}
+
+.xtoc-comment-badge:hover {
+  border-color: var(--hl-badge-hover-border);
+  background: var(--hl-badge-hover-bg);
+  color: var(--hl-accent);
+}
+
+.xtoc-comment-badge:focus-visible {
+  outline: 2px solid var(--hl-accent);
+  outline-offset: 1px;
 }
 
 #xtoc-highlight-popover {
@@ -276,7 +354,7 @@ mark.xtoc-highlight[data-style="underline"].xtoc-highlight-target {
   z-index: 1000001;
   display: none;
   box-sizing: border-box;
-  width: 320px;
+  width: 304px;
   max-width: calc(100vw - 16px);
   border: 1px solid var(--hl-border);
   border-radius: 16px;
@@ -285,7 +363,8 @@ mark.xtoc-highlight[data-style="underline"].xtoc-highlight-target {
   box-shadow: var(--hl-shadow);
   font-family: var(--hl-font);
   font-size: 13px;
-  line-height: 1.4;
+  line-height: 1.45;
+  outline: none;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -293,6 +372,10 @@ mark.xtoc-highlight[data-style="underline"].xtoc-highlight-target {
 #xtoc-highlight-popover *::before,
 #xtoc-highlight-popover *::after {
   box-sizing: border-box;
+}
+
+#xtoc-highlight-popover [hidden] {
+  display: none !important;
 }
 
 #xtoc-highlight-popover .hl-pop-form {
@@ -306,49 +389,12 @@ mark.xtoc-highlight[data-style="underline"].xtoc-highlight-target {
   padding: 10px 10px 6px 14px;
 }
 
-#xtoc-highlight-popover .hl-pop-styles {
-  display: inline-flex;
+#xtoc-highlight-popover .hl-pop-title {
   flex: none;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--hl-border);
-  border-radius: 999px;
-  background: var(--hl-surface);
-}
-
-#xtoc-highlight-popover .hl-pop-style-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 22px;
-  margin: 0;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
   color: var(--hl-muted);
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   line-height: 1;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-#xtoc-highlight-popover .hl-pop-style-btn:hover:not(:disabled) {
-  color: var(--hl-text);
-}
-
-#xtoc-highlight-popover .hl-pop-style-btn[data-active="true"] {
-  background: var(--hl-style-active-bg);
-  color: var(--hl-text);
-  box-shadow: var(--hl-style-active-shadow);
-}
-
-#xtoc-highlight-popover .hl-pop-style-btn:focus-visible {
-  outline: 2px solid var(--hl-accent);
-  outline-offset: 1px;
 }
 
 #xtoc-highlight-popover .hl-pop-status {
@@ -358,7 +404,7 @@ mark.xtoc-highlight[data-style="underline"].xtoc-highlight-target {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--hl-muted);
-  font-size: 12px;
+  font-size: 11.5px;
   text-align: right;
 }
 
@@ -366,68 +412,105 @@ mark.xtoc-highlight[data-style="underline"].xtoc-highlight-target {
   color: var(--hl-danger);
 }
 
-#xtoc-highlight-popover .hl-pop-close {
-  display: grid;
+#xtoc-highlight-popover .hl-pop-icon-btn {
+  display: inline-flex;
   flex: none;
-  width: 26px;
-  height: 26px;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--hl-muted);
   cursor: pointer;
 }
 
-#xtoc-highlight-popover .hl-pop-close:hover {
+#xtoc-highlight-popover .hl-pop-icon-btn svg {
+  display: block;
+}
+
+#xtoc-highlight-popover .hl-pop-icon-btn:hover:not(:disabled) {
   background: var(--hl-hover);
   color: var(--hl-text);
+}
+
+#xtoc-highlight-popover .hl-pop-icon-btn.danger:hover:not(:disabled) {
+  background: var(--hl-danger-bg);
+  color: var(--hl-danger);
+}
+
+#xtoc-highlight-popover .hl-pop-icon-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+#xtoc-highlight-popover .hl-pop-read-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 14px 12px;
+}
+
+#xtoc-highlight-popover .hl-pop-comment-text {
+  margin: 0;
+  color: var(--hl-text);
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+#xtoc-highlight-popover .hl-pop-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+#xtoc-highlight-popover .hl-pop-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: var(--hl-surface);
+  color: var(--hl-muted);
+  font-size: 11.5px;
+  line-height: 1.35;
 }
 
 #xtoc-highlight-popover .hl-pop-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 4px 14px 12px;
-}
-
-#xtoc-highlight-popover .hl-pop-quote {
-  margin: 0;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--hl-surface);
-  color: var(--hl-text);
-  font-size: 13px;
-  line-height: 1.4;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-#xtoc-highlight-popover .hl-pop-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-#xtoc-highlight-popover .hl-pop-field > span {
-  color: var(--hl-muted);
-  font-size: 11px;
-  font-weight: 600;
+  gap: 8px;
+  padding: 2px 14px 10px;
 }
 
 #xtoc-highlight-popover .hl-pop-input {
   width: 100%;
   border: 1px solid var(--hl-input-border);
   border-radius: 10px;
-  padding: 7px 10px;
+  padding: 8px 10px;
   background: var(--hl-bg);
   color: var(--hl-text);
   font: inherit;
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: 13.5px;
+  line-height: 1.45;
   resize: none;
+}
+
+#xtoc-highlight-popover .hl-pop-input::placeholder {
+  color: var(--hl-placeholder);
+}
+
+#xtoc-highlight-popover .hl-pop-textarea {
+  min-height: 76px;
+}
+
+#xtoc-highlight-popover .hl-pop-tags-input {
+  padding: 6px 10px;
+  font-size: 12.5px;
 }
 
 #xtoc-highlight-popover .hl-pop-input:focus {
@@ -436,13 +519,37 @@ mark.xtoc-highlight[data-style="underline"].xtoc-highlight-target {
   border-color: transparent;
 }
 
+#xtoc-highlight-popover .hl-pop-tags-toggle {
+  align-self: flex-start;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--hl-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+#xtoc-highlight-popover .hl-pop-tags-toggle:hover:not(:disabled) {
+  color: var(--hl-text);
+}
+
 #xtoc-highlight-popover .hl-pop-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 14px 12px;
+  padding: 8px 12px 10px;
   border-top: 1px solid var(--hl-border);
+}
+
+#xtoc-highlight-popover .hl-pop-foot-left {
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
 #xtoc-highlight-popover .hl-pop-actions {
@@ -455,33 +562,40 @@ mark.xtoc-highlight[data-style="underline"].xtoc-highlight-target {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 30px;
+  height: 28px;
   padding: 0 12px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--hl-text);
   font: inherit;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
 }
 
+#xtoc-highlight-popover .hl-pop-btn.ghost {
+  color: var(--hl-muted);
+  font-weight: 500;
+}
+
 #xtoc-highlight-popover .hl-pop-btn:hover:not(:disabled) {
   background: var(--hl-hover);
+  color: var(--hl-text);
 }
 
 #xtoc-highlight-popover .hl-pop-btn:focus-visible,
-#xtoc-highlight-popover .hl-pop-close:focus-visible,
+#xtoc-highlight-popover .hl-pop-icon-btn:focus-visible,
+#xtoc-highlight-popover .hl-pop-tags-toggle:focus-visible,
 #xtoc-jump-notice button:focus-visible {
   outline: 2px solid var(--hl-accent);
   outline-offset: 1px;
 }
 
 #xtoc-highlight-popover .hl-pop-btn:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: default;
 }
 
@@ -493,15 +607,7 @@ mark.xtoc-highlight[data-style="underline"].xtoc-highlight-target {
 #xtoc-highlight-popover .hl-pop-btn.primary:hover:not(:disabled) {
   opacity: 0.88;
   background: var(--hl-text);
-}
-
-#xtoc-highlight-popover .hl-pop-btn.danger {
-  min-width: 72px;
-  color: var(--hl-danger);
-}
-
-#xtoc-highlight-popover .hl-pop-btn.danger:hover:not(:disabled) {
-  background: var(--hl-danger-bg);
+  color: var(--hl-bg);
 }
 
 #xtoc-jump-notice {
@@ -525,7 +631,7 @@ mark.xtoc-highlight[data-style="underline"].xtoc-highlight-target {
 
 #xtoc-jump-notice button {
   border: 0;
-  border-radius: 999px;
+  border-radius: 9999px;
   padding: 2px 8px;
   background: var(--hl-notice-btn-bg);
   color: inherit;
@@ -537,7 +643,7 @@ mark.xtoc-highlight[data-style="underline"].xtoc-highlight-target {
 
 @media (prefers-reduced-motion: reduce) {
   mark.xtoc-highlight,
-  #xtoc-highlight-toolbar .hl-cap-btn {
+  .xtoc-comment-badge {
     transition: none;
   }
 }

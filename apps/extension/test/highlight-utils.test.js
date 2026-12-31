@@ -8,9 +8,12 @@ import {
   computeSelectionButtonPosition,
   findHighlightPosition,
   findMatchingHighlight,
+  hasHighlightComment,
   hashString,
   isSameAuthorCanonicalUrl,
   planHighlightWraps,
+  resolveCommentDeletion,
+  resolveHighlightToggle,
   routeKeyFromUrl,
   trimSelectionOffsets
 } from '../src/content/highlight-utils.js';
@@ -173,10 +176,31 @@ test('hashString and buildHighlightSignature stay compact and react to theme, so
       { id: 'h2', startOffset: 10, endOffset: 20, text: 'second' }
     ]
   });
+  const sigCommented = buildHighlightSignature({
+    articleId: 'article_1',
+    theme: 'light',
+    source: longSource,
+    highlights: [
+      { id: 'h1', startOffset: 0, endOffset: 5, text: 'first', style: 'comment', note: 'My take' },
+      { id: 'h2', startOffset: 10, endOffset: 20, text: 'second' }
+    ]
+  });
+  const sigWithNote = buildHighlightSignature({
+    articleId: 'article_1',
+    theme: 'light',
+    source: longSource,
+    highlights: [
+      { id: 'h1', startOffset: 0, endOffset: 5, text: 'first', note: 'My take' },
+      { id: 'h2', startOffset: 10, endOffset: 20, text: 'second' }
+    ]
+  });
   assert.equal(sigA, sigB);
   assert.notEqual(sigA, sigDark);
   assert.notEqual(sigA, sigEdited);
   assert.notEqual(sigA, sigUnderlined);
+  assert.notEqual(sigA, sigCommented);
+  assert.notEqual(sigA, sigWithNote);
+  assert.notEqual(sigCommented, sigWithNote);
   assert.ok(sigA.length < 200);
   assert.notEqual(hashString('abc'), hashString('abd'));
 });
@@ -319,3 +343,60 @@ test('findMatchingHighlight matches contained marks, exact or sub-range offsets,
     null
   );
 });
+
+test('hasHighlightComment detects non-empty note text or tags', () => {
+  assert.equal(hasHighlightComment(null), false);
+  assert.equal(hasHighlightComment({ note: '', tags: [] }), false);
+  assert.equal(hasHighlightComment({ note: '   \n\t  ', tags: [] }), false);
+  assert.equal(hasHighlightComment({ note: 'Good point', tags: [] }), true);
+  assert.equal(hasHighlightComment({ note: '', tags: ['reading'] }), true);
+  assert.equal(hasHighlightComment({ hasComment: true }), true);
+});
+
+test('resolveHighlightToggle preserves comments by downgrading to comment style and deletes bare marks', () => {
+  // Unmarked text creates the requested style.
+  assert.deepEqual(resolveHighlightToggle(null, 'highlight'), { op: 'create', style: 'highlight' });
+  assert.deepEqual(resolveHighlightToggle(null, 'underline'), { op: 'create', style: 'underline' });
+
+  // Clicking the active style on an uncommented mark deletes it.
+  assert.deepEqual(
+    resolveHighlightToggle({ style: 'highlight', note: '', tags: [] }, 'highlight'),
+    { op: 'delete' }
+  );
+  assert.deepEqual(
+    resolveHighlightToggle({ style: 'underline', note: '   ', tags: [] }, 'underline'),
+    { op: 'delete' }
+  );
+
+  // Clicking the active style on an annotated mark downgrades it to comment-only.
+  assert.deepEqual(
+    resolveHighlightToggle({ style: 'highlight', note: 'Keep this', tags: [] }, 'highlight'),
+    { op: 'style', style: 'comment' }
+  );
+  assert.deepEqual(
+    resolveHighlightToggle({ style: 'underline', note: '', tags: ['ai'] }, 'underline'),
+    { op: 'style', style: 'comment' }
+  );
+
+  // Switching styles or upgrading a comment-only mark applies the requested style.
+  assert.deepEqual(
+    resolveHighlightToggle({ style: 'highlight', note: 'Keep', tags: [] }, 'underline'),
+    { op: 'style', style: 'underline' }
+  );
+  assert.deepEqual(
+    resolveHighlightToggle({ style: 'comment', note: 'Keep', tags: [] }, 'highlight'),
+    { op: 'style', style: 'highlight' }
+  );
+  assert.deepEqual(
+    resolveHighlightToggle({ style: 'comment', note: 'Keep', tags: [] }, 'underline'),
+    { op: 'style', style: 'underline' }
+  );
+});
+
+test('resolveCommentDeletion deletes comment-only records and clears comments on highlights/underlines', () => {
+  assert.deepEqual(resolveCommentDeletion({ style: 'comment', note: 'Mine' }), { op: 'delete' });
+  assert.deepEqual(resolveCommentDeletion({ style: 'highlight', note: 'Mine' }), { op: 'clear' });
+  assert.deepEqual(resolveCommentDeletion({ style: 'underline', note: 'Mine' }), { op: 'clear' });
+  assert.deepEqual(resolveCommentDeletion({ note: 'Legacy highlight' }), { op: 'clear' });
+});
+

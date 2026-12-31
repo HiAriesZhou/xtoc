@@ -90,7 +90,9 @@ function cleanOffset(value) {
   return Number.isInteger(value) && value >= 0 && value <= 10000000 ? value : null;
 }
 
-export const normalizeHighlightStyle = (value) => (value === 'underline' ? 'underline' : 'highlight');
+export const HIGHLIGHT_STYLES = ['highlight', 'underline', 'comment'];
+export const normalizeHighlightStyle = (value) =>
+  HIGHLIGHT_STYLES.includes(value) ? value : 'highlight';
 
 export function cleanHighlight(highlight) {
   if (!validId(highlight?.id) || !validId(highlight?.articleId))
