@@ -26,11 +26,13 @@ export function isBookmarkedTweet(node) {
     if (button.querySelector?.(BOOKMARK_ICON_SELECTOR)) return true;
     if (BOOKMARK_ARIA_RE.test(button.getAttribute?.('aria-label') || '')) return true;
   }
-  const group = node.querySelector?.('[role="group"]');
-  const toggles = group?.querySelectorAll
-    ? Array.from(group.querySelectorAll('button[aria-pressed]'))
-    : [];
-  if (toggles.length === 3) {
+  const groupNodes = node.querySelectorAll ? Array.from(node.querySelectorAll('[role="group"]')) : [];
+  const groups = groupNodes.length ? groupNodes : [node.querySelector?.('[role="group"]')].filter(Boolean);
+  for (const group of groups) {
+    const toggles = group?.querySelectorAll
+      ? Array.from(group.querySelectorAll('button[aria-pressed]'))
+      : [];
+    if (toggles.length !== 3) continue;
     const bookmarkToggle = toggles[2];
     if (
       bookmarkToggle.getAttribute?.('aria-pressed') === 'true' &&

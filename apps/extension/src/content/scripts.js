@@ -1,6 +1,6 @@
 // Content script entry on x.com / twitter.com: wires the TOC panel, the
 // selection highlight flow and the bookmark import, and handles popup messages.
-import { areTocEntriesEqual, clampScrollTarget } from './navigation-utils.js';
+import { areTocEntriesEqual, clampScrollTarget, routeKey } from './navigation-utils.js';
 import { countHighlightsBySection } from './reading-map-utils.js';
 import {
   isExtensionContextAvailable,
@@ -95,17 +95,38 @@ function maybeRestorePanel() {
   tocPanel.show(tocData, computeHighlightCounts());
 }
 
+function schedulePageRefresh(delayMs = 1000) {
+  clearTimeout(tocExtractTimeout);
+  tocExtractTimeout = setTimeout(() => {
+    if (!active) return;
+    const previous = tocData;
+    const nextToc = refreshTOC();
+    const tocChanged = !areTocEntriesEqual(previous, nextToc);
+    maybeRestorePanel();
+    if (tocPanel?.isVisible && tocChanged) {
+      tocPanel.show(nextToc, computeHighlightCounts());
+    }
+    syncInlineToc();
+    refreshHighlights();
+    bookmarkImport?.syncTheme();
+  }, delayMs);
+}
+
 function checkRouteChange() {
   const href = window.location.href;
   if (href === lastHref) return false;
-  const previousBase = lastHref.split('#')[0];
+  const previousRoute = routeKey(lastHref);
   lastHref = href;
-  if (href.split('#')[0] !== previousBase) {
+  if (routeKey(href) !== previousRoute) {
     pendingPanelRestore = false;
     tocData = [];
     headerElements = [];
     remountScheduler.cancel();
     inlineToc?.unmount();
+    if (tocPanel?.isVisible) {
+      tocPanel.show([], []);
+    }
+    schedulePageRefresh();
   }
   handleHighlightRouteChange();
   bookmarkImport?.refresh();
@@ -267,20 +288,7 @@ async function init() {
     checkRouteChange();
     if (inlineToc?.isDetached) scheduleInlineRemount();
     if (mutations.every(isExtensionMutation)) return;
-    clearTimeout(tocExtractTimeout);
-    tocExtractTimeout = setTimeout(() => {
-      if (!active) return;
-      const previous = tocData;
-      const nextToc = refreshTOC();
-      const tocChanged = !areTocEntriesEqual(previous, nextToc);
-      maybeRestorePanel();
-      if (tocPanel?.isVisible && tocChanged) {
-        tocPanel.show(nextToc, computeHighlightCounts());
-      }
-      syncInlineToc();
-      refreshHighlights();
-      bookmarkImport?.syncTheme();
-    }, 1000);
+    schedulePageRefresh();
   });
 
   pageObserver = observer;

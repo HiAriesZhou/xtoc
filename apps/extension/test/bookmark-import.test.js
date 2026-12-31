@@ -183,6 +183,28 @@ test('isBookmarkedTweet detects bookmarked posts across any UI language via book
     ])),
     false
   );
+
+  // Media group before the engagement bar: must check all [role="group"] containers
+  const mediaGroup = { querySelectorAll: () => [] };
+  const engagementButtons = [
+    makeButton('إعادة نشر', 'false'),
+    makeButton('إعجاب', 'false'),
+    makeButton('محفوظة', 'true')
+  ];
+  const engagementGroup = {
+    querySelectorAll: (selector) =>
+      selector.includes('button[aria-pressed]') ? engagementButtons : []
+  };
+  const tweetWithMediaGroup = {
+    querySelector: (selector) => (selector === '[role="group"]' ? mediaGroup : null),
+    querySelectorAll: (selector) =>
+      selector === '[role="group"]'
+        ? [mediaGroup, engagementGroup]
+        : selector.includes('aria-pressed="true"')
+          ? [engagementButtons[2]]
+          : []
+  };
+  assert.equal(isBookmarkedTweet(tweetWithMediaGroup), true);
 });
 
 test('postStatusUrl extracts legacy time permalinks and modern status links outside the body', () => {

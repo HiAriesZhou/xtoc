@@ -295,6 +295,31 @@ test('findProfileLink skips modern top-level X nav routes like /chat, /articles,
   assert.equal(findProfileLink(doc)?.getAttribute('href'), '/alice_dev');
 });
 
+test('extractAuthor preserves official X account handles that also appear in nav reserved paths', () => {
+  const link = (href, textContent = '') => ({
+    href: href.startsWith('http') ? href : `https://x.com${href}`,
+    textContent,
+    getAttribute: (name) => (name === 'href' ? href : null)
+  });
+  const supportPost = {
+    querySelector: () => null,
+    querySelectorAll: (s) =>
+      s.includes('a[href]')
+        ? [link('/Support', 'Support'), link('/Support', '@Support'), link('/other', '@other')]
+        : []
+  };
+  assert.deepEqual(
+    extractAuthor(supportPost, 'https://x.com/Support/status/1234567890'),
+    { authorName: 'Support', authorHandle: '@Support' }
+  );
+
+  // /i/web/status/... is still excluded as a non-author prefix
+  assert.deepEqual(
+    extractAuthor({ querySelector: () => null, querySelectorAll: () => [] }, 'https://x.com/i/status/1234567890'),
+    { authorName: null, authorHandle: null }
+  );
+});
+
 test('measureSidebarList recognizes a sticky child that directly matches [role="search"]', (t) => {
   const prevGetComputedStyle = globalThis.getComputedStyle;
   t.after(() => {

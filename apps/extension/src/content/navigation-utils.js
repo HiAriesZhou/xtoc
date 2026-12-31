@@ -39,3 +39,14 @@ export function classifyXPage(url, hasLongformMarkers) {
   if (!/^\/(?:[^/]+|i\/web)\/status(?:es)?\/\d+/.test(pathname)) return 'other';
   return hasLongformMarkers ? 'article' : 'post';
 }
+
+// Strips query strings and hashes so parameter cleanup (such as ?s=20 removal)
+// is not mistaken for navigating away from the current page.
+export function routeKey(url) {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return String(url || '').split(/[?#]/)[0];
+  }
+}

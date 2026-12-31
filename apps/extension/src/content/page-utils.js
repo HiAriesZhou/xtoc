@@ -14,6 +14,11 @@ const X_RESERVED_PATHS = new Set([
   'account', 'accounts', 'hashtag'
 ]);
 
+// Non-user prefixes that can appear before /status(es)/<id> or /article/<id>.
+// Kept minimal so real official accounts such as @Support, @Creators, @Business,
+// or @verified are never rejected when extracting a post's author.
+const NON_AUTHOR_URL_PATHS = new Set(['i', 'intent', 'share', 'web']);
+
 const PROFILE_ARIA_LABELS = new Set([
   'profile', '个人资料', '個人資料', 'プロフィール', 'perfil', 'profil',
   '프로필', 'профиль', 'profilo', 'الملف الشخصي', 'प्रोफ़ाइल', 'โปรไฟล์', 'hồ sơ'
@@ -163,7 +168,8 @@ export function extractAuthor(node, fallbackUrl = '') {
     /^https?:\/\/(?:x|twitter)\.com\/([^/]+)\/(?:status(?:es)?|article)(?:\/|$)/
   );
   const fallbackHandle =
-    urlMatch && !X_RESERVED_PATHS.has(urlMatch[1].toLowerCase()) ? `@${urlMatch[1]}` : null;
+    urlMatch && !NON_AUTHOR_URL_PATHS.has(urlMatch[1].toLowerCase()) ? `@${urlMatch[1]}` : null;
+  const lowerFallback = fallbackHandle?.toLowerCase() || null;
 
   if (!userName && node?.querySelectorAll) {
     const body = matchOrQuery(node, LONGFORM_BODY) || matchOrQuery(node, POST_TEXT);
@@ -172,15 +178,18 @@ export function extractAuthor(node, fallbackUrl = '') {
       if (body?.contains?.(link)) continue;
       const href = link.getAttribute?.('href') || link.href || '';
       const match = href.match(/^(?:https?:\/\/(?:x|twitter)\.com)?\/(\w{1,15})\/?$/);
-      if (!match || X_RESERVED_PATHS.has(match[1].toLowerCase())) continue;
+      if (!match) continue;
+      const handle = `@${match[1]}`;
+      if (handle.toLowerCase() !== lowerFallback && X_RESERVED_PATHS.has(match[1].toLowerCase())) {
+        continue;
+      }
       profileLinks.push({
-        handle: `@${match[1]}`,
+        handle,
         text: normalizeWhitespace(link.textContent || '')
       });
     }
     if (!authorHandle) {
       if (fallbackHandle) {
-        const lowerFallback = fallbackHandle.toLowerCase();
         const matching = profileLinks.find((item) => item.handle.toLowerCase() === lowerFallback);
         authorHandle = matching?.handle || fallbackHandle;
       } else {
