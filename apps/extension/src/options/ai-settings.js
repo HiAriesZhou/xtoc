@@ -66,7 +66,7 @@ export function createAISettings(ctx, container) {
           listed || ui.models === null
             ? '<div id="modelPicker"></div>'
             : `<div class="inline-input"><input class="input" name="model" placeholder="Model ID" value="${esc(ctx.ai.model)}"><button class="btn btn-secondary" type="button" data-action="save-model">Save</button></div>
-             <span class="hint">This provider did not list its models. Enter one from its documentation.</span>`
+             <span class="hint">Provider did not list models. Enter a model ID.</span>`
         }
       </div>
       <div class="inline-actions start">
@@ -80,10 +80,10 @@ export function createAISettings(ctx, container) {
     const connected = connectedHere();
     container.innerHTML = `
       <div class="card-head">
-        <h2>AI suggestions</h2>
+        <h2>AI</h2>
         <span class="badge ${ctx.ai.configured ? 'badge-on' : ''}">${ctx.ai.configured ? 'On' : 'Off'}</span>
       </div>
-      <p class="subtle">Optional. Suggests tags and a short summary for a bookmark.</p>
+      <p class="subtle">Optional. Bookmark tags, summaries, and analytics reading.</p>
       <form class="form" id="aiForm">
         <div class="field"><span>Provider</span><div id="providerPicker"></div></div>
         ${connected ? modelFields() : keyFields()}

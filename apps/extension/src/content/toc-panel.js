@@ -76,11 +76,11 @@ export class TOCPanel {
           </span>
           <span class="panel-title">Contents</span>
           <span class="panel-actions">
-            <button class="highlights-btn" type="button" title="Open highlights" aria-label="Open highlights">
+            <button class="highlights-btn" type="button" title="Open Library" aria-label="Open Library">
               <svg class="panel-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
               </svg>
-              <span>Highlights</span>
+              <span>Library</span>
             </button>
             <button class="collapse-btn" type="button" title="Collapse panel" aria-label="Collapse table of contents" aria-expanded="true">
               <svg class="panel-action-icon collapse-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -207,13 +207,13 @@ export class TOCPanel {
     const title = this.root?.querySelector('.panel-title');
     const highlightsButton = this.root?.querySelector('.highlights-btn');
     if (title) {
-      title.textContent = 'Reload page to reconnect XTOC';
+      title.textContent = 'Reload to reconnect XTOC.';
       title.classList.add('context-invalid');
     }
     if (highlightsButton) {
       highlightsButton.disabled = true;
-      highlightsButton.setAttribute('title', 'Reload this page to reconnect XTOC');
-      highlightsButton.setAttribute('aria-label', 'Reload this page to reconnect XTOC');
+      highlightsButton.setAttribute('title', 'Reload this page to reconnect XTOC.');
+      highlightsButton.setAttribute('aria-label', 'Reload this page to reconnect XTOC.');
     }
   }
 

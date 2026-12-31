@@ -61,13 +61,15 @@ export function homeSummary(data = snapshot) {
   const bookmarks = d.bookmarks;
   const highlights = d.highlights ?? d.clips;
   const counts = `<div class="count-links"><a class="count-link" href="../library/index.html#bookmarks" data-page="library" data-route="bookmarks">${bookmarks} ${bookmarks === 1 ? 'bookmark' : 'bookmarks'}</a><span aria-hidden="true">·</span><a class="count-link" href="../library/index.html#highlights" data-page="library" data-route="highlights">${highlights} ${highlights === 1 ? 'highlight' : 'highlights'}</a></div>`;
-  const librarySection = `<section class="home-section">${entryLink('library', 'Library')}${counts}${d.recent.length ? d.recent.map(renderRecentItem).join('') : '<p class="muted-line">Save an X post or highlight a passage to start your library.</p>'}</section>`;
+  const librarySection = `<section class="home-section">${entryLink('library', 'Library')}${counts}${d.recent.length ? d.recent.map(renderRecentItem).join('') : '<p class="muted-line">No saved items yet.</p>'}</section>`;
   const hasAnalyticsActivity = d.accounts.length > 0 || d.sync.running || d.sync.paused || d.sync.queued || d.sync.error;
   if (!hasAnalyticsActivity) {
     return `${librarySection}${optionalAnalyticsFooter()}`;
   }
-  const metrics = stats ? `<p class="summary-period">Last 7 complete days · UTC · ${stats.coverage}/7 days captured${stats.coverage < 7 ? ' · totals for captured days' : ''}</p><div class="summary-kpis">${stats.kpis.map(k => `<div><span>${esc(k.label)}</span><strong>${k.format === 'percent' && k.value !== null ? (k.value * 100).toFixed(2) + '%' : num(k.value)}</strong></div>`).join('')}</div>` : '<p class="muted-line">Connect your own X Premium analytics to see account performance.</p>';
-  return `${librarySection}<section class="home-section">${entryLink('analytics', 'Analytics')}${d.accounts.length === 1 && account ? `<p class="section-meta">@${esc(account.handle || account.id)}</p>` : ''}${d.accounts.length > 1 ? `<select class="input" aria-label="Analytics account" id="summary-account">${d.accounts.map(a => `<option value="${esc(a.id)}" ${a.id === d.accountId ? 'selected' : ''}>@${esc(a.handle || a.id)}</option>`).join('')}</select>` : ''}${metrics}<p class="summary-period">${d.sync.running ? 'Syncing in an inactive tab' : d.sync.paused ? 'Sync paused' : d.sync.queued ? 'History queued: ' + d.sync.queued + ' windows' : d.sync.mode === 'background' ? 'Updates every 6 hours' : 'Manual / on-visit updates'}${d.sync.capturedAt ? ' · Last capture ' + new Date(d.sync.capturedAt).toLocaleString() : ''}</p>${d.sync.error ? `<p class="summary-error">${esc(d.sync.error)}</p>` : ''}</section>`;
+  const metrics = stats ? `<p class="summary-period">Last 7d · UTC · ${stats.coverage}/7d${stats.coverage < 7 ? ' captured' : ''}</p><div class="summary-kpis">${stats.kpis.map(k => `<div><span>${esc(k.label)}</span><strong>${k.format === 'percent' && k.value !== null ? (k.value * 100).toFixed(2) + '%' : num(k.value)}</strong></div>`).join('')}</div>` : '<p class="muted-line">Sync X Premium analytics to view stats.</p>';
+  const syncText = d.sync.running ? 'Syncing' : d.sync.paused ? 'Paused' : d.sync.queued ? `Queued (${d.sync.queued})` : d.sync.mode === 'background' ? 'Every 6h' : 'Manual / on visit';
+  const captured = d.sync.capturedAt ? ' · ' + new Date(d.sync.capturedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  return `${librarySection}<section class="home-section">${entryLink('analytics', 'Analytics')}${d.accounts.length === 1 && account ? `<p class="section-meta">@${esc(account.handle || account.id)}</p>` : ''}${d.accounts.length > 1 ? `<select class="input" aria-label="Analytics account" id="summary-account">${d.accounts.map(a => `<option value="${esc(a.id)}" ${a.id === d.accountId ? 'selected' : ''}>@${esc(a.handle || a.id)}</option>`).join('')}</select>` : ''}${metrics}<p class="summary-period">${syncText}${captured}</p>${d.sync.error ? `<p class="summary-error">${esc(d.sync.error)}</p>` : ''}</section>`;
 }
 
 // Bookmarks pages: import controls instead of the "no article" notice.
@@ -129,7 +131,7 @@ function updateSync(root, status) {
 
 function bodyFor(page) {
   if (page.bookmarkImport?.available) return `<div id="syncRoot">${SYNC_SKELETON}</div>`;
-  if (page.kind === 'article' || page.kind === 'post') return `<section class="current-page"><p class="section-label">Current ${page.kind}</p><p class="current-title" title="${esc(page.title)}">${esc(page.title || 'X ' + page.kind)}</p><button class="btn btn-secondary btn-sm" id="saveBtn" data-state="idle">Save to Bookmarks</button></section>`;
+  if (page.kind === 'article' || page.kind === 'post') return `<section class="current-page"><p class="current-title" title="${esc(page.title)}">${esc(page.title || 'X ' + page.kind)}</p><button class="btn btn-secondary btn-sm" id="saveBtn" data-state="idle">Save to Bookmarks</button></section>`;
   if (page.kind === 'unreachable') return '<p class="muted-line">Reload this X tab to enable saving. <button class="btn btn-secondary btn-sm" id="reloadBtn">Reload tab</button></p>';
   return '';
 }

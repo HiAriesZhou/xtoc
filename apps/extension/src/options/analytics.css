@@ -125,7 +125,7 @@
 
 .a-sub { display: block; color: var(--xtoc-text-muted); font-size: 11px; }
 
-.a-period { display: grid; gap: 3px; font-size: var(--xtoc-text-xs); color: var(--xtoc-text-muted); }
+.a-period { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--xtoc-space-2); font-size: var(--xtoc-text-xs); color: var(--xtoc-text-muted); }
 .a-period strong { color: var(--xtoc-text); font-weight: 600; }
 .a-coverage { padding: var(--xtoc-space-3) var(--xtoc-space-4); background: var(--xtoc-surface-muted); border-radius: var(--xtoc-radius-control); margin: 0; }
 .a-overview-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); gap: var(--xtoc-space-4); align-items: start; }

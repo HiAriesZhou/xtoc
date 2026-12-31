@@ -363,7 +363,7 @@ export class InlineToc {
   showHideNotice() {
     this.callbacks.onHide();
     this.root.querySelector('.head').inert = true;
-    this.showStatus('Hidden on articles. Turn it back on in XTOC Settings.')?.focus();
+    this.showStatus('Hidden on articles. Re-enable in Settings.')?.focus();
     this.hideTimer = setTimeout(() => {
       this.finishHide();
       // Preferences may have changed while the notice was showing.

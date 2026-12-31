@@ -89,7 +89,7 @@
 .row { display: flex; align-items: flex-start; gap: var(--xtoc-space-3); padding: 14px var(--xtoc-space-4); border-top: 1px solid var(--xtoc-border); }
 .group-head + .row, .group > .row:first-child { border-top: 0; }
 .row:hover { background: var(--xtoc-surface-muted); }
-.row.is-open { background: var(--xtoc-accent-tint); box-shadow: inset 3px 0 var(--xtoc-accent); }
+.row.is-open { background: var(--xtoc-accent-tint); }
 .row.is-open .chip,
 .suggestion .chip { background: var(--xtoc-surface); }
 .row .check { margin-top: 3px; }
@@ -185,7 +185,7 @@
 .drawer-title .icon { margin-left: 6px; vertical-align: -1px; color: var(--xtoc-text-muted); opacity: 0; transition: opacity 0.15s ease; }
 .drawer-title a:hover .icon, .drawer-title a:focus-visible .icon { opacity: 1; color: var(--xtoc-accent); }
 .source { display: inline-flex; align-items: center; gap: 5px; margin-top: var(--xtoc-space-2); font-size: var(--xtoc-text-sm); font-weight: 600; }
-.quote { margin: 0; padding: var(--xtoc-space-1) 0 var(--xtoc-space-1) 14px; border-left: 3px solid var(--xtoc-accent); font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.quote { margin: 0; padding: var(--xtoc-space-3) 14px; border: 1px solid var(--xtoc-border); border-radius: var(--xtoc-radius-control); background: var(--xtoc-surface-muted); font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .summary, .suggestion { display: grid; gap: var(--xtoc-space-2); padding: var(--xtoc-space-3) 14px; border-radius: var(--xtoc-radius-control); background: var(--xtoc-surface-muted); }
 .suggestion { border: 1px solid var(--xtoc-accent); background: var(--xtoc-accent-tint); }
 .saved-text summary { color: var(--xtoc-text-muted); font-size: var(--xtoc-text-xs); font-weight: 600; cursor: pointer; }

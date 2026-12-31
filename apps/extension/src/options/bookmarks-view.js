@@ -50,7 +50,7 @@ const squash = (text) =>
 function rowPreview(bookmark) {
   if (bookmark.summary) return bookmark.summary;
   const snippet = plainSnippet(bookmark.markdown);
-  if (!snippet) return 'Only the link was saved.';
+  if (!snippet) return 'Link only.';
   return squash(snippet) === squash(bookmark.title) ? '' : snippet;
 }
 
@@ -153,7 +153,7 @@ export function createBookmarksView(ctx) {
         : emptyState(
             'bookmarks',
             'No bookmarks yet',
-            'Save a post from the XTOC popup, or import your X bookmarks.'
+            'Save from the popup or import from X.'
           );
     syncSelectionUi(main, view, ids, { onExport: updateExport });
   }
@@ -224,7 +224,7 @@ export function createBookmarksView(ctx) {
 
   function renderAI(bookmark) {
     if (!ctx.ai.configured) {
-      return '<p class="hint"><a href="../settings/index.html">Set up AI</a> to suggest tags and a summary.</p>';
+      return '<p class="hint"><a href="../settings/index.html">Enable AI</a> for tags &amp; summaries.</p>';
     }
     const suggestion = view.suggestion?.id === bookmark.id ? view.suggestion : null;
     if (suggestion) {
@@ -266,18 +266,18 @@ export function createBookmarksView(ctx) {
         ${bookmark.summary ? `<div class="summary"><span class="eyebrow">AI summary</span><p>${esc(bookmark.summary)}</p></div>` : ''}
         <div id="ai">${renderAI(bookmark)}</div>
         ${renderLinkedHighlights(bookmark)}
-        <label class="field"><span>Tags</span><input class="input" name="tags" value="${esc(bookmark.tags.join(', '))}" placeholder="Separate with commas"></label>
+        <label class="field"><span>Tags</span><input class="input" name="tags" value="${esc(bookmark.tags.join(', '))}" placeholder="Comma-separated"></label>
         <label class="field"><span>Note</span><textarea class="input" name="note" rows="5">${esc(bookmark.note)}</textarea></label>
         ${
           bookmark.markdown
             ? `<details class="saved-text"><summary>Saved text</summary><pre>${esc(bookmark.markdown)}</pre></details>`
-            : '<p class="hint">Only the link was saved. Open the post and save it again from the popup to keep its text.</p>'
+            : '<p class="hint">Link only. Save again from X to capture text.</p>'
         }
       </form>
       <footer class="drawer-foot">
         <button class="btn btn-ghost-danger" type="button" data-action="delete-one">${icon('trash')}Delete</button>
         <div class="drawer-foot-actions">
-          <button class="btn btn-secondary" type="button" data-action="export-one" title="Export this article and its highlights as an Obsidian Markdown note">${icon('download')}Export .md</button>
+          <button class="btn btn-secondary" type="button" data-action="export-one" title="Export Markdown">${icon('download')}Export .md</button>
           <button class="btn btn-primary" type="submit" form="editForm">Save</button>
         </div>
       </footer>`;

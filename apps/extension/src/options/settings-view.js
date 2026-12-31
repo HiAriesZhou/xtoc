@@ -65,13 +65,13 @@ export function createSettingsView(ctx) {
         <div class="card-head"><h2>Article contents</h2></div>
         <label class="check-row">
           <input class="check" type="checkbox" id="autoShowContents" disabled>
-          <span>Show contents beside articles<small>A quiet contents list in X's right column, or beside the article in Focus mode.</small></span>
+          <span>Show contents beside articles</span>
         </label>
       </section>
       <section class="card" id="aiCard"></section>
       <section class="card" id="sampleData" hidden>
         <div class="card-head"><h2>Sample data</h2><span class="badge">Development build</span></div>
-        <p class="subtle">Adds 20 sample highlights for testing. Remove deletes only sample items.</p>
+        <p class="subtle">Adds 20 sample highlights. Remove deletes sample items only.</p>
         <div class="inline-actions start">
           <button class="btn btn-secondary" type="button" data-action="seed-load">Load sample highlights</button>
           <button class="btn btn-ghost-danger" type="button" data-action="seed-remove">Remove sample data</button>
@@ -79,15 +79,15 @@ export function createSettingsView(ctx) {
       </section>
       <section class="card" id="devDiagnostics" hidden>
         <div class="card-head"><h2>Analytics diagnostics</h2><span class="badge">Development build</span></div>
-        <p class="subtle">Structure of the last X responses (field names and types, no values) and stored counts, for checking the parsers.</p>
+        <p class="subtle">Schema of recent X responses (no values) and stored counts.</p>
         <div class="inline-actions start">
           <button class="btn btn-secondary" type="button" data-action="analytics-diagnostics">Download analytics diagnostics</button>
         </div>
       </section>
       <section class="card">
         <h2>About XTOC</h2>
-        <p class="subtle">Version ${chrome.runtime.getManifest().version}. Your library and analytics stay on this device. AI sends selected text or aggregates only when you request it.</p>
-        <a href="https://github.com/HiAriesZhou/xtoc" target="_blank" rel="noopener noreferrer">Help and source on GitHub</a>
+        <p class="subtle">Version ${chrome.runtime.getManifest().version}. Local-only library and analytics. AI sends data only on request.</p>
+        <a href="https://github.com/HiAriesZhou/xtoc" target="_blank" rel="noopener noreferrer">Source and help on GitHub</a>
       </section>`;
 
     createAISettings(ctx, main.querySelector('#aiCard'));
