@@ -640,6 +640,7 @@ async function saveDraftComment(draft, { note, tags }) {
     if (result?.stale || startArticleId !== currentArticleId()) return null;
     if (result.duplicate && result.highlight) {
       const existing = result.highlight;
+      const editSeq = nextHighlightMutationSeq(existing.id);
       const editResp = await chrome.runtime.sendMessage({
         action: 'highlights:edit',
         payload: {
@@ -651,9 +652,10 @@ async function saveDraftComment(draft, { note, tags }) {
         }
       });
       if (!editResp?.ok) throw new Error(editResp?.error || 'Could not save comment.');
-      if (startArticleId !== currentArticleId()) return null;
+      if (startArticleId !== currentArticleId() || highlightMutationSeq.get(existing.id) !== editSeq) {
+        return null;
+      }
       const updated = editResp.data?.highlight || { ...existing, note, tags };
-      nextHighlightMutationSeq(updated.id);
       loadedHighlights.set(updated.id, updated);
       if (findMarksById(updated.id).length > 0 && lastAppliedHighlightIds.includes(updated.id)) {
         updateMarkStyleById(updated.id, updated.style);
@@ -1638,10 +1640,11 @@ export function initHighlightFeature(options = {}) {
   popoverController = createHighlightPopoverController({
     getHighlight: (id) => loadedHighlights.get(id),
     getArticleId: currentArticleId,
-    onUpdated: (id, highlight) => {
+    beginMutation: (id) => nextHighlightMutationSeq(id),
+    onUpdated: (id, highlight, mutationSeq) => {
       if (!loadedHighlights.has(id)) return;
       if (highlight.articleId && highlight.articleId !== currentArticleId()) return;
-      nextHighlightMutationSeq(id);
+      if (mutationSeq !== undefined && highlightMutationSeq.get(id) !== mutationSeq) return;
       loadedHighlights.set(id, highlight);
       const updatedInDom = updateMarkStyleById(id, highlight.style);
       syncHighlightBadge(highlight);
