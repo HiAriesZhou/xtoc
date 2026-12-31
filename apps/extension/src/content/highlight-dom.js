@@ -208,10 +208,33 @@ function createCommentBadgeIcon() {
   return svg;
 }
 
-function badgeTitle(preview) {
-  const clean = String(preview || '').replace(/\s+/g, ' ').trim();
-  if (!clean) return 'View comment';
-  return clean.length > 80 ? `${clean.slice(0, 79)}…` : clean;
+const COMMENT_BADGE_LABEL = 'View comment';
+
+function isBadgePlacedAfter(anchorHost, badge) {
+  let cursor = anchorHost?.nextSibling;
+  while (cursor) {
+    if (cursor === badge) return true;
+    if (cursor.nodeType === Node.ELEMENT_NODE && cursor.classList?.contains(COMMENT_BADGE_CLASS)) {
+      cursor = cursor.nextSibling;
+      continue;
+    }
+    break;
+  }
+  return false;
+}
+
+export function getRenderedCommentBadges() {
+  const byId = new Map();
+  document.querySelectorAll(`.${COMMENT_BADGE_CLASS}`).forEach((badge) => {
+    const id = badge.dataset.xtocHighlightId || '';
+    let list = byId.get(id);
+    if (!list) {
+      list = [];
+      byId.set(id, list);
+    }
+    list.push(badge);
+  });
+  return byId;
 }
 
 export function findCommentBadgesById(id) {
@@ -231,7 +254,7 @@ export function removeCommentBadges() {
   document.querySelectorAll(`.${COMMENT_BADGE_CLASS}`).forEach((badge) => badge.remove());
 }
 
-export function syncCommentBadgeById(id, { hasComment = false, theme = 'light', preview = '' } = {}) {
+export function syncCommentBadgeById(id, { hasComment = false, theme = 'light' } = {}) {
   const existing = findCommentBadgesById(id);
   if (!hasComment) {
     existing.forEach((badge) => badge.remove());
@@ -243,10 +266,11 @@ export function syncCommentBadgeById(id, { hasComment = false, theme = 'light', 
     return false;
   }
   const lastMark = marks[marks.length - 1];
-  const tip = badgeTitle(preview);
-  if (existing.length === 1 && lastMark.nextSibling === existing[0]) {
+  // Never nest an interactive <button> inside an <a>; anchor after the link instead.
+  const anchorHost = lastMark.closest('a') || lastMark;
+  if (existing.length === 1 && isBadgePlacedAfter(anchorHost, existing[0])) {
     existing[0].dataset.theme = theme;
-    existing[0].title = tip;
+    existing[0].title = COMMENT_BADGE_LABEL;
     return true;
   }
   existing.forEach((badge) => badge.remove());
@@ -256,10 +280,10 @@ export function syncCommentBadgeById(id, { hasComment = false, theme = 'light', 
   badge.setAttribute('contenteditable', 'false');
   badge.dataset.xtocHighlightId = id;
   badge.dataset.theme = theme;
-  badge.setAttribute('aria-label', 'View comment');
-  badge.title = tip;
+  badge.setAttribute('aria-label', COMMENT_BADGE_LABEL);
+  badge.title = COMMENT_BADGE_LABEL;
   badge.appendChild(createCommentBadgeIcon());
-  lastMark.after(badge);
+  anchorHost.after(badge);
   return true;
 }
 

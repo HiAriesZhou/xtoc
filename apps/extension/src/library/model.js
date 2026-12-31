@@ -100,6 +100,10 @@ export function cleanHighlight(highlight) {
   const text = cleanText(highlight.text);
   const startOffset = cleanOffset(highlight.startOffset);
   const endOffset = cleanOffset(highlight.endOffset);
+  const tags = normalizeClipTags(highlight.tags).slice(0, 100);
+  const note = cleanText(highlight.note, 50000);
+  const rawStyle = normalizeHighlightStyle(highlight.style);
+  const style = rawStyle === 'comment' && !note.trim() && tags.length === 0 ? 'highlight' : rawStyle;
   return {
     id: highlight.id,
     articleId: highlight.articleId,
@@ -114,9 +118,9 @@ export function cleanHighlight(highlight) {
     source: 'x.com',
     createdAt: cleanText(highlight.createdAt, 50) || now(),
     updatedAt: cleanText(highlight.updatedAt, 50) || now(),
-    style: normalizeHighlightStyle(highlight.style),
-    tags: normalizeClipTags(highlight.tags).slice(0, 100),
-    note: cleanText(highlight.note, 50000)
+    style,
+    tags,
+    note
   };
 }
 
@@ -164,7 +168,12 @@ export function bookmarkList(state) {
       list = [];
       byArticle.set(highlight.articleId, list);
     }
-    list.push(highlight);
+    list.push({
+      ...highlight,
+      style: normalizeHighlightStyle(highlight.style),
+      tags: highlight.tags || [],
+      note: highlight.note || ''
+    });
   }
   return Object.values(state.bookmarks)
     .filter((bookmark) => validId(bookmark?.id))
@@ -306,13 +315,30 @@ export function importedBookmarks(state) {
   return items;
 }
 
+function sameHighlightOccurrence(existing, incoming) {
+  if (existing.text !== incoming.text) return false;
+  const existingHasOffsets =
+    Number.isInteger(existing.startOffset) && Number.isInteger(existing.endOffset);
+  const incomingHasOffsets =
+    Number.isInteger(incoming.startOffset) && Number.isInteger(incoming.endOffset);
+  if (existingHasOffsets && incomingHasOffsets) {
+    if (existing.startOffset !== incoming.startOffset || existing.endOffset !== incoming.endOffset) {
+      return false;
+    }
+    if (existing.root && incoming.root && existing.root !== incoming.root) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function saveHighlight(state, payload, time) {
   const { id, incomingId } = upsertArticle(state, payload, time);
   const highlight = cleanHighlight(payload.highlight || payload.clip);
   if (highlight.articleId !== incomingId) throw new Error('Highlight source mismatch.');
   highlight.articleId = id;
   const duplicate = Object.values(highlightsOf(state)).find(
-    (item) => item.articleId === id && item.text === highlight.text
+    (item) => item.articleId === id && sameHighlightOccurrence(item, highlight)
   );
   if (duplicate) return { duplicate: true, highlight: duplicate };
   state.highlights[highlight.id] = highlight;
@@ -336,17 +362,18 @@ function edit(state, payload, time) {
       : normalizeClipTags(record.tags).slice(0, 100);
   const note =
     payload.note !== undefined ? cleanText(payload.note, 50000) : cleanText(record.note, 50000);
+  const nextStyle =
+    field === 'highlights'
+      ? normalizeHighlightStyle(payload.style !== undefined ? payload.style : record.style)
+      : undefined;
+  if (field === 'highlights' && nextStyle === 'comment' && !note.trim() && tags.length === 0) {
+    throw new Error('Add a comment or tag, or choose Highlight or Underline.');
+  }
   records[payload.id] = {
     ...record,
     tags,
     note,
-    ...(field === 'highlights'
-      ? {
-          style: normalizeHighlightStyle(
-            payload.style !== undefined ? payload.style : record.style
-          )
-        }
-      : {}),
+    ...(field === 'highlights' ? { style: nextStyle } : {}),
     ...(field === 'bookmarks' && payload.summary !== undefined
       ? {
           summary: cleanText(payload.summary, 5000),

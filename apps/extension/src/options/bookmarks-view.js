@@ -1,4 +1,4 @@
-import { bookmarkList } from '../library/model.js';
+import { bookmarkList, normalizeHighlightStyle } from '../library/model.js';
 import { buildHighlightJumpUrl } from '../library/highlight-link.js';
 import { bookmarkFiles, noteName, zipFiles } from '../library/obsidian.js';
 import { normalizeClipTags, splitClipTagInput } from '../library/tags.js';
@@ -192,12 +192,20 @@ export function createBookmarksView(ctx) {
     const items = highlights
       .map((hl) => {
         const jumpUrl = buildHighlightJumpUrl(bookmark.url, hl.id);
+        const style = normalizeHighlightStyle(hl.style);
+        const kindBadge =
+          style === 'underline'
+            ? '<span class="meta-kind" data-style="underline">Underline</span>'
+            : style === 'comment'
+              ? '<span class="meta-kind" data-style="comment">Comment</span>'
+              : '';
         return `
           <div class="drawer-hl-item">
             <p class="drawer-hl-quote clamp-3">${esc(hl.text)}</p>
             ${hl.note ? `<p class="drawer-hl-note">${esc(hl.note)}</p>` : ''}
             <div class="drawer-hl-meta">
               <span>${esc(formatDate(hl.createdAt))}</span>
+              ${kindBadge}
               ${chips(hl.tags)}
               <span class="drawer-hl-actions">
                 <button class="drawer-hl-edit" type="button" data-action="open-highlight" data-id="${esc(hl.id)}">Open</button>

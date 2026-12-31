@@ -4,6 +4,7 @@ import {
   bookmarkList,
   cleanArticle,
   cleanClip,
+  cleanHighlight,
   clipGroups,
   contentId,
   mutate,
@@ -476,4 +477,137 @@ test('other 400 errors are reported with the provider message, without retrying'
     /supported API model names/
   );
   assert.equal(calls, 1);
+});
+
+test('comment-only highlights require a note or tag on clean and edit', () => {
+  const downgraded = cleanHighlight({
+    id: 'hl_empty_comment',
+    articleId: article.id,
+    text: 'Empty comment',
+    style: 'comment',
+    note: '   ',
+    tags: []
+  });
+  assert.equal(downgraded.style, 'highlight');
+
+  const keptWithNote = cleanHighlight({
+    id: 'hl_noted_comment',
+    articleId: article.id,
+    text: 'Noted comment',
+    style: 'comment',
+    note: 'Worth keeping'
+  });
+  assert.equal(keptWithNote.style, 'comment');
+
+  const keptWithTag = cleanHighlight({
+    id: 'hl_tagged_comment',
+    articleId: article.id,
+    text: 'Tagged comment',
+    style: 'comment',
+    tags: ['design']
+  });
+  assert.equal(keptWithTag.style, 'comment');
+
+  const state = seeded();
+  mutate(state, 'saveHighlight', {
+    article,
+    highlight: clip('hl_plain', 'Plain highlight', { style: 'highlight', note: '', tags: [] })
+  });
+  assert.throws(
+    () =>
+      mutate(state, 'edit', {
+        type: 'highlight',
+        id: 'hl_plain',
+        style: 'comment',
+        note: '',
+        tags: []
+      }),
+    /Add a comment or tag/
+  );
+
+  mutate(state, 'saveHighlight', {
+    article,
+    highlight: clip('hl_comment_only', 'Comment anchor', {
+      style: 'comment',
+      note: 'Original note'
+    })
+  });
+  assert.throws(
+    () =>
+      mutate(state, 'edit', {
+        type: 'highlight',
+        id: 'hl_comment_only',
+        note: '   ',
+        tags: []
+      }),
+    /Add a comment or tag/
+  );
+  assert.equal(state.highlights.hl_comment_only.note, 'Original note');
+});
+
+test('repeated phrases at different offsets in the same article do not collide', () => {
+  const state = seeded();
+  const first = mutate(state, 'saveHighlight', {
+    article,
+    highlight: clip('hl_occ_1', 'Repeat phrase', {
+      root: 'read-view',
+      startOffset: 10,
+      endOffset: 23,
+      style: 'highlight',
+      note: 'First note'
+    })
+  });
+  const second = mutate(state, 'saveHighlight', {
+    article,
+    highlight: clip('hl_occ_2', 'Repeat phrase', {
+      root: 'read-view',
+      startOffset: 90,
+      endOffset: 103,
+      style: 'comment',
+      note: 'Second note'
+    })
+  });
+  assert.equal(first.duplicate, false);
+  assert.equal(second.duplicate, false);
+  assert.equal(Object.keys(state.highlights).length, 2);
+  assert.equal(state.highlights.hl_occ_1.note, 'First note');
+  assert.equal(state.highlights.hl_occ_2.note, 'Second note');
+
+  const exactDup = mutate(state, 'saveHighlight', {
+    article,
+    highlight: clip('hl_occ_3', 'Repeat phrase', {
+      root: 'read-view',
+      startOffset: 10,
+      endOffset: 23
+    })
+  });
+  assert.equal(exactDup.duplicate, true);
+  assert.equal(exactDup.highlight.id, 'hl_occ_1');
+});
+
+test('bookmarkList normalizes linked highlight styles, notes, and tags', () => {
+  const state = seeded();
+  state.highlights.hl_legacy = {
+    id: 'hl_legacy',
+    articleId: article.id,
+    text: 'Legacy linked mark',
+    createdAt: '2026-10-03T00:00:00Z'
+  };
+  state.highlights.hl_comment = {
+    id: 'hl_comment',
+    articleId: article.id,
+    text: 'Commented linked mark',
+    style: 'comment',
+    note: 'Why this matters',
+    tags: ['design'],
+    createdAt: '2026-10-04T00:00:00Z'
+  };
+  const [bookmark] = bookmarkList(state);
+  const byId = new Map(bookmark.highlights.map((h) => [h.id, h]));
+  assert.equal(byId.get('hl_legacy').style, 'highlight');
+  assert.deepEqual(byId.get('hl_legacy').tags, []);
+  assert.equal(byId.get('hl_legacy').note, '');
+  assert.equal(byId.get('hl_comment').style, 'comment');
+  assert.equal(byId.get('hl_comment').note, 'Why this matters');
+  assert.deepEqual(byId.get('hl_comment').tags, ['design']);
 });
