@@ -5,6 +5,9 @@ export const chromeStoreUrl =
   "https://chromewebstore.google.com/detail/nbdgpckkcfkomnmdefinikjijgljgjfp?utm_source=item-share-cb";
 export const extensionRepoUrl = "https://github.com/HiAriesZhou/xtoc";
 export const websiteRepoUrl = "https://github.com/HiAriesZhou/xtoc/tree/main/apps/web";
+export const authorName = "WenXuan";
+export const authorXHandle = "@heywenxuan";
+export const authorXUrl = "https://x.com/heywenxuan";
 
 export const viewPaths = {
   home: "/",
@@ -62,7 +65,7 @@ export function pageMetadata(view: SiteView): Metadata {
     },
     twitter: {
       card: "summary_large_image",
-      creator: "@AriesZhou",
+      creator: authorXHandle,
       title,
       description,
       images: ["/images/x-toc-social-1280x640.png"],

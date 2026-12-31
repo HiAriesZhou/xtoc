@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/site-header";
+import { authorXHandle } from "@/lib/seo";
 import styles from "./privacy.module.css";
 
 const title = "Privacy Policy";
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   description,
   alternates: { canonical: "/privacy" },
   openGraph: { title: "Privacy Policy | XTOC", description, url: "/privacy" },
-  twitter: { title: "Privacy Policy | XTOC", description, creator: "@AriesZhou" },
+  twitter: { title: "Privacy Policy | XTOC", description, creator: authorXHandle },
 };
 
 export default function PrivacyPage() {

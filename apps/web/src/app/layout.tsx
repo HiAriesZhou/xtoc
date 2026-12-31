@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import { DM_Sans, Libre_Caslon_Display } from "next/font/google";
 import "./globals.css";
-import { chromeStoreUrl, extensionRepoUrl, siteUrl } from "@/lib/seo";
+import {
+  authorName,
+  authorXHandle,
+  authorXUrl,
+  chromeStoreUrl,
+  extensionRepoUrl,
+  siteUrl,
+} from "@/lib/seo";
 
 const uiFont = DM_Sans({
   subsets: ["latin"],
@@ -42,7 +49,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    creator: "@AriesZhou",
+    creator: authorXHandle,
     images: [
       {
         url: "/images/x-toc-social-1280x640.png",
@@ -94,7 +101,7 @@ export default function RootLayout({
               image: `${siteUrl}/images/x-toc-social-1280x640.png`,
               downloadUrl: chromeStoreUrl,
               sameAs: [extensionRepoUrl, chromeStoreUrl],
-              author: { "@type": "Person", name: "AriesZhou", url: "https://x.com/AriesZhou" },
+              author: { "@type": "Person", name: authorName, url: authorXUrl },
             }).replace(/</g, "\\u003c"),
           }}
         />
