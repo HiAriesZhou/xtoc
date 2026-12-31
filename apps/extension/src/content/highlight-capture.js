@@ -18,11 +18,14 @@ import {
   allAppliedMarksPresent,
   buildHighlightSignature,
   computeSelectionButtonPosition,
+  findHighlightPosition,
   findMatchingHighlight,
   hasHighlightComment,
   planHighlightWraps,
   resolveHighlightToggle,
-  routeKeyFromUrl
+  routeKeyFromUrl,
+  selectionMatchesRangeText,
+  trimSelectionOffsets
 } from './highlight-utils.js';
 import {
   BUTTON_ID,
@@ -39,6 +42,7 @@ import {
   findDraftMarks,
   findMarksById,
   getHighlightMarkTops,
+  getRenderedCommentBadges,
   getRenderedHighlightIds,
   rangeData,
   removeDraftMarks,
@@ -91,27 +95,47 @@ let abortController = null;
 let getTocTitle = () => null;
 let onHighlightsChange = () => {};
 let loadedHighlights = new Map();
+const highlightMutationSeq = new Map();
 let pendingJumpId = '';
 let pendingJumpRetries = 0;
 let handledJumpHash = '';
 
 const pageTheme = () => readPageThemeName().theme;
 
-function commentPreviewText(highlight) {
-  if (!highlight) return '';
-  const note = String(highlight.note || '').trim();
-  if (note) return note;
-  const tags = Array.isArray(highlight.tags) ? highlight.tags : [];
-  return tags.length ? tags.map((tag) => `#${tag}`).join(' ') : '';
+function nextHighlightMutationSeq(id) {
+  const next = (highlightMutationSeq.get(id) || 0) + 1;
+  highlightMutationSeq.set(id, next);
+  return next;
 }
 
 function syncHighlightBadge(highlight, theme = pageTheme()) {
   if (!highlight?.id) return false;
   return syncCommentBadgeById(highlight.id, {
     hasComment: hasHighlightComment(highlight),
-    theme,
-    preview: commentPreviewText(highlight)
+    theme
   });
+}
+
+function syncFastPathBadges(highlights, theme) {
+  const renderedBadges = getRenderedCommentBadges();
+  const expectedIds = new Set();
+  for (const highlight of highlights) {
+    const wantsBadge = hasHighlightComment(highlight);
+    const existing = renderedBadges.get(highlight.id) || [];
+    if (wantsBadge) {
+      expectedIds.add(highlight.id);
+      if (existing.length !== 1 || existing[0].dataset.theme !== theme) {
+        syncHighlightBadge(highlight, theme);
+      }
+    } else if (existing.length > 0) {
+      existing.forEach((badge) => badge.remove());
+    }
+  }
+  for (const [id, badges] of renderedBadges.entries()) {
+    if (!expectedIds.has(id)) {
+      badges.forEach((badge) => badge.remove());
+    }
+  }
 }
 
 function extractArticleMetadata(article = findArticleContainer()) {
@@ -296,9 +320,7 @@ export async function refreshHighlights() {
       signature === lastAppliedSignature &&
       allAppliedMarksPresent(lastAppliedHighlightIds, renderedIds)
     ) {
-      for (const highlight of highlights) {
-        syncHighlightBadge(highlight, theme);
-      }
+      syncFastPathBadges(highlights, theme);
       popoverController?.scheduleReposition();
       tryPendingJump();
       return;
@@ -350,7 +372,9 @@ async function removeHighlightOptimistically(id, articleId) {
     return false;
   }
   const previous = loadedHighlights.get(id) || null;
-  const resolvedArticleId = articleId || previous?.articleId || currentArticleId();
+  const startArticleId = currentArticleId();
+  const resolvedArticleId = articleId || previous?.articleId || startArticleId;
+  const seq = nextHighlightMutationSeq(id);
   refreshVersion++;
   if (popoverController?.getActiveId() === id) popoverController.close();
   removeMarksById(id);
@@ -366,11 +390,13 @@ async function removeHighlightOptimistically(id, articleId) {
     if (!response?.ok) throw new Error(response?.error || 'Could not delete highlight.');
     return true;
   } catch (error) {
-    if (previous) loadedHighlights.set(id, previous);
-    lastAppliedSignature = '';
-    lastAppliedHighlightIds = [];
-    await refreshHighlights();
-    popoverController?.showJumpNotice(error.message || 'Could not delete highlight.');
+    if (startArticleId === currentArticleId() && highlightMutationSeq.get(id) === seq) {
+      if (previous) loadedHighlights.set(id, previous);
+      lastAppliedSignature = '';
+      lastAppliedHighlightIds = [];
+      await refreshHighlights();
+      popoverController?.showJumpNotice(error.message || 'Could not delete highlight.');
+    }
     return false;
   }
 }
@@ -386,6 +412,7 @@ async function updateHighlightStyleOptimistically(id, articleId, style) {
   const previousStyle = normalizeHighlightStyle(previous?.style);
   const startArticleId = currentArticleId();
   const resolvedArticleId = articleId || previous?.articleId || startArticleId;
+  const seq = nextHighlightMutationSeq(id);
   refreshVersion++;
   const optimistic = previous ? { ...previous, style: normalized } : null;
   if (optimistic) loadedHighlights.set(id, optimistic);
@@ -402,7 +429,9 @@ async function updateHighlightStyleOptimistically(id, articleId, style) {
       payload: { id, articleId: resolvedArticleId, style: normalized }
     });
     if (!response?.ok) throw new Error(response?.error || 'Could not update highlight style.');
-    if (startArticleId !== currentArticleId() || !loadedHighlights.has(id)) return null;
+    if (startArticleId !== currentArticleId() || highlightMutationSeq.get(id) !== seq) {
+      return null;
+    }
     const updated =
       response.data?.highlight || (previous ? { ...previous, style: normalized } : null);
     if (updated) {
@@ -418,14 +447,14 @@ async function updateHighlightStyleOptimistically(id, articleId, style) {
     }
     return updated;
   } catch (error) {
-    if (startArticleId === currentArticleId() && loadedHighlights.has(id)) {
+    if (startArticleId === currentArticleId() && highlightMutationSeq.get(id) === seq) {
       if (previous) loadedHighlights.set(id, previous);
       updateMarkStyleById(id, previousStyle);
       if (previous) syncHighlightBadge(previous);
       lastAppliedSignature = '';
       await refreshHighlights();
+      popoverController?.showJumpNotice(error.message || 'Could not update highlight style.');
     }
-    popoverController?.showJumpNotice(error.message || 'Could not update highlight style.');
     return null;
   }
 }
@@ -444,6 +473,7 @@ async function saveHighlightRecord({
   if (!isExtensionContextAvailable()) throw new Error('Reload page to reconnect.');
   const normalizedStyle = normalizeHighlightStyle(style);
   const article = extractArticleMetadata(articleElement);
+  const startArticleId = currentArticleId();
   const timestamp = new Date().toISOString();
   const highlight = {
     id: `highlight_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
@@ -455,10 +485,12 @@ async function saveHighlightRecord({
     tags,
     pageUrl,
     createdAt: timestamp,
+    updatedAt: timestamp,
     source: window.location.hostname
   };
 
   // Optimistically render immediately so feedback appears at 0ms.
+  const seq = nextHighlightMutationSeq(highlight.id);
   refreshVersion++;
   const theme = pageTheme();
   const resolvedNodes = nodes || textNodes(rootElement);
@@ -486,6 +518,14 @@ async function saveHighlightRecord({
     });
     if (!response?.ok) throw new Error(response?.error || 'Could not save highlight.');
     const result = response.data || {};
+    const routeChanged = startArticleId !== currentArticleId();
+    const superseded = highlightMutationSeq.get(highlight.id) !== seq;
+    if (routeChanged || superseded) {
+      if (wrappedOptimistically && !loadedHighlights.has(highlight.id)) {
+        removeMarksById(highlight.id);
+      }
+      return { ...result, stale: true };
+    }
     if (result.duplicate) {
       if (wrappedOptimistically) {
         removeMarksById(highlight.id);
@@ -511,7 +551,11 @@ async function saveHighlightRecord({
       );
     }
     loadedHighlights.set(savedHighlight.id, savedHighlight);
-    if (!wrappedOptimistically) {
+    const marksPresent =
+      wrappedOptimistically &&
+      findMarksById(savedHighlight.id).length > 0 &&
+      lastAppliedHighlightIds.includes(savedHighlight.id);
+    if (!marksPresent) {
       lastAppliedSignature = '';
       await refreshHighlights();
     } else {
@@ -520,7 +564,11 @@ async function saveHighlightRecord({
     }
     return { ...result, highlight: savedHighlight };
   } catch (error) {
-    if (wrappedOptimistically) {
+    if (
+      wrappedOptimistically &&
+      startArticleId === currentArticleId() &&
+      highlightMutationSeq.get(highlight.id) === seq
+    ) {
       removeMarksById(highlight.id);
       loadedHighlights.delete(highlight.id);
       lastAppliedHighlightIds = lastAppliedHighlightIds.filter((item) => item !== highlight.id);
@@ -539,7 +587,7 @@ async function saveHighlightToStorage(selectedText, style = 'highlight') {
   if (!rootInfo?.element) throw new Error('Open the article text before highlighting.');
   const nodes = textNodes(rootInfo.element);
   const data = rangeData(rootInfo.element, selection.range, nodes);
-  if (!data.text || data.text !== selectedText) {
+  if (!data.text || !selectionMatchesRangeText(selectedText, data.text)) {
     throw new Error('The selection changed. Select it again.');
   }
   return saveHighlightRecord({
@@ -561,19 +609,35 @@ async function saveDraftComment(draft, { note, tags }) {
     : findArticleContainer();
   const rootElement = rootForKey(articleElement, draft.rootKey || 'article');
   if (!rootElement) throw new Error('Open the article text before commenting.');
+  const startArticleId = currentArticleId();
   const nodes = textNodes(rootElement);
+  const currentSource = rootText(rootElement, nodes);
+  let draftData = draft.data;
+  if (draftData?.text) {
+    const relocated = findHighlightPosition(currentSource, draftData);
+    if (!relocated) {
+      throw new Error('Could not locate this passage on the page. Select it again.');
+    }
+    if (relocated.start !== draftData.startOffset || relocated.end !== draftData.endOffset) {
+      draftData = {
+        ...draftData,
+        ...trimSelectionOffsets(currentSource, relocated.start, relocated.end)
+      };
+    }
+  }
   try {
     const result = await saveHighlightRecord({
       articleElement,
       rootKey: draft.rootKey || 'article',
       rootElement,
       nodes,
-      data: draft.data,
+      data: draftData,
       style: 'comment',
       note,
       tags,
       pageUrl: draft.pageUrl || window.location.href
     });
+    if (result?.stale || startArticleId !== currentArticleId()) return null;
     if (result.duplicate && result.highlight) {
       const existing = result.highlight;
       const editResp = await chrome.runtime.sendMessage({
@@ -587,23 +651,30 @@ async function saveDraftComment(draft, { note, tags }) {
         }
       });
       if (!editResp?.ok) throw new Error(editResp?.error || 'Could not save comment.');
+      if (startArticleId !== currentArticleId()) return null;
       const updated = editResp.data?.highlight || { ...existing, note, tags };
+      nextHighlightMutationSeq(updated.id);
       loadedHighlights.set(updated.id, updated);
-      syncHighlightBadge(updated);
-      syncAppliedSignature(articleElement, updated.articleId || currentArticleId());
+      if (findMarksById(updated.id).length > 0 && lastAppliedHighlightIds.includes(updated.id)) {
+        updateMarkStyleById(updated.id, updated.style);
+        syncHighlightBadge(updated);
+        syncAppliedSignature(articleElement, updated.articleId || currentArticleId());
+      } else {
+        lastAppliedSignature = '';
+        await refreshHighlights();
+      }
       return updated;
     }
     return result.highlight || null;
   } catch (error) {
     // Re-wrap draft preview only if the draft popover is still open so closing mid-save never orphans a draft mark.
-    if (popoverController?.isDraftOpen()) {
+    if (popoverController?.isDraftOpen() && startArticleId === currentArticleId()) {
       const freshNodes = textNodes(rootElement);
-      wrapDraftRangeInSpans(
-        buildNodeSpans(freshNodes),
-        draft.data.startOffset,
-        draft.data.endOffset,
-        pageTheme()
-      );
+      const freshSource = rootText(rootElement, freshNodes);
+      const pos = draftData?.text ? findHighlightPosition(freshSource, draftData) : null;
+      if (pos) {
+        wrapDraftRangeInSpans(buildNodeSpans(freshNodes), pos.start, pos.end, pageTheme());
+      }
     }
     throw error;
   }
@@ -901,6 +972,8 @@ function restoreToolbarFocus(focusedButton) {
 
 function openPopoverForHighlight(highlight, fallbackRect = null, { mode } = {}) {
   if (!highlight) return;
+  clearTimeout(selectionTimer);
+  window.getSelection()?.removeAllRanges();
   hideHighlightButton();
   const anchor = findCommentBadgesById(highlight.id)[0] || findMarksById(highlight.id)[0] || null;
   popoverController?.open(highlight, anchor, { fallbackRect, mode });
@@ -908,28 +981,44 @@ function openPopoverForHighlight(highlight, fallbackRect = null, { mode } = {}) 
 
 function startDraftCommentFromSelection(selection) {
   if (!selection?.range || !selection.text) return;
-  const articleElement = selection.articleElement || findArticleContainer();
-  const rootInfo = rootForSelection(articleElement, selection.range);
-  if (!rootInfo?.element) return;
-  const nodes = textNodes(rootInfo.element);
-  const data = rangeData(rootInfo.element, selection.range, nodes);
-  if (!data.text || data.text !== selection.text) return;
+  try {
+    const articleElement = selection.articleElement?.isConnected
+      ? selection.articleElement
+      : findArticleContainer();
+    const rootInfo = rootForSelection(articleElement, selection.range);
+    if (!rootInfo?.element) {
+      hideHighlightButton();
+      popoverController?.showJumpNotice('Open the article text before commenting.');
+      return;
+    }
+    const nodes = textNodes(rootInfo.element);
+    const data = rangeData(rootInfo.element, selection.range, nodes);
+    if (!data.text || !selectionMatchesRangeText(selection.text, data.text)) {
+      hideHighlightButton();
+      popoverController?.showJumpNotice('The selection changed. Select it again.');
+      return;
+    }
 
-  removeDraftMarks();
-  const theme = pageTheme();
-  wrapDraftRangeInSpans(buildNodeSpans(nodes), data.startOffset, data.endOffset, theme);
-  window.getSelection()?.removeAllRanges();
-  hideHighlightButton();
+    removeDraftMarks();
+    const theme = pageTheme();
+    wrapDraftRangeInSpans(buildNodeSpans(nodes), data.startOffset, data.endOffset, theme);
+    window.getSelection()?.removeAllRanges();
+    hideHighlightButton();
 
-  const draft = {
-    articleElement,
-    rootKey: rootInfo.key,
-    data,
-    pageUrl: window.location.href,
-    selectionRect: selection.rect || null
-  };
-  const anchor = findDraftMarks()[0] || null;
-  popoverController?.openDraft(draft, anchor, { fallbackRect: selection.rect || null });
+    const draft = {
+      articleElement,
+      rootKey: rootInfo.key,
+      data,
+      pageUrl: window.location.href,
+      selectionRect: selection.rect || null
+    };
+    const anchor = findDraftMarks()[0] || null;
+    popoverController?.openDraft(draft, anchor, { fallbackRect: selection.rect || null });
+  } catch {
+    removeDraftMarks();
+    hideHighlightButton();
+    popoverController?.showJumpNotice('The selection changed. Select it again.');
+  }
 }
 
 async function handleToolbarAction(action) {
@@ -943,14 +1032,16 @@ async function handleToolbarAction(action) {
   if (activeHighlight?.id) {
     const target = activeHighlight;
     const existing = loadedHighlights.get(target.id);
+    if (!existing) {
+      hideHighlightButton();
+      return;
+    }
     if (action === 'note') {
-      if (existing) {
-        openPopoverForHighlight(existing, target.fallbackRect || currentSelection?.rect || null);
-      }
+      openPopoverForHighlight(existing, target.fallbackRect || currentSelection?.rect || null);
       return;
     }
 
-    const decision = resolveHighlightToggle(existing || target, action);
+    const decision = resolveHighlightToggle(existing, action);
     if (decision.op === 'delete') {
       window.getSelection()?.removeAllRanges();
       hideHighlightButton();
@@ -959,7 +1050,7 @@ async function handleToolbarAction(action) {
     }
 
     const nextStyle = decision.style;
-    const hasComment = hasHighlightComment(existing || target);
+    const hasComment = hasHighlightComment(existing);
     const seq = ++toolbarActionSeq;
     const fallbackRect = target.fallbackRect || currentSelection?.rect || null;
     window.getSelection()?.removeAllRanges();
@@ -1019,7 +1110,9 @@ async function handleToolbarAction(action) {
 
   try {
     const result = await saveHighlightToStorage(selectedText, requestedStyle);
-    if (seq !== toolbarActionSeq || highlightToolbar?.dataset.state !== 'saving') return;
+    if (result?.stale || seq !== toolbarActionSeq || highlightToolbar?.dataset.state !== 'saving') {
+      return;
+    }
 
     if (result.duplicate) {
       const existing = result.highlight || null;
@@ -1048,6 +1141,14 @@ async function handleToolbarAction(action) {
             fallbackRect: selectionRect
           };
         } else {
+          if (
+            findMarksById(existing.id).length === 0 ||
+            !lastAppliedHighlightIds.includes(existing.id)
+          ) {
+            lastAppliedSignature = '';
+            await refreshHighlights();
+            if (seq !== toolbarActionSeq || highlightToolbar?.dataset.state !== 'saving') return;
+          }
           activeHighlight = {
             id: existing.id,
             articleId: existing.articleId || currentArticleId(),
@@ -1407,6 +1508,7 @@ function getSelectedArticleRange() {
 function updateHighlightSelection() {
   const state = highlightToolbar?.dataset.state;
   if (state === 'saving' || pointerSelecting) return;
+  if (popoverController?.isOpen() && popoverController.containsNode(document.activeElement)) return;
   const selectedRange = getSelectedArticleRange();
   if (!selectedRange) {
     if (toolbarAnchorMode === 'selection' && state === 'idle') hideHighlightButton();
@@ -1447,6 +1549,7 @@ function handleDocumentClick(event) {
     event.preventDefault();
     event.stopPropagation();
     clearTimeout(selectionTimer);
+    window.getSelection()?.removeAllRanges();
     hideHighlightButton();
     if (popoverController?.getActiveId() === id && popoverController.isOpen()) {
       popoverController.close({ restoreFocus: true });
@@ -1517,6 +1620,7 @@ export function handleHighlightRouteChange() {
   removeHighlightMarks();
   hideHighlightButton();
   loadedHighlights.clear();
+  highlightMutationSeq.clear();
   onHighlightsChange();
   queueJumpFromLocation();
   scheduleRefresh();
@@ -1537,6 +1641,7 @@ export function initHighlightFeature(options = {}) {
     onUpdated: (id, highlight) => {
       if (!loadedHighlights.has(id)) return;
       if (highlight.articleId && highlight.articleId !== currentArticleId()) return;
+      nextHighlightMutationSeq(id);
       loadedHighlights.set(id, highlight);
       const updatedInDom = updateMarkStyleById(id, highlight.style);
       syncHighlightBadge(highlight);
@@ -1559,7 +1664,10 @@ export function initHighlightFeature(options = {}) {
     scheduleSelectionUpdate(25);
   };
 
-  window.addEventListener('mouseup', finishPointerSelection, listenerOptions);
+  window.addEventListener('mouseup', finishPointerSelection, {
+    ...listenerOptions,
+    capture: true
+  });
   window.addEventListener(
     'blur',
     () => {
@@ -1582,6 +1690,13 @@ export function initHighlightFeature(options = {}) {
     listenerOptions
   );
   document.addEventListener(
+    'contextmenu',
+    () => {
+      pointerSelecting = false;
+    },
+    { ...listenerOptions, capture: true }
+  );
+  document.addEventListener(
     'selectionchange',
     () => {
       if (pointerSelecting) return;
@@ -1589,7 +1704,10 @@ export function initHighlightFeature(options = {}) {
     },
     listenerOptions
   );
-  document.addEventListener('click', handleDocumentClick, listenerOptions);
+  document.addEventListener('click', handleDocumentClick, {
+    ...listenerOptions,
+    capture: true
+  });
   document.addEventListener(
     'keyup',
     (event) => {
@@ -1607,7 +1725,7 @@ export function initHighlightFeature(options = {}) {
       const clickedMark =
         event.target?.closest?.(`mark.${HIGHLIGHT_CLASS}:not([data-xtoc-draft="true"])`) || null;
 
-      if (!inToolbar && !inPopover && !inBadge) {
+      if (event.button === 0 && !event.ctrlKey && !inToolbar && !inPopover && !inBadge) {
         pointerSelecting = true;
         clearTimeout(selectionTimer);
       }
@@ -1619,7 +1737,7 @@ export function initHighlightFeature(options = {}) {
             clickedMark.dataset.xtocHighlightId === activeHighlight.id &&
             isHighlightButtonVisible()
         );
-        if (!clickingSameActiveMark) {
+        if (!clickingSameActiveMark && highlightToolbar?.dataset.state !== 'saving') {
           hideHighlightButton();
         }
       }
@@ -1688,6 +1806,7 @@ export function destroyHighlightFeature() {
   dividerAfterHighlight = null;
   dividerBeforeNote = null;
   loadedHighlights.clear();
+  highlightMutationSeq.clear();
   pendingJumpId = '';
   pendingJumpRetries = 0;
   handledJumpHash = '';

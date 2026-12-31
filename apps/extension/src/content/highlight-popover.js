@@ -70,6 +70,7 @@ export function createHighlightPopoverController({
   let activeId = '';
   let activeUpdatedAt = '';
   let draftContext = null;
+  let sessionSeq = 0;
   let mode = 'read';
   let cachedAnchor = null;
   let cachedFallbackRect = null;
@@ -197,6 +198,7 @@ export function createHighlightPopoverController({
   }
 
   function close({ restoreFocus = false, keepDraft = false } = {}) {
+    sessionSeq++;
     if (positionRaf) {
       cancelAnimationFrame(positionRaf);
       positionRaf = 0;
@@ -213,6 +215,15 @@ export function createHighlightPopoverController({
     if (popover) {
       popover.style.display = 'none';
       setStatus('');
+      // Clear private comment/tag content from light DOM whenever the card closes.
+      const commentText = popover.querySelector('.hl-pop-comment-text');
+      const chips = popover.querySelector('.hl-pop-chips');
+      const noteInput = popover.querySelector('textarea[name="note"]');
+      const tagsInput = popover.querySelector('input[name="tags"]');
+      if (commentText) commentText.textContent = '';
+      if (chips) chips.replaceChildren();
+      if (noteInput) noteInput.value = '';
+      if (tagsInput) tagsInput.value = '';
     }
     if (hadDraft && !keepDraft) {
       onCancelDraft?.();
@@ -237,6 +248,7 @@ export function createHighlightPopoverController({
     const note = noteInput.value;
     const tags = splitClipTagInput(tagsInput.value);
     const hasContent = Boolean(note.trim() || tags.length > 0);
+    const seq = sessionSeq;
 
     if (isDraft) {
       if (!hasContent) {
@@ -248,11 +260,11 @@ export function createHighlightPopoverController({
       setStatus('');
       try {
         await onSaveDraft?.(pendingDraft, { note, tags });
-        if (draftContext !== pendingDraft) return;
+        if (seq !== sessionSeq) return;
         setBusy(false);
         close({ keepDraft: true });
       } catch (error) {
-        if (draftContext !== pendingDraft) return;
+        if (seq !== sessionSeq) return;
         setBusy(false);
         setStatus(error.message || 'Could not save.', 'error');
       }
@@ -287,12 +299,12 @@ export function createHighlightPopoverController({
       if (response.data?.highlight && getHighlight(id)) {
         onUpdated?.(id, response.data.highlight);
       }
-      if (activeId === id) {
+      if (seq === sessionSeq) {
         setBusy(false);
         close();
       }
     } catch (error) {
-      if (activeId !== id) return;
+      if (seq !== sessionSeq) return;
       setBusy(false);
       setStatus(error.message || 'Could not save.', 'error');
     }
@@ -324,6 +336,7 @@ export function createHighlightPopoverController({
       return;
     }
 
+    const seq = sessionSeq;
     setBusy(true);
     setStatus('');
     try {
@@ -341,12 +354,12 @@ export function createHighlightPopoverController({
       if (response.data?.highlight && getHighlight(id)) {
         onUpdated?.(id, response.data.highlight);
       }
-      if (activeId === id) {
+      if (seq === sessionSeq) {
         setBusy(false);
         close();
       }
     } catch (error) {
-      if (activeId !== id) return;
+      if (seq !== sessionSeq) return;
       setBusy(false);
       setStatus(error.message || 'Could not delete.', 'error');
     }
@@ -550,6 +563,7 @@ export function createHighlightPopoverController({
     const anchorDom = anchorElement?.getBoundingClientRect ? anchorElement : null;
     const rectFallback = fallbackRect || (!anchorDom && anchorElement ? anchorElement : null);
     if (!highlight || (!anchorDom && !rectFallback)) return;
+    sessionSeq++;
     if (draftContext) {
       draftContext = null;
       onCancelDraft?.();
@@ -575,6 +589,7 @@ export function createHighlightPopoverController({
     const anchorDom = anchorElement?.getBoundingClientRect ? anchorElement : null;
     const rectFallback = fallbackRect || (!anchorDom && anchorElement ? anchorElement : null);
     if (!draft || (!anchorDom && !rectFallback)) return;
+    sessionSeq++;
     const pop = ensurePopover();
     activeId = '';
     activeUpdatedAt = '';

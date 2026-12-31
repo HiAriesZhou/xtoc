@@ -3,12 +3,17 @@ import { normalizeHighlightStyle } from '../library/model.js';
 export function hasHighlightComment(highlight) {
   if (!highlight) return false;
   if (typeof highlight.note === 'string' && highlight.note.trim()) return true;
-  if (Array.isArray(highlight.tags) && highlight.tags.length > 0) return true;
-  return (
-    highlight.note === undefined &&
-    highlight.tags === undefined &&
-    Boolean(highlight.hasComment)
-  );
+  return Array.isArray(highlight.tags) && highlight.tags.length > 0;
+}
+
+// Selection.toString() inserts newlines across block elements and <br>, while
+// rootText() concatenates text nodes without synthetic separators. Compare
+// non-whitespace characters so multi-paragraph selections pass while genuine
+// text changes are still rejected.
+export function selectionMatchesRangeText(selectionText, rangeText) {
+  const selected = String(selectionText || '').replace(/\s+/g, '');
+  const extracted = String(rangeText || '').replace(/\s+/g, '');
+  return Boolean(selected && selected === extracted);
 }
 
 // Decouple visual mark style from comment retention: removing highlight or underline

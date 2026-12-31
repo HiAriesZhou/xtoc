@@ -15,6 +15,7 @@ import {
   resolveCommentDeletion,
   resolveHighlightToggle,
   routeKeyFromUrl,
+  selectionMatchesRangeText,
   trimSelectionOffsets
 } from '../src/content/highlight-utils.js';
 
@@ -344,13 +345,24 @@ test('findMatchingHighlight matches contained marks, exact or sub-range offsets,
   );
 });
 
-test('hasHighlightComment detects non-empty note text or tags', () => {
+test('hasHighlightComment detects non-empty note text or tags without trusting ad-hoc flags', () => {
   assert.equal(hasHighlightComment(null), false);
   assert.equal(hasHighlightComment({ note: '', tags: [] }), false);
   assert.equal(hasHighlightComment({ note: '   \n\t  ', tags: [] }), false);
   assert.equal(hasHighlightComment({ note: 'Good point', tags: [] }), true);
   assert.equal(hasHighlightComment({ note: '', tags: ['reading'] }), true);
-  assert.equal(hasHighlightComment({ hasComment: true }), true);
+  assert.equal(hasHighlightComment({ hasComment: true }), false);
+});
+
+test('selectionMatchesRangeText tolerates cross-paragraph whitespace while rejecting text changes', () => {
+  assert.equal(
+    selectionMatchesRangeText('First paragraph.\n\nSecond paragraph.', 'First paragraph.Second paragraph.'),
+    true
+  );
+  assert.equal(selectionMatchesRangeText('Line one\nLine two', 'Line one Line two'), true);
+  assert.equal(selectionMatchesRangeText('First paragraph.', 'First paragraphs.'), false);
+  assert.equal(selectionMatchesRangeText('   ', '   '), false);
+  assert.equal(selectionMatchesRangeText('', 'anything'), false);
 });
 
 test('resolveHighlightToggle preserves comments by downgrading to comment style and deletes bare marks', () => {

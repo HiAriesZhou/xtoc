@@ -1052,3 +1052,140 @@ test('highlights view renders Underline and Comment badges and saves style switc
     globalThis.window = prevWindow;
   }
 });
+
+test('bookmarks drawer renders Underline and Comment badges for linked highlights', async () => {
+  const prevDocument = globalThis.document;
+  const prevWindow = globalThis.window;
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  const makeEl = () => ({
+    innerHTML: '',
+    textContent: '',
+    value: '',
+    hidden: false,
+    disabled: false,
+    checked: false,
+    indeterminate: false,
+    dataset: {},
+    style: {},
+    classList: { toggle() {}, add() {}, remove() {} },
+    addEventListener() {},
+    setAttribute() {},
+    querySelector() { return makeEl(); },
+    querySelectorAll() { return []; },
+    append() {},
+    appendChild() {}
+  });
+  globalThis.document = {
+    createElement: () => makeEl(),
+    querySelector: () => null,
+    addEventListener() {},
+    removeEventListener() {},
+    body: { append() {}, appendChild() {} }
+  };
+  try {
+    const { createBookmarksView } = await import('../src/options/bookmarks-view.js');
+    const drawer = {
+      innerHTML: '',
+      onclick: null,
+      querySelector() { return makeEl(); },
+      querySelectorAll() { return []; }
+    };
+    const state = {
+      articles: {
+        article_1: {
+          id: 'article_1',
+          title: 'Systems',
+          canonicalUrl: 'https://x.com/a/status/1',
+          url: 'https://x.com/a/status/1'
+        }
+      },
+      bookmarks: {
+        article_1: {
+          id: 'article_1',
+          markdown: 'Article body',
+          tags: [],
+          note: '',
+          capturedAt: '2026-10-01T00:00:00Z',
+          updatedAt: '2026-10-01T00:00:00Z'
+        }
+      },
+      highlights: {
+        hl_u: {
+          id: 'hl_u',
+          articleId: 'article_1',
+          text: 'Underlined sentence',
+          style: 'underline',
+          tags: [],
+          note: '',
+          createdAt: '2026-10-01T00:00:00Z',
+          updatedAt: '2026-10-01T00:00:00Z'
+        },
+        hl_c: {
+          id: 'hl_c',
+          articleId: 'article_1',
+          text: 'Commented sentence',
+          style: 'comment',
+          tags: [],
+          note: 'My note',
+          createdAt: '2026-10-02T00:00:00Z',
+          updatedAt: '2026-10-02T00:00:00Z'
+        },
+        hl_h: {
+          id: 'hl_h',
+          articleId: 'article_1',
+          text: 'Highlighted sentence',
+          style: 'highlight',
+          tags: [],
+          note: '',
+          createdAt: '2026-10-03T00:00:00Z',
+          updatedAt: '2026-10-03T00:00:00Z'
+        }
+      }
+    };
+    const ctx = {
+      state,
+      ai: { configured: false },
+      dirty: false,
+      toast() {},
+      guard: (fn) => fn,
+      confirmDiscard: () => true,
+      openDrawer(html) {
+        drawer.innerHTML = html;
+        return drawer;
+      },
+      isDrawerOpen: () => Boolean(drawer.innerHTML),
+      closeDrawer() { drawer.innerHTML = ''; },
+      async reload() {},
+      async rpc() { return {}; }
+    };
+    const els = {
+      '#list': makeEl(),
+      '#subtitle': makeEl(),
+      '#selectAll': makeEl(),
+      '#selectionCount': makeEl(),
+      '#search': makeEl(),
+      '#tagFilter': makeEl(),
+      '#exportMenu': makeEl(),
+      '#exportLabel': makeEl(),
+      '.toolbar': makeEl()
+    };
+    const main = {
+      innerHTML: '',
+      onclick: null,
+      onchange: null,
+      oninput: null,
+      querySelector(sel) { return els[sel] || makeEl(); },
+      querySelectorAll() { return []; }
+    };
+
+    const view = createBookmarksView(ctx);
+    view.render(main);
+    await main.onclick({ target: { closest() { return { dataset: { open: 'article_1' } }; } } });
+    assert.match(drawer.innerHTML, /class="meta-kind" data-style="underline">Underline</);
+    assert.match(drawer.innerHTML, /class="meta-kind" data-style="comment">Comment</);
+    assert.doesNotMatch(drawer.innerHTML, /class="meta-kind" data-style="highlight"/);
+  } finally {
+    globalThis.document = prevDocument;
+    globalThis.window = prevWindow;
+  }
+});
