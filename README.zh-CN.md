@@ -102,7 +102,7 @@ XTOC 仅维护和验证 Chrome。解压构建位于 `dist/chromium`，使用 Man
 
 ## 项目链接
 
-[产品网站](https://xtoc.arieszhou.com) · [作者 AriesZhou](https://x.com/AriesZhou) · [参与贡献](apps/extension/CONTRIBUTING.md)
+[产品网站](https://xtoc.arieszhou.com) · [作者 WenXuan](https://x.com/heywenxuan) · [参与贡献](apps/extension/CONTRIBUTING.md)
 
 ## 许可证
 

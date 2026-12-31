@@ -3,7 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Download, Github } from "lucide-react";
-import { chromeStoreUrl, extensionRepoUrl, websiteRepoUrl } from "@/lib/seo";
+import {
+  authorName,
+  authorXUrl,
+  chromeStoreUrl,
+  extensionRepoUrl,
+  websiteRepoUrl,
+} from "@/lib/seo";
 
 type ActiveNav = "home" | "article" | "highlights" | "docs" | "privacy";
 
@@ -88,7 +94,7 @@ export function SiteFooter() {
               <li><Link href="/privacy">Privacy Policy</Link></li>
               <li><a href={extensionRepoUrl} target="_blank" rel="noopener noreferrer">Extension Source</a></li>
               <li><a href={websiteRepoUrl} target="_blank" rel="noopener noreferrer">Website Source</a></li>
-              <li><a href="https://x.com/AriesZhou" target="_blank" rel="noopener noreferrer">By @AriesZhou</a></li>
+              <li><a href={authorXUrl} target="_blank" rel="noopener noreferrer">By {authorName}</a></li>
             </ul>
           </div>
         </div>

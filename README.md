@@ -102,7 +102,7 @@ Saved text, highlights, tags, notes, settings and bookmark import progress (your
 
 ## Project links
 
-[Product website](https://xtoc.arieszhou.com) · [By AriesZhou](https://x.com/AriesZhou) · [Contributing](apps/extension/CONTRIBUTING.md)
+[Product website](https://xtoc.arieszhou.com) · [By WenXuan](https://x.com/heywenxuan) · [Contributing](apps/extension/CONTRIBUTING.md)
 
 ## License
 
