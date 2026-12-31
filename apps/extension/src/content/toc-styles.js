@@ -216,7 +216,8 @@ export const INLINE_TOC_STYLES = `
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 0 0 8px;
+    margin-bottom: 8px;
+    padding: 0;
     scrollbar-width: thin;
     scrollbar-color: var(--xtoc-border) transparent;
   }

@@ -251,14 +251,17 @@ export class InlineToc {
     if (this.host.parentElement !== list || this.host.nextElementSibling !== anchor) {
       list.insertBefore(this.host, anchor);
     }
-    // The next module keeps its own top margin; together they make X's gap.
+    // Keep an opaque band below the card when stuck so sliding modules never
+    // collide with the rounded bottom edge, while preserving X's module gap at rest.
     const anchorMargin = anchor ? Number.parseFloat(getComputedStyle(anchor).marginTop) || 0 : 0;
     const gap = Number.parseFloat(getComputedStyle(list).rowGap) || 0;
-    const paddingBottom = Math.max(0, MODULE_GAP - gap - anchorMargin);
+    const extraGap = Math.max(0, MODULE_GAP - gap - anchorMargin);
+    const paddingBottom = Math.max(MODULE_INSET, extraGap);
+    const marginBottom = extraGap - paddingBottom;
     const listMax = Math.max(MIN_LIST_HEIGHT, Math.min(
       Math.round(window.innerHeight * 0.5), window.innerHeight - top - LIST_RESERVE
     ));
-    const signature = `sidebar:${top}:${paddingBottom}:${listMax}`;
+    const signature = `sidebar:${top}:${paddingBottom}:${marginBottom}:${listMax}`;
     if (signature === this.lastLayoutSignature) return;
     this.lastLayoutSignature = signature;
     Object.assign(this.host.style, {
@@ -266,10 +269,10 @@ export class InlineToc {
       top: `${top}px`,
       left: '',
       width: '',
-      zIndex: '1',
+      zIndex: '2',
       // Pulled up over the spacer's inset, so the card sits where X's first
-      // module did, at rest and when stuck, with an opaque band above it.
-      margin: `-${MODULE_INSET}px 0 0`,
+      // module did, at rest and when stuck, with an opaque band above and below.
+      margin: `-${MODULE_INSET}px 0 ${marginBottom}px`,
       padding: `${MODULE_INSET}px 0 ${paddingBottom}px`,
       background: 'var(--xtoc-bg)'
     });
