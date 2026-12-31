@@ -95,7 +95,7 @@ export function createDataView(ctx) {
           <label class="btn btn-secondary file-btn">Import X CSV<input class="visually-hidden" type="file" accept=".csv,text/csv" multiple data-action="import-data"></label>
         </div>
         <p class="subtle">Sync reads your own X Analytics (X Premium) in an inactive tab. Data stays on this device.</p>
-        <label class="sync-preference"><span>Automatic updates<small>Runs in an inactive tab without taking focus. Stops if sign-in changes.</small></span>
+        <label class="sync-preference"><span>Automatic updates<small>Runs without taking focus. Stops if sign-in changes.</small></span>
           <select class="input" data-action="sync-mode" aria-label="Automatic analytics updates" disabled>
             <option value="manual">Manual only</option>
             <option value="visit">Daily when I open X</option>

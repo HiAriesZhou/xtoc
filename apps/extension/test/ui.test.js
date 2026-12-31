@@ -274,6 +274,7 @@ test('analytics sample preview disables Digest download, strips external sample 
     });
     assert.match(main.innerHTML, /Sample preview/);
     assert.doesNotMatch(main.innerHTML, /data-action="digest"/, 'Sample preview must not expose Digest download');
+    assert.doesNotMatch(main.innerHTML, /class="a-sync"/, 'Sample preview must not show idle sync status line');
 
     // Open a sample post drawer and verify no broken external links to sample_reader.
     const sample = createSampleAnalyticsAccount(Date.now());
@@ -298,6 +299,7 @@ test('analytics sample preview disables Digest download, strips external sample 
     assert.equal(drawerHtml, '', 'Arriving real data must close stale sample post drawer');
     assert.doesNotMatch(main.innerHTML, /Sample preview/, 'Real data must clear sample preview');
     assert.match(main.innerHTML, /data-action="digest"/, 'Real account must expose Digest download');
+    assert.match(main.innerHTML, /class="a-sync"/, 'Real account must show sync status line');
 
     // Deleting the last real account via #data must return to the opt-in intro card, not resurrect Sample preview.
     await ctx.rpc('analytics:clear', { accountId: '123456' });

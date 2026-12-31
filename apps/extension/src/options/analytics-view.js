@@ -115,7 +115,7 @@ export function createAnalyticsView(ctx) {
             ${hasAccount ? `<button type="button" class="btn btn-primary" data-action="sync"${running ? ' disabled' : ''}>${running ? 'Syncing…' : 'Sync from X'}</button>` : ''}
           </div>
         </header>
-        <div class="a-sync-wrap">${syncWrap(loaded.sync, hasAccount)}</div>
+        <div class="a-sync-wrap">${syncWrap(loaded.sync, Boolean(account && !isSample))}</div>
       </div>`;
   }
 
@@ -298,7 +298,8 @@ export function createAnalyticsView(ctx) {
       const next = await ctx.rpc('analytics:load');
       if (!loaded || !isAnalyticsRoute()) return;
       loaded.sync = next.sync; loaded.prefs = next.prefs;
-      const hasAccount = Boolean(activeAccount(accountList(loaded.data)).account);
+      const active = activeAccount(accountList(loaded.data));
+      const hasAccount = Boolean(active.account && !active.isSample);
       const line = main.querySelector('.a-sync-wrap');
       if (line) line.innerHTML = syncWrap(next.sync, hasAccount);
       const pause = main.querySelector('[data-action="pause-sync"]');
