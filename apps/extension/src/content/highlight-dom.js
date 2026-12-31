@@ -1,6 +1,6 @@
 // DOM text-node, offset, and <mark> wrapping helpers for in-page highlights.
 import { normalizeHighlightStyle } from '../library/model.js';
-import { findArticleContainer } from './page-utils.js';
+import { findArticleContainer, LONGFORM_BODY, POST_TEXT } from './page-utils.js';
 import { trimSelectionOffsets } from './highlight-utils.js';
 
 export const TOOLBAR_ID = 'xtoc-highlight-toolbar';
@@ -16,8 +16,8 @@ export const COMMENT_BADGE_CLASS = 'xtoc-comment-badge';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const CONTEXT_LENGTH = 80;
 const ROOT_SELECTORS = [
-  ['longform', '[data-testid="longformRichTextComponent"]'],
-  ['tweet', '[data-testid="tweetText"]'],
+  ['longform', LONGFORM_BODY],
+  ['tweet', POST_TEXT],
   ['read-view', '[data-testid="twitterArticleReadView"]']
 ];
 const IGNORED_ANCESTORS = `#${TOOLBAR_ID}, #${BUTTON_ID}, #${POPOVER_ID}, #${JUMP_NOTICE_ID}, #twitter-toc-panel, #xtoc-inline-toc, .${COMMENT_BADGE_CLASS}`;

@@ -1,4 +1,8 @@
 import { ANCHOR_SIZE, MAX_COVERED } from '../library/bookmark-import.js';
+import { findProfileLink, LONGFORM_BODY, POST_TEXT } from './page-utils.js';
+
+const BOOKMARK_ARIA_RE = /bookmark|书签|書籤|ブックマーク/i;
+const STATUS_PATH_RE = /^(?:https?:\/\/(?:x|twitter)\.com)?\/[^/]+\/status(?:es)?\/\d+\/?$/;
 
 // X moved Bookmarks from /i/bookmarks into a tab of /i/history. Both routes are
 // supported; the History page also has a Likes tab, so each post is checked.
@@ -6,16 +10,38 @@ export function isBookmarksRoute(pathname) {
   return /^\/i\/(?:bookmarks|history)(?:\/|$)/.test(pathname);
 }
 
-// X renders the bookmark action as "removeBookmark" once a post is saved. This
-// does not depend on UI language or which History tab is open.
+// X marks a saved post either with data-testid="removeBookmark" (legacy) or a
+// pressed bookmark button with aria-pressed="true". Requiring a bookmark label
+// ensures liked posts on the History Likes tab are never misclassified.
 export function isBookmarkedTweet(node) {
-  return Boolean(node.querySelector('[data-testid="removeBookmark"]'));
+  if (node.querySelector?.('[data-testid="removeBookmark"]')) return true;
+  const pressed = node.querySelectorAll?.('button[aria-pressed="true"][aria-label]') || [];
+  return Array.from(pressed).some((button) => BOOKMARK_ARIA_RE.test(button.getAttribute?.('aria-label') || ''));
+}
+
+// Reads a post's canonical status link from legacy <time> wrappers or modern
+// header links outside the post body (ignoring /analytics or /photo subpaths).
+export function postStatusUrl(node) {
+  const legacy = node?.querySelector?.('time')?.closest?.('a')?.href;
+  if (legacy) return legacy;
+  const body = node?.querySelector?.(LONGFORM_BODY) || node?.querySelector?.(POST_TEXT);
+  const links = node?.querySelectorAll ? Array.from(node.querySelectorAll('a[href*="/status/"]')) : [];
+  let fallback = null;
+  for (const link of links) {
+    if (body?.contains?.(link)) continue;
+    const raw = link.getAttribute?.('href') || link.href || '';
+    if (!STATUS_PATH_RE.test(raw)) continue;
+    const full = link.href || (raw.startsWith('/') ? `https://x.com${raw}` : raw);
+    if (link.getAttribute?.('aria-current') === 'page') return full;
+    if (!fallback) fallback = full;
+  }
+  return fallback;
 }
 
 // Never share a boundary between accounts, folders, or History tabs. If the UI
 // does not identify the account/list, import normally without an early stop.
 export function importScope(doc, pathname) {
-  const profile = doc.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href');
+  const profile = findProfileLink(doc)?.getAttribute?.('href');
   const account = profile?.match(/^\/(\w{1,15})\/?$/)?.[1]?.toLowerCase();
   if (!account) return null;
   const folder = pathname.match(/^\/i\/bookmarks(?:\/(\d+))?\/?$/);

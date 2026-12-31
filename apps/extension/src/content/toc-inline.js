@@ -1,5 +1,6 @@
 // Quiet article contents that looks like part of X: a module at the top of X's
 // right column on article pages, or a card beside the Focus mode column.
+import { findArticleContainer } from './page-utils.js';
 import { areTocEntriesEqual } from './navigation-utils.js';
 import { areHighlightCountsEqual } from './reading-map-utils.js';
 import { applyPageTheme, readPageThemeName, samplePageTheme } from './page-theme.js';
@@ -41,6 +42,17 @@ const MORE =
 // footer). Climb from a module, not down from the column: the column's outer
 // wrapper also has two children, a spacer and the sticky container.
 function findSidebarList() {
+  // New X uses a sibling <aside> with a sticky search row and a flex gap.
+  // Hidden sidebars remain in the DOM at narrow widths.
+  const column = document.querySelector('main + aside');
+  if (column?.offsetWidth) {
+    const search = column.querySelector('[role="search"]');
+    for (let row = search; row && row !== column; row = row.parentElement) {
+      if (getComputedStyle(row).position === 'sticky' && row.parentElement.querySelector(':scope > section')) {
+        return row.parentElement;
+      }
+    }
+  }
   const sidebar = document.querySelector(SIDEBAR_SELECTOR);
   let row = sidebar?.querySelector('aside, section, nav');
   while (row && row !== sidebar) {
@@ -58,7 +70,8 @@ function measureSidebarList(list) {
   let anchor = null;
   for (const child of list.children) {
     if (child.id === INLINE_TOC_ID) continue;
-    const fixed = getComputedStyle(child).position === 'fixed';
+    const position = getComputedStyle(child).position;
+    const fixed = position === 'fixed' || (position === 'sticky' && child.querySelector('[role="search"]'));
     if (fixed) {
       if (!search) search = child;
     } else if (!anchor && child.textContent.trim()) {
@@ -71,7 +84,8 @@ function measureSidebarList(list) {
 }
 
 function focusGutter() {
-  const column = document.querySelector(FOCUS_COLUMN_SELECTOR);
+  const column = document.querySelector(FOCUS_COLUMN_SELECTOR) ||
+    (document.querySelector('.x-article-body') && findArticleContainer());
   if (!column) return null;
   return gutterCardGeometry({
     columnRight: column.getBoundingClientRect().right,
@@ -119,8 +133,8 @@ export class InlineToc {
       this.unmount();
       return;
     }
-    const sidebarList = findSidebarList();
-    const focusRoute = !sidebarList && isFocusRoute(window.location.href);
+    const focusRoute = isFocusRoute(window.location.href);
+    const sidebarList = focusRoute ? null : findSidebarList();
     const gutter = focusRoute ? focusGutter() : null;
     const placement = chooseTocPlacement({
       pageKind,
@@ -176,8 +190,8 @@ export class InlineToc {
           </button>
           <button class="more" type="button" aria-label="Contents options" aria-haspopup="menu" aria-expanded="false">${MORE}</button>
           <div class="menu" role="menu" hidden>
-            <button type="button" role="menuitem" data-action="popout">Pop out contents</button>
-            <button type="button" role="menuitem" data-action="library">Open Library</button>
+            <button type="button" role="menuitem" data-action="popout">Pop out</button>
+            <button type="button" role="menuitem" data-action="library">Library</button>
             <button type="button" role="menuitem" data-action="hide">Hide on articles</button>
           </div>
         </div>
@@ -233,8 +247,11 @@ export class InlineToc {
     }
     // The next module keeps its own top margin; together they make X's gap.
     const anchorMargin = anchor ? Number.parseFloat(getComputedStyle(anchor).marginTop) || 0 : 0;
-    const paddingBottom = Math.max(0, MODULE_GAP - anchorMargin);
-    const listMax = Math.max(MIN_LIST_HEIGHT, window.innerHeight - top - LIST_RESERVE);
+    const gap = Number.parseFloat(getComputedStyle(list).rowGap) || 0;
+    const paddingBottom = Math.max(0, MODULE_GAP - gap - anchorMargin);
+    const listMax = Math.max(MIN_LIST_HEIGHT, Math.min(
+      Math.round(window.innerHeight * 0.5), window.innerHeight - top - LIST_RESERVE
+    ));
     const signature = `sidebar:${top}:${paddingBottom}:${listMax}`;
     if (signature === this.lastLayoutSignature) return;
     this.lastLayoutSignature = signature;

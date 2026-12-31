@@ -1,6 +1,32 @@
 // DOM and extension-context helpers shared by the content-script features.
 import { isSameAuthorCanonicalUrl } from './highlight-utils.js';
 
+export const LONGFORM_BODY = '[data-testid="longformRichTextComponent"], .x-article-body';
+export const POST_TEXT = '[data-testid="tweetText"], div[dir="auto"][lang].whitespace-pre-wrap';
+
+const X_RESERVED_PATHS = new Set([
+  'home', 'explore', 'notifications', 'messages', 'search', 'settings', 'compose',
+  'i', 'tos', 'privacy', 'logout', 'login', 'signup', 'jobs', 'lists',
+  'bookmarks', 'communities', 'premium', 'grok'
+]);
+
+// Finds the signed-in account's Profile link in X's primary nav across legacy
+// and current DOMs, without relying solely on English aria-labels.
+export function findProfileLink(doc) {
+  const legacy = doc?.querySelector?.('[data-testid="AppTabBar_Profile_Link"]');
+  if (legacy?.getAttribute?.('href')) return legacy;
+  const labeled = doc?.querySelector?.('nav a[aria-label="Profile"]');
+  if (labeled?.getAttribute?.('href')) return labeled;
+  const navLinks = doc?.querySelectorAll?.('nav a[href]') || [];
+  for (const link of navLinks) {
+    if (!link.getAttribute?.('aria-label')) continue;
+    const href = link.getAttribute('href') || '';
+    const match = href.match(/^\/(\w{1,15})\/?$/);
+    if (match && !X_RESERVED_PATHS.has(match[1].toLowerCase())) return link;
+  }
+  return null;
+}
+
 const EXTENSION_UI_SELECTOR = [
   '#twitter-toc-panel',
   '#xtoc-highlight-toolbar',
@@ -96,9 +122,44 @@ export function extractAuthor(node, fallbackUrl = '') {
     authorName = nameCandidate || userNameText.split('@')[0].trim() || null;
   }
 
-  if (!authorHandle && fallbackUrl) {
-    const statusMatch = fallbackUrl.match(/^https?:\/\/(?:x|twitter)\.com\/([^/]+)\/status/);
-    authorHandle = statusMatch ? `@${statusMatch[1]}` : null;
+  const urlMatch = fallbackUrl?.match(
+    /^https?:\/\/(?:x|twitter)\.com\/([^/]+)\/(?:status(?:es)?|article)(?:\/|$)/
+  );
+  const fallbackHandle =
+    urlMatch && !X_RESERVED_PATHS.has(urlMatch[1].toLowerCase()) ? `@${urlMatch[1]}` : null;
+
+  if (!userName && node?.querySelectorAll) {
+    const body = node.querySelector?.(LONGFORM_BODY) || node.querySelector?.(POST_TEXT);
+    const profileLinks = [];
+    for (const link of Array.from(node.querySelectorAll('a[href]'))) {
+      if (body?.contains?.(link)) continue;
+      const href = link.getAttribute?.('href') || link.href || '';
+      const match = href.match(/^(?:https?:\/\/(?:x|twitter)\.com)?\/(\w{1,15})\/?$/);
+      if (!match || X_RESERVED_PATHS.has(match[1].toLowerCase())) continue;
+      profileLinks.push({
+        handle: `@${match[1]}`,
+        text: normalizeWhitespace(link.textContent || '')
+      });
+    }
+    if (!authorHandle) {
+      const explicit = profileLinks.find((item) => item.text.toLowerCase() === item.handle.toLowerCase());
+      authorHandle =
+        explicit?.handle ||
+        fallbackHandle ||
+        profileLinks.find((item) => item.text)?.handle ||
+        null;
+    }
+    if (!authorName && authorHandle) {
+      const target = authorHandle.toLowerCase();
+      authorName =
+        profileLinks.find(
+          (item) => item.handle.toLowerCase() === target && item.text && !item.text.startsWith('@')
+        )?.text || null;
+    }
+  }
+
+  if (!authorHandle && fallbackHandle) {
+    authorHandle = fallbackHandle;
   }
 
   return { authorName, authorHandle };
@@ -110,6 +171,7 @@ export function extractArticleTitle(
 ) {
   const titleEl =
     node?.querySelector?.('[data-testid="twitter-article-title"]') ||
+    (node?.querySelector?.('.x-article-body') && node.querySelector('h1')) ||
     (allowDocumentTitle ? document.querySelector('[data-testid="twitter-article-title"]') : null);
   const titleText = titleEl?.textContent?.trim();
   if (titleText) return titleText;
@@ -140,6 +202,17 @@ export function getPublishedAt(node) {
 
 // Find the article container (handles both regular tweet and fullscreen article views)
 export function findArticleContainer() {
+  // The current Focus reader has no <main> or <article>. Find the smallest
+  // container with both title and body, excluding the surrounding timeline.
+  const body = document.querySelector('.x-article-body');
+  if (body) {
+    const post = body.closest('article');
+    if (post) return post;
+    for (let parent = body.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+      if (parent.querySelector('h1')) return parent;
+    }
+    return body;
+  }
   // Try regular tweet article first
   let container = document.querySelector('article');
   if (container) return container;

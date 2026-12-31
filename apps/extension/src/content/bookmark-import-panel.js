@@ -4,8 +4,11 @@
 import { contentId, xUrl } from '../library/model.js';
 import { captureNode, sendToLibrary } from './library-capture.js';
 import { applyPageTheme, readPageThemeName, samplePageTheme } from './page-theme.js';
-import { closeMenuOutside, importCommands, importLabel, importProgress, importScope, isBookmarkedTweet, isBookmarksRoute } from './bookmark-import-utils.js';
+import { closeMenuOutside, importCommands, importLabel, importProgress, importScope, isBookmarkedTweet, isBookmarksRoute, postStatusUrl } from './bookmark-import-utils.js';
 import { startImportScroll } from './bookmark-import-scroll.js';
+
+const POST_SELECTOR = 'article[data-testid="tweet"], main article';
+const PROGRESS_SELECTOR = '[data-testid="primaryColumn"] [role="progressbar"], main [role="progressbar"]';
 
 const SCAN_DELAY_MS = 1500;
 const MAX_ITEMS = 1000;
@@ -150,8 +153,8 @@ export function initBookmarkImport() {
     let previous = '';
     for (let elapsed = 0; elapsed < SCAN_DELAY_MS && !stopped && !paused && current(); elapsed += 250) {
       await delay(250);
-      const first = [...document.querySelectorAll('article[data-testid="tweet"] time')]
-        .map((time) => time.closest('a')?.href).filter((url) => xUrl(url))
+      const first = [...document.querySelectorAll(POST_SELECTOR)]
+        .map(postStatusUrl).filter((url) => xUrl(url))
         .map(contentId).find((id) => !seen.has(id));
       if (first && first === previous) return;
       previous = first;
@@ -162,8 +165,8 @@ export function initBookmarkImport() {
   // queue separates scrolling from the serial background writer.
   function collectVisible({ seen, pending, queued, unsettled, progress, limit }) {
     let settling = false;
-    for (const node of document.querySelectorAll('article[data-testid="tweet"]')) {
-      const link = node.querySelector('time')?.closest('a')?.href;
+    for (const node of document.querySelectorAll(POST_SELECTOR)) {
+      const link = postStatusUrl(node);
       if (!link || !xUrl(link)) {
         if (isBookmarkedTweet(node)) progress.fail();
         continue;
@@ -314,7 +317,7 @@ export function initBookmarkImport() {
           reason = 'limit';
           break;
         }
-        const loading = Boolean(document.querySelector('[data-testid="primaryColumn"] [role="progressbar"]'));
+        const loading = Boolean(document.querySelector(PROGRESS_SELECTOR));
         if (idleMs >= IDLE_MS && !loading) {
           const atBottom = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 4;
           if (!atBottom) reason = 'incomplete';

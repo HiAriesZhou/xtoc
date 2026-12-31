@@ -1,6 +1,6 @@
 // Reads the table of contents from a long-form X article.
 import { classifyXPage } from './navigation-utils.js';
-import { findArticleContainer } from './page-utils.js';
+import { findArticleContainer, LONGFORM_BODY } from './page-utils.js';
 
 // Get heading level from element (handles Twitter/X custom classes)
 function getHeaderLevel(header) {
@@ -14,7 +14,7 @@ function getHeaderLevel(header) {
 const LONGFORM_MARKERS = [
   '[data-testid="twitterArticleReadView"]',
   '[data-testid="twitter-article-title"]',
-  '[data-testid="longformRichTextComponent"]',
+  LONGFORM_BODY,
   '.longform-header-one, .longform-header-two, .longform-header-three'
 ].join(', ');
 
@@ -42,7 +42,8 @@ export function extractTOC() {
 
   // First, try to find the article title using data-testid="twitter-article-title"
   let titleText = null;
-  let titleElement = document.querySelector('[data-testid="twitter-article-title"]');
+  const body = article.querySelector('.x-article-body');
+  let titleElement = (body && article.querySelector('h1')) || document.querySelector('[data-testid="twitter-article-title"]');
 
   // If not found, try h1 outside of nav/header/footer
   if (!titleElement) {
@@ -79,10 +80,11 @@ export function extractTOC() {
   }
 
   // Get all other headers (h2-h6) from the article
-  const headers = article.querySelectorAll(
+  const headers = (body || article).querySelectorAll(
     '.longform-header-one, .longform-header-two, .longform-header-three, h2, h3, h4, h5, h6'
   );
 
+  const sectionEntries = [];
   headers.forEach((header, index) => {
     if (header.closest('nav') || header.closest('footer') || header.closest('header')) {
       return;
@@ -98,22 +100,33 @@ export function extractTOC() {
       return;
     }
 
-    const level = getHeaderLevel(header);
-    const id = `toc-header-${index}`;
-
-    headerElements.push({
-      id,
+    sectionEntries.push({
+      id: `toc-header-${index}`,
       element: header,
       text,
-      level
-    });
-
-    toc.push({
-      id,
-      text,
-      level
+      level: getHeaderLevel(header)
     });
   });
+
+  // Normalize section levels so articles whose top body headings are <h3>
+  // (such as current X articles) start at level 2 instead of indenting every row.
+  const minLevel = sectionEntries.reduce((min, item) => Math.min(min, item.level), Infinity);
+  const levelShift = Number.isFinite(minLevel) && minLevel > 2 ? minLevel - 2 : 0;
+
+  for (const entry of sectionEntries) {
+    const level = Math.min(4, Math.max(2, entry.level - levelShift));
+    headerElements.push({
+      id: entry.id,
+      element: entry.element,
+      text: entry.text,
+      level
+    });
+    toc.push({
+      id: entry.id,
+      text: entry.text,
+      level
+    });
+  }
 
   return { toc, headers: headerElements };
 }
