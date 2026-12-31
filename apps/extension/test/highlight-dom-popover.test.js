@@ -411,3 +411,134 @@ test('popover clears private comment text on close and ignores stale in-flight s
     controller.destroy();
   });
 });
+
+test('popover preserves open-time expectedUpdatedAt across background refreshes and updates it on explicit mode transitions', async () => {
+  await withFakeDom(async (doc) => {
+    const sent = [];
+    globalThis.chrome = {
+      runtime: {
+        id: 'test-ext',
+        sendMessage(message) {
+          sent.push(message);
+          return Promise.resolve({
+            ok: true,
+            data: { highlight: { ...store.get(message.payload.id), updatedAt: '2026-12-31T00:05:00Z' } }
+          });
+        }
+      }
+    };
+
+    const { createHighlightPopoverController } = await import(
+      '../src/content/highlight-popover.js'
+    );
+
+    const store = new Map([
+      [
+        'hl_h',
+        {
+          id: 'hl_h',
+          articleId: 'article_1',
+          style: 'highlight',
+          note: 'Initial note',
+          tags: ['t1'],
+          updatedAt: '2026-12-31T00:00:00Z'
+        }
+      ],
+      [
+        'hl_c',
+        {
+          id: 'hl_c',
+          articleId: 'article_1',
+          style: 'comment',
+          note: 'Comment only',
+          tags: [],
+          updatedAt: '2026-12-31T00:00:00Z'
+        }
+      ]
+    ]);
+    const deleted = [];
+    const anchor = doc.createElement('button');
+    doc.body.appendChild(anchor);
+
+    const controller = createHighlightPopoverController({
+      getHighlight: (id) => store.get(id),
+      getArticleId: () => 'article_1',
+      onUpdated: (id, updated) => store.set(id, updated),
+      onDeleteHighlight: async (id) => {
+        deleted.push(id);
+        return true;
+      }
+    });
+
+    // 1. Open in edit mode at T1, then simulate another tab updating the record to T2 in the background.
+    controller.open(store.get('hl_h'), anchor, { mode: 'edit' });
+    const pop = doc.querySelector('#xtoc-highlight-popover');
+    const form = pop.querySelector('.hl-pop-form');
+    store.set('hl_h', { ...store.get('hl_h'), note: 'Other tab edit', updatedAt: '2026-12-31T00:01:00Z' });
+
+    pop.querySelector('textarea[name="note"]').value = 'Local stale draft';
+    form.dispatchEvent({ type: 'submit', preventDefault() {} });
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(sent.length, 1);
+    assert.equal(
+      sent[0].payload.expectedUpdatedAt,
+      '2026-12-31T00:00:00Z',
+      'save() must send the open-time baseline updatedAt, not the background-refreshed timestamp'
+    );
+
+    // 2. Open in read mode at T2, then background refresh advances store to T3; deleting from read mode
+    // must still send T2 (not T3).
+    store.set('hl_h', { ...store.get('hl_h'), note: 'Version 2', updatedAt: '2026-12-31T00:02:00Z' });
+    controller.open(store.get('hl_h'), anchor, { mode: 'read' });
+    const readBody = pop.querySelector('.hl-pop-read-body');
+    readBody.scrollTop = 120;
+    store.set('hl_h', { ...store.get('hl_h'), note: 'Version 3', updatedAt: '2026-12-31T00:03:00Z' });
+
+    const readDeleteBtn = pop.querySelector('.hl-pop-read').querySelector('[data-action="delete"]');
+    readDeleteBtn.dispatchEvent({ type: 'click', preventDefault() {} });
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(sent.length, 2);
+    assert.equal(
+      sent[1].payload.expectedUpdatedAt,
+      '2026-12-31T00:02:00Z',
+      'handleDeleteComment() clear must send the displayed baseline updatedAt'
+    );
+
+    // 3. Comment-only delete refuses silent deletion when another tab modified the record.
+    controller.open(store.get('hl_c'), anchor, { mode: 'read' });
+    assert.equal(readBody.scrollTop, 0, 'renderReadView must reset scrollTop to the top');
+    store.set('hl_c', { ...store.get('hl_c'), note: 'Other tab comment', updatedAt: '2026-12-31T00:04:00Z' });
+    readDeleteBtn.dispatchEvent({ type: 'click', preventDefault() {} });
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual(deleted, [], 'Stale comment-only delete must not call onDeleteHighlight');
+    assert.equal(controller.isOpen(), true);
+    assert.match(pop.querySelector('.hl-pop-status').textContent, /changed in another tab/i);
+
+    // 4. Clicking Edit loads the latest text and advances expectedUpdatedAt to match what is shown.
+    const editBtn = pop.querySelector('[data-action="edit"]');
+    editBtn.dispatchEvent({ type: 'click', preventDefault() {} });
+    assert.equal(pop.querySelector('textarea[name="note"]').value, 'Other tab comment');
+    form.dispatchEvent({ type: 'submit', preventDefault() {} });
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(sent.length, 3);
+    assert.equal(
+      sent[2].payload.expectedUpdatedAt,
+      '2026-12-31T00:04:00Z',
+      'Entering Edit refreshes the form from current and must sync expectedUpdatedAt'
+    );
+
+    // 5. Cancelling back to Read refreshes the view and syncs expectedUpdatedAt.
+    store.set('hl_h', { ...store.get('hl_h'), note: 'Before cancel', updatedAt: '2026-12-31T00:06:00Z' });
+    controller.open(store.get('hl_h'), anchor, { mode: 'edit' });
+    store.set('hl_h', { ...store.get('hl_h'), note: 'After cancel', updatedAt: '2026-12-31T00:07:00Z' });
+    const cancelBtn = pop.querySelector('[data-action="cancel"]');
+    cancelBtn.dispatchEvent({ type: 'click', preventDefault() {} });
+    assert.equal(pop.querySelector('.hl-pop-comment-text').textContent, 'After cancel');
+    readDeleteBtn.dispatchEvent({ type: 'click', preventDefault() {} });
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(sent.length, 4);
+    assert.equal(sent[3].payload.expectedUpdatedAt, '2026-12-31T00:07:00Z');
+
+    controller.destroy();
+  });
+});

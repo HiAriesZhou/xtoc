@@ -13,6 +13,7 @@ import {
   isSameAuthorCanonicalUrl,
   planHighlightWraps,
   resolveCommentDeletion,
+  resolveDuplicateDraftAction,
   resolveHighlightToggle,
   routeKeyFromUrl,
   selectionMatchesRangeText,
@@ -410,5 +411,25 @@ test('resolveCommentDeletion deletes comment-only records and clears comments on
   assert.deepEqual(resolveCommentDeletion({ style: 'highlight', note: 'Mine' }), { op: 'clear' });
   assert.deepEqual(resolveCommentDeletion({ style: 'underline', note: 'Mine' }), { op: 'clear' });
   assert.deepEqual(resolveCommentDeletion({ note: 'Legacy highlight' }), { op: 'clear' });
+});
+
+test('resolveDuplicateDraftAction attaches only to uncommented records and flags existing comments as conflicts', () => {
+  assert.deepEqual(resolveDuplicateDraftAction(null), { op: 'none' });
+  assert.deepEqual(
+    resolveDuplicateDraftAction({ id: 'hl_1', style: 'highlight', note: '', tags: [] }),
+    { op: 'attach' }
+  );
+  assert.deepEqual(
+    resolveDuplicateDraftAction({ id: 'hl_2', style: 'underline', note: '   ', tags: [] }),
+    { op: 'attach' }
+  );
+  assert.deepEqual(
+    resolveDuplicateDraftAction({ id: 'hl_3', style: 'highlight', note: 'Existing note', tags: [] }),
+    { op: 'conflict' }
+  );
+  assert.deepEqual(
+    resolveDuplicateDraftAction({ id: 'hl_4', style: 'comment', note: '', tags: ['reading'] }),
+    { op: 'conflict' }
+  );
 });
 

@@ -419,6 +419,12 @@ async function dispatch(message, sender) {
         });
         return { highlight: state.highlights[payload.id] };
       }
+      if (
+        payload.expectedUpdatedAt !== undefined &&
+        payload.expectedUpdatedAt !== (existing.updatedAt || '')
+      ) {
+        throw new Error('This item changed in another tab. Reopen it before deleting.');
+      }
       mutate(state, 'delete', { type: 'highlight', ids: [payload.id] });
       return { deleted: payload.id };
     }, txOptions);

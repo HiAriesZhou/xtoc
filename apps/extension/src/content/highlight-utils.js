@@ -38,6 +38,14 @@ export function resolveCommentDeletion(existing) {
   return currentStyle === 'comment' ? { op: 'delete' } : { op: 'clear' };
 }
 
+// When a bare-selection comment draft collides with an existing record, attach
+// the new comment only if that passage has no comment yet; otherwise reject so
+// a comment created in another tab is never silently overwritten.
+export function resolveDuplicateDraftAction(existing) {
+  if (!existing) return { op: 'none' };
+  return hasHighlightComment(existing) ? { op: 'conflict' } : { op: 'attach' };
+}
+
 const contextMatches = (source, start, end, highlight) => {
   const contextBefore = String(highlight?.contextBefore || '').trim();
   const contextAfter = String(highlight?.contextAfter || '').trim();

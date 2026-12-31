@@ -125,6 +125,12 @@
 .meta-kind[data-style='comment'] {
   background: var(--xtoc-surface-muted);
   color: var(--xtoc-text-muted);
+  box-shadow: inset 0 0 0 1px var(--xtoc-border);
+}
+.row:hover .meta-kind[data-style='comment'],
+.row.is-open .meta-kind[data-style='comment'],
+.drawer-hl-item .meta-kind[data-style='comment'] {
+  background: var(--xtoc-surface);
 }
 .clamp-2, .clamp-3 { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; }
 .clamp-2 { -webkit-line-clamp: 2; }
