@@ -907,8 +907,11 @@ test('highlights view renders Underline and Comment badges and saves style switc
   };
   try {
     const { createHighlightsView } = await import('../src/options/highlights-view.js');
+    const { mutate } = await import('../src/library/model.js');
     const rpcs = [];
-    const styleInput = { value: 'underline' };
+    const styleInput = { value: '' };
+    const tagsInput = { value: '' };
+    const noteInput = { value: '' };
     const styleBtns = [
       { dataset: { styleChoice: 'highlight' }, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } },
       { dataset: { styleChoice: 'underline' }, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } },
@@ -918,8 +921,8 @@ test('highlights view renders Underline and Comment badges and saves style switc
       onsubmit: null,
       elements: {
         style: styleInput,
-        tags: { value: 'reading' },
-        note: { value: 'Worth revisiting' }
+        tags: tagsInput,
+        note: noteInput
       }
     };
     const drawer = {
@@ -982,6 +985,18 @@ test('highlights view renders Underline and Comment badges and saves style switc
       confirmDiscard: () => true,
       openDrawer(html) {
         drawer.innerHTML = html;
+        const styleMatch = html.match(/name="style"\s+value="([^"]*)"/);
+        const tagsMatch = html.match(/name="tags"\s+value="([^"]*)"/);
+        const noteMatch = html.match(/name="note"[^>]*>([\s\S]*?)<\/textarea>/);
+        styleInput.value = styleMatch ? styleMatch[1] : '';
+        tagsInput.value = tagsMatch ? tagsMatch[1] : '';
+        noteInput.value = noteMatch ? noteMatch[1] : '';
+        for (const btn of styleBtns) {
+          const pressedMatch = html.match(
+            new RegExp(`data-style-choice="${btn.dataset.styleChoice}"\\s+aria-pressed="([^"]*)"`)
+          );
+          btn.attrs['aria-pressed'] = pressedMatch ? pressedMatch[1] : '';
+        }
         return drawer;
       },
       isDrawerOpen: () => Boolean(drawer.innerHTML),
@@ -989,6 +1004,9 @@ test('highlights view renders Underline and Comment badges and saves style switc
       async reload() {},
       async rpc(action, payload) {
         rpcs.push({ action, payload });
+        if (action === 'library:edit') {
+          mutate(state, 'edit', payload, '2026-12-31T00:00:00Z');
+        }
         return {};
       }
     };
@@ -1030,6 +1048,9 @@ test('highlights view renders Underline and Comment badges and saves style switc
 
     await main.onclick({ target: { closest() { return { dataset: { open: 'hl_u' } }; } } });
     assert.match(drawer.innerHTML, /<span class="eyebrow">Underline<\/span>/);
+    assert.equal(styleInput.value, 'underline');
+    assert.equal(tagsInput.value, 'reading');
+    assert.equal(noteInput.value, '');
     assert.match(drawer.innerHTML, /data-style-choice="underline" aria-pressed="true"/);
     assert.match(drawer.innerHTML, /data-style-choice="comment" aria-pressed="false"/);
     assert.match(drawer.innerHTML, /<span>Comment<\/span><textarea class="input" name="note"/);
@@ -1041,12 +1062,32 @@ test('highlights view renders Underline and Comment badges and saves style switc
     assert.equal(styleBtns[2].attrs['aria-pressed'], 'true');
     assert.equal(ctx.dirty, true);
 
+    noteInput.value = 'Worth revisiting';
     await editForm.onsubmit({ preventDefault() {}, target: editForm });
     assert.equal(rpcs.length, 1);
     assert.equal(rpcs[0].action, 'library:edit');
     assert.equal(rpcs[0].payload.style, 'comment');
     assert.equal(rpcs[0].payload.note, 'Worth revisiting');
     assert.deepEqual(rpcs[0].payload.tags, ['reading']);
+    assert.equal(ctx.dirty, false);
+
+    // Opening a comment-only highlight hydrates Comment eyebrow and active comment style choice.
+    await main.onclick({ target: { closest() { return { dataset: { open: 'hl_c' } }; } } });
+    assert.match(drawer.innerHTML, /<span class="eyebrow">Comment<\/span>/);
+    assert.equal(styleInput.value, 'comment');
+    assert.equal(noteInput.value, 'Interesting framing');
+    assert.equal(tagsInput.value, '');
+    assert.equal(styleBtns[2].attrs['aria-pressed'], 'true');
+
+    // Submitting a comment-only highlight with empty note and tags is rejected by model validation.
+    noteInput.value = '   ';
+    tagsInput.value = '';
+    ctx.dirty = true;
+    await assert.rejects(
+      () => editForm.onsubmit({ preventDefault() {}, target: editForm }),
+      /Add a comment or tag, or choose Highlight or Underline\./
+    );
+    assert.equal(ctx.dirty, true);
   } finally {
     globalThis.document = prevDocument;
     globalThis.window = prevWindow;

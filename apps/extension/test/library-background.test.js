@@ -271,10 +271,24 @@ test('highlights:delete supports article-to-status cross-mode, sender.tab.url fa
   assert.equal(loaded.ok, true);
   assert.deepEqual(localGetCalls, [['twitterTocExcerpts']]);
 
-  // Same author's status tab (matched via sender.tab.url) claiming article_555555 can delete.
+  // Same author's status tab (matched via sender.tab.url) claiming article_555555 can delete,
+  // but a stale expectedUpdatedAt is rejected so concurrent comment edits are never silently removed.
+  const staleDelete = await call(
+    'highlights:delete',
+    { id: 'highlight_bidi_1', articleId: 'article_555555', expectedUpdatedAt: '1999-01-01T00:00:00Z' },
+    statusSenderViaTab
+  );
+  assert.equal(staleDelete.ok, false);
+  assert.match(staleDelete.error, /changed in another tab/i);
+  assert.ok(local.twitterTocExcerpts.highlight_bidi_1);
+
   const deleted = await call(
     'highlights:delete',
-    { id: 'highlight_bidi_1', articleId: 'article_555555' },
+    {
+      id: 'highlight_bidi_1',
+      articleId: 'article_555555',
+      expectedUpdatedAt: local.twitterTocExcerpts.highlight_bidi_1.updatedAt || ''
+    },
     statusSenderViaTab
   );
   assert.equal(deleted.ok, true);

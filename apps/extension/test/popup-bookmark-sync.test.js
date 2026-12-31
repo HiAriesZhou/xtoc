@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { syncView } from '../src/popup/bookmark-sync.js';
+import { icon } from '../src/ui/icons.js';
 
 const status = (phase, commands, extra = {}) =>
   ({ available: true, phase, reason: '', tone: 'info', text: '', commands, ...extra });
@@ -86,8 +87,19 @@ test('popup header, fallback, deep links, static recent items, and describePage 
     assert.match(summary, /data-page="library" data-route="bookmarks">1 bookmark<\/a>/);
     assert.match(summary, /data-page="library" data-route="highlights">4 highlights<\/a>/);
     assert.match(summary, /<a class="recent-item" href="https:\/\/x\.com\/alice\/status\/1"/);
-    assert.match(summary, /title="Underline: Underlined claim"><span class="recent-icon"[^>]*>.*<\/span><span class="visually-hidden">Underline: <\/span>/);
-    assert.match(summary, /title="Comment: Commented passage"><span class="recent-icon"[^>]*>.*<\/span><span class="visually-hidden">Comment: <\/span>/);
+    assert.notEqual(icon('comment'), icon('highlights'));
+    assert.ok(
+      summary.includes(
+        `title="Underline: Underlined claim"><span class="recent-icon" aria-hidden="true">${icon('highlights')}</span><span class="visually-hidden">Underline: </span>`
+      ),
+      'Underline recent item should render the highlights icon'
+    );
+    assert.ok(
+      summary.includes(
+        `title="Comment: Commented passage"><span class="recent-icon" aria-hidden="true">${icon('comment')}</span><span class="visually-hidden">Comment: </span>`
+      ),
+      'Comment recent item should render the distinct comment icon'
+    );
     assert.match(summary, /<span class="recent-item is-static"/);
     assert.doesNotMatch(summary, /<small>Highlight<\/small>/);
 

@@ -22,6 +22,7 @@ import {
   findMatchingHighlight,
   hasHighlightComment,
   planHighlightWraps,
+  resolveDuplicateDraftAction,
   resolveHighlightToggle,
   routeKeyFromUrl,
   selectionMatchesRangeText,
@@ -83,6 +84,7 @@ let buttonFocused = false;
 let lastRouteKey = routeKeyFromUrl(window.location.href);
 let lastAppliedSignature = '';
 let lastAppliedHighlightIds = [];
+let refreshOccurredDuringDraft = false;
 let refreshTimer = null;
 let refreshVersion = 0;
 let toolbarActionSeq = 0;
@@ -262,6 +264,7 @@ function clearAppliedStateIfNeeded() {
   loadedHighlights.clear();
   lastAppliedSignature = '';
   lastAppliedHighlightIds = [];
+  refreshOccurredDuringDraft = false;
   onHighlightsChange();
 }
 
@@ -326,6 +329,7 @@ export async function refreshHighlights() {
       return;
     }
 
+    refreshOccurredDuringDraft = findDraftMarks().length > 0;
     removeHighlightMarks({ includeDraft: false });
     const appliedIds = [];
     const byRoot = new Map();
@@ -365,7 +369,7 @@ function scheduleRefresh() {
   refreshTimer = setTimeout(() => refreshHighlights(), 120);
 }
 
-async function removeHighlightOptimistically(id, articleId) {
+async function removeHighlightOptimistically(id, articleId, { expectedUpdatedAt } = {}) {
   if (!id) return false;
   if (!isExtensionContextAvailable()) {
     popoverController?.showJumpNotice('Reload page to reconnect.');
@@ -385,7 +389,11 @@ async function removeHighlightOptimistically(id, articleId) {
   try {
     const response = await chrome.runtime.sendMessage({
       action: 'highlights:delete',
-      payload: { id, articleId: resolvedArticleId }
+      payload: {
+        id,
+        articleId: resolvedArticleId,
+        ...(expectedUpdatedAt !== undefined ? { expectedUpdatedAt } : {})
+      }
     });
     if (!response?.ok) throw new Error(response?.error || 'Could not delete highlight.');
     return true;
@@ -640,6 +648,24 @@ async function saveDraftComment(draft, { note, tags }) {
     if (result?.stale || startArticleId !== currentArticleId()) return null;
     if (result.duplicate && result.highlight) {
       const existing = result.highlight;
+      const draftAction = resolveDuplicateDraftAction(existing);
+      if (draftAction.op === 'conflict') {
+        loadedHighlights.set(existing.id, existing);
+        if (
+          refreshOccurredDuringDraft ||
+          findMarksById(existing.id).length === 0 ||
+          !lastAppliedHighlightIds.includes(existing.id)
+        ) {
+          refreshOccurredDuringDraft = false;
+          lastAppliedSignature = '';
+          await refreshHighlights();
+        } else {
+          updateMarkStyleById(existing.id, existing.style);
+          syncHighlightBadge(existing);
+          syncAppliedSignature(articleElement, existing.articleId || currentArticleId());
+        }
+        throw new Error('This passage already has a comment. Open it to edit.');
+      }
       const editSeq = nextHighlightMutationSeq(existing.id);
       const editResp = await chrome.runtime.sendMessage({
         action: 'highlights:edit',
@@ -657,15 +683,25 @@ async function saveDraftComment(draft, { note, tags }) {
       }
       const updated = editResp.data?.highlight || { ...existing, note, tags };
       loadedHighlights.set(updated.id, updated);
-      if (findMarksById(updated.id).length > 0 && lastAppliedHighlightIds.includes(updated.id)) {
+      if (
+        !refreshOccurredDuringDraft &&
+        findMarksById(updated.id).length > 0 &&
+        lastAppliedHighlightIds.includes(updated.id)
+      ) {
         updateMarkStyleById(updated.id, updated.style);
         syncHighlightBadge(updated);
         syncAppliedSignature(articleElement, updated.articleId || currentArticleId());
       } else {
+        refreshOccurredDuringDraft = false;
         lastAppliedSignature = '';
         await refreshHighlights();
       }
       return updated;
+    }
+    if (refreshOccurredDuringDraft) {
+      refreshOccurredDuringDraft = false;
+      lastAppliedSignature = '';
+      await refreshHighlights();
     }
     return result.highlight || null;
   } catch (error) {
@@ -1002,6 +1038,7 @@ function startDraftCommentFromSelection(selection) {
     }
 
     removeDraftMarks();
+    refreshOccurredDuringDraft = false;
     const theme = pageTheme();
     wrapDraftRangeInSpans(buildNodeSpans(nodes), data.startOffset, data.endOffset, theme);
     window.getSelection()?.removeAllRanges();
@@ -1611,6 +1648,7 @@ export function handleHighlightRouteChange() {
   lastRouteKey = nextRouteKey;
   lastAppliedSignature = '';
   lastAppliedHighlightIds = [];
+  refreshOccurredDuringDraft = false;
   handledJumpHash = '';
   refreshVersion++;
   popoverController?.close();
@@ -1656,7 +1694,14 @@ export function initHighlightFeature(options = {}) {
     },
     onDeleteHighlight: removeHighlightOptimistically,
     onSaveDraft: saveDraftComment,
-    onCancelDraft: removeDraftMarks
+    onCancelDraft: () => {
+      removeDraftMarks();
+      if (refreshOccurredDuringDraft) {
+        refreshOccurredDuringDraft = false;
+        lastAppliedSignature = '';
+        refreshHighlights();
+      }
+    }
   });
 
   createHighlightButton();
@@ -1817,6 +1862,7 @@ export function destroyHighlightFeature() {
   lastRouteKey = '';
   lastAppliedSignature = '';
   lastAppliedHighlightIds = [];
+  refreshOccurredDuringDraft = false;
   featureInitialized = false;
 }
 

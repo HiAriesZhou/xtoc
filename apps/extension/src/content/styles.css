@@ -1,8 +1,7 @@
 /* Shared X Default / Lights out tokens for in-page highlight and comment overlays. */
 #xtoc-highlight-toolbar,
 #xtoc-highlight-popover,
-#xtoc-jump-notice,
-.xtoc-comment-badge {
+#xtoc-jump-notice {
   --hl-bg: #ffffff;
   --hl-surface: #f7f9f9;
   --hl-border: rgb(239, 243, 244);
@@ -39,11 +38,6 @@
   --hl-active-btn-hover: rgba(255, 255, 255, 0.24);
   --hl-slash-cutout: rgb(53, 57, 61);
   --hl-on-status: #ffffff;
-  --hl-badge-bg: rgba(15, 20, 25, 0.045);
-  --hl-badge-border: rgba(15, 20, 25, 0.12);
-  --hl-badge-color: rgb(83, 100, 113);
-  --hl-badge-hover-bg: rgba(29, 155, 240, 0.11);
-  --hl-badge-hover-border: rgba(29, 155, 240, 0.34);
   --hl-notice-bg: rgb(15, 20, 25);
   --hl-notice-text: #ffffff;
   --hl-notice-border: rgb(207, 217, 222);
@@ -53,8 +47,7 @@
 
 #xtoc-highlight-toolbar[data-theme="dark"],
 #xtoc-highlight-popover[data-theme="dark"],
-#xtoc-jump-notice[data-theme="dark"],
-.xtoc-comment-badge[data-theme="dark"] {
+#xtoc-jump-notice[data-theme="dark"] {
   --hl-bg: #000000;
   --hl-surface: rgb(22, 24, 28);
   --hl-border: rgb(47, 51, 54);
@@ -78,11 +71,6 @@
   --hl-active-btn-bg: rgba(15, 20, 25, 0.11);
   --hl-active-btn-hover: rgba(15, 20, 25, 0.17);
   --hl-slash-cutout: rgb(208, 210, 211);
-  --hl-badge-bg: rgba(231, 233, 234, 0.07);
-  --hl-badge-border: rgba(231, 233, 234, 0.16);
-  --hl-badge-color: rgb(139, 152, 165);
-  --hl-badge-hover-bg: rgba(29, 155, 240, 0.18);
-  --hl-badge-hover-border: rgba(29, 155, 240, 0.44);
   --hl-notice-bg: rgb(22, 24, 28);
   --hl-notice-text: rgb(231, 233, 234);
   --hl-notice-border: rgb(47, 51, 54);
@@ -282,11 +270,12 @@ mark.xtoc-highlight[data-style="comment"] {
   text-decoration-skip-ink: auto;
 }
 
-mark.xtoc-highlight[data-style="comment"]:hover {
+mark.xtoc-highlight[data-style="comment"]:not([data-xtoc-draft="true"]):hover {
   background: var(--hl-comment-hover);
 }
 
-mark.xtoc-highlight[data-xtoc-draft="true"] {
+mark.xtoc-highlight[data-xtoc-draft="true"],
+mark.xtoc-highlight[data-xtoc-draft="true"]:hover {
   background: var(--hl-draft-bg);
   text-decoration-line: underline;
   text-decoration-style: dashed;
@@ -313,6 +302,12 @@ mark.xtoc-highlight[data-style="comment"].xtoc-highlight-target {
 }
 
 .xtoc-comment-badge {
+  --hl-accent: var(--xtoc-accent, rgb(29, 155, 240));
+  --hl-badge-bg: rgba(15, 20, 25, 0.045);
+  --hl-badge-border: rgba(15, 20, 25, 0.12);
+  --hl-badge-color: rgb(83, 100, 113);
+  --hl-badge-hover-bg: rgba(29, 155, 240, 0.11);
+  --hl-badge-hover-border: rgba(29, 155, 240, 0.34);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -332,6 +327,14 @@ mark.xtoc-highlight[data-style="comment"].xtoc-highlight-target {
   cursor: pointer;
   user-select: none;
   transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.xtoc-comment-badge[data-theme="dark"] {
+  --hl-badge-bg: rgba(231, 233, 234, 0.07);
+  --hl-badge-border: rgba(231, 233, 234, 0.16);
+  --hl-badge-color: rgb(139, 152, 165);
+  --hl-badge-hover-bg: rgba(29, 155, 240, 0.18);
+  --hl-badge-hover-border: rgba(29, 155, 240, 0.44);
 }
 
 .xtoc-comment-badge svg {
@@ -356,6 +359,7 @@ mark.xtoc-highlight[data-style="comment"].xtoc-highlight-target {
   box-sizing: border-box;
   width: 304px;
   max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 24px);
   border: 1px solid var(--hl-border);
   border-radius: 16px;
   background: var(--hl-bg);
@@ -451,7 +455,10 @@ mark.xtoc-highlight[data-style="comment"].xtoc-highlight-target {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  max-height: min(320px, calc(100vh - 140px));
   padding: 2px 14px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 #xtoc-highlight-popover .hl-pop-comment-text {
@@ -484,7 +491,10 @@ mark.xtoc-highlight[data-style="comment"].xtoc-highlight-target {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  max-height: calc(100vh - 140px);
   padding: 2px 14px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 #xtoc-highlight-popover .hl-pop-input {

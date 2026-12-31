@@ -147,6 +147,7 @@ export function createHighlightPopoverController({
 
   function renderReadView(highlight) {
     if (!popover || !highlight) return;
+    const readBody = popover.querySelector('.hl-pop-read-body');
     const textEl = popover.querySelector('.hl-pop-comment-text');
     const chipsEl = popover.querySelector('.hl-pop-chips');
     const note = (highlight.note || '').trim();
@@ -163,6 +164,7 @@ export function createHighlightPopoverController({
       })
     );
     chipsEl.hidden = tags.length === 0;
+    if (readBody) readBody.scrollTop = 0;
   }
 
   function applyMode(nextMode, { focus = true } = {}) {
@@ -292,7 +294,7 @@ export function createHighlightPopoverController({
         payload: {
           id,
           articleId: current.articleId || getArticleId(),
-          expectedUpdatedAt: current.updatedAt || activeUpdatedAt,
+          expectedUpdatedAt: activeUpdatedAt,
           tags,
           note
         }
@@ -333,8 +335,13 @@ export function createHighlightPopoverController({
     const articleId = current.articleId || getArticleId();
 
     if (decision.op === 'delete') {
+      if ((current.updatedAt || '') !== activeUpdatedAt) {
+        setStatus('This item changed in another tab. Reopen it before deleting.', 'error');
+        return;
+      }
+      const expectedUpdatedAt = activeUpdatedAt;
       close();
-      await onDeleteHighlight?.(id, articleId);
+      await onDeleteHighlight?.(id, articleId, { expectedUpdatedAt });
       return;
     }
 
@@ -348,7 +355,7 @@ export function createHighlightPopoverController({
         payload: {
           id,
           articleId,
-          expectedUpdatedAt: current.updatedAt || activeUpdatedAt,
+          expectedUpdatedAt: activeUpdatedAt,
           tags: [],
           note: ''
         }
@@ -377,6 +384,7 @@ export function createHighlightPopoverController({
     if (current && hasHighlightComment(current)) {
       const noteInput = popover.querySelector('textarea[name="note"]');
       const tagsInput = popover.querySelector('input[name="tags"]');
+      activeUpdatedAt = current.updatedAt || '';
       noteInput.value = current.note || '';
       tagsInput.value = (current.tags || []).join(', ');
       renderReadView(current);
@@ -466,6 +474,7 @@ export function createHighlightPopoverController({
     editBtn.addEventListener('click', () => {
       const current = activeId ? getHighlight(activeId) : null;
       if (!current) return;
+      activeUpdatedAt = current.updatedAt || '';
       pop.querySelector('textarea[name="note"]').value = current.note || '';
       pop.querySelector('input[name="tags"]').value = (current.tags || []).join(', ');
       setStatus('');
