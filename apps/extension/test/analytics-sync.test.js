@@ -214,3 +214,44 @@ test('a user-navigated sync tab is neither overwritten nor closed', async () => 
   assert.equal(h.q().errorKind, 'navigation');
   assert.equal(h.log.filter(e => e[0] === 'update').length, 0);
 });
+
+test('prepareAnalyticsWindow verifies signed-in handle using modern nav Profile links', async (t) => {
+  const { prepareAnalyticsWindow } = await import('../src/content/analytics-window.js');
+  const prevDocument = globalThis.document;
+  const prevLocation = globalThis.location;
+  t.after(() => {
+    globalThis.document = prevDocument;
+    globalThis.location = prevLocation;
+  });
+  globalThis.location = { href: 'https://x.com/i/account_analytics/overview' };
+  const profileLink = {
+    href: 'https://x.com/fixture',
+    getAttribute: (name) => (name === 'href' ? '/fixture' : name === 'aria-label' ? 'Profile' : null)
+  };
+  globalThis.document = {
+    querySelector: (selector) => (selector.includes('aria-label="Profile"') ? profileLink : null),
+    querySelectorAll: (selector) => (selector.includes('nav a[href]') ? [profileLink] : [])
+  };
+
+  const calls = [];
+  await prepareAnalyticsWindow(async (action, payload) => {
+    calls.push([action, payload]);
+    if (action === 'analytics:window') return { id: 'w1', handle: 'fixture' };
+    return {};
+  }, AbortSignal.timeout(500));
+  assert.deepEqual(calls, [
+    ['analytics:window', undefined],
+    ['analytics:window-identity', { id: 'w1' }],
+    ['analytics:window-ready', { id: 'w1' }]
+  ]);
+
+  // Mismatched handle reports account-change error instead of confirming identity.
+  const mismatchCalls = [];
+  await prepareAnalyticsWindow(async (action, payload) => {
+    mismatchCalls.push([action, payload]);
+    if (action === 'analytics:window') return { id: 'w2', handle: 'other' };
+    return {};
+  }, AbortSignal.timeout(500));
+  assert.equal(mismatchCalls[1][0], 'analytics:window-error');
+  assert.match(mismatchCalls[1][1].error, /signed-in X account changed/i);
+});

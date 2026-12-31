@@ -1,5 +1,6 @@
 // Only controls the date picker in a tab created by an explicit/opted-in sync.
 // It does not fetch data, replay requests, or read credentials.
+import { findProfileLink } from './page-utils.js';
 const abortError = () => Object.assign(new Error('Aborted'), { name: 'AbortError' });
 const pause = (ms, signal) => new Promise((resolve, reject) => {
   if (signal?.aborted) return reject(abortError());
@@ -68,8 +69,9 @@ export async function prepareAnalyticsWindow(rpc, signal) {
   if (!task || signal?.aborted) return;
   try {
     if (task.handle) {
-      const profile = await waitFor(() => document.querySelector('[data-testid="AppTabBar_Profile_Link"]'), 12000, signal);
-      if (new URL(profile.href, location.href).pathname.toLowerCase() !== '/' + task.handle.toLowerCase()) throw new Error('The signed-in X account changed. Resume sync for the matching account.');
+      const profile = await waitFor(() => findProfileLink(document), 12000, signal);
+      const href = profile.href || profile.getAttribute?.('href') || '';
+      if (new URL(href, location.href).pathname.toLowerCase() !== '/' + task.handle.toLowerCase()) throw new Error('The signed-in X account changed. Resume sync for the matching account.');
     }
     await rpc('analytics:window-identity', { id: task.id });
     if (task.from) await setAnalyticsWindow(task, rpc, signal);

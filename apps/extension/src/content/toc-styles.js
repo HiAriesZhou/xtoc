@@ -9,6 +9,7 @@ const TOC_SHARED_STYLES = `
     --xtoc-muted: rgb(83, 100, 113);
     --xtoc-hover: rgba(15, 20, 25, 0.03);
     --xtoc-accent: rgb(29, 155, 240);
+    --xtoc-active: color-mix(in srgb, var(--xtoc-accent) 10%, transparent);
     --xtoc-hl-dot: rgb(217, 155, 0);
     --xtoc-menu-shadow: rgba(101, 119, 134, 0.2) 0 0 15px, rgba(101, 119, 134, 0.15) 0 0 3px 1px;
     box-sizing: border-box;
@@ -23,6 +24,7 @@ const TOC_SHARED_STYLES = `
     --xtoc-text: rgb(231, 233, 234);
     --xtoc-muted: rgb(113, 118, 123);
     --xtoc-hover: rgba(231, 233, 234, 0.06);
+    --xtoc-active: color-mix(in srgb, var(--xtoc-accent) 16%, transparent);
     --xtoc-hl-dot: rgb(255, 212, 0);
     --xtoc-menu-shadow: rgba(255, 255, 255, 0.2) 0 0 15px, rgba(255, 255, 255, 0.15) 0 0 3px 1px;
   }
@@ -89,7 +91,7 @@ const TOC_SHARED_STYLES = `
   }
 
   .toc-item.active {
-    box-shadow: inset 2px 0 0 var(--xtoc-accent);
+    background: var(--xtoc-active);
     color: var(--xtoc-text);
     font-weight: 600;
   }
@@ -124,9 +126,9 @@ const TOC_SHARED_STYLES = `
   }
 
   .level-1 .toc-item { padding-left: 16px; }
-  .level-2 .toc-item { padding-left: 28px; }
-  .level-3 .toc-item { padding-left: 40px; font-size: 14px; }
-  .level-4 .toc-item { padding-left: 52px; font-size: 13px; }
+  .level-2 .toc-item { padding-left: 24px; }
+  .level-3 .toc-item { padding-left: 32px; font-size: 14px; }
+  .level-4 .toc-item { padding-left: 40px; font-size: 13px; }
 
   .toc-empty,
   .notice {
@@ -175,7 +177,7 @@ export const INLINE_TOC_STYLES = `
   .more[aria-expanded="true"] { background: var(--xtoc-hover); }
 
   .title {
-    color: var(--xtoc-muted);
+    color: var(--xtoc-text);
     font-size: 15px;
     font-weight: 700;
     line-height: 20px;
@@ -214,7 +216,8 @@ export const INLINE_TOC_STYLES = `
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 0 0 8px;
+    margin-bottom: 8px;
+    padding: 0;
     scrollbar-width: thin;
     scrollbar-color: var(--xtoc-border) transparent;
   }
@@ -329,7 +332,7 @@ export const PANEL_TOC_STYLES = `
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--xtoc-muted);
+    color: var(--xtoc-text);
     font-size: 15px;
     font-weight: 700;
     line-height: 20px;

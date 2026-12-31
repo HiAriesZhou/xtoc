@@ -99,3 +99,59 @@ export function pickAccentColor(candidates) {
   }
   return DEFAULT_ACCENT;
 }
+
+// Re-attaches detached inline contents quickly after React hydration while
+// capping bursts onto an independent fallback timer that never cancels other work.
+export function createRemountScheduler({
+  maxImmediate = 4,
+  windowMs = 1000,
+  backoffMs = 1000,
+  now = () => Date.now(),
+  requestFrame = (fn) => requestAnimationFrame(fn),
+  cancelFrame = (id) => cancelAnimationFrame(id),
+  setTimer = (fn, ms) => setTimeout(fn, ms),
+  clearTimer = (id) => clearTimeout(id),
+  onRemount
+}) {
+  let frameId = null;
+  let timerId = null;
+  let burst = { count: 0, since: 0 };
+
+  return {
+    schedule() {
+      if (frameId !== null) return;
+      const current = now();
+      if (current - burst.since > windowMs) {
+        burst = { count: 0, since: current };
+      }
+      if (burst.count >= maxImmediate) {
+        if (timerId !== null) clearTimer(timerId);
+        timerId = setTimer(() => {
+          timerId = null;
+          onRemount();
+        }, backoffMs);
+        return;
+      }
+      if (timerId !== null) {
+        clearTimer(timerId);
+        timerId = null;
+      }
+      burst.count += 1;
+      frameId = requestFrame(() => {
+        frameId = null;
+        onRemount();
+      });
+    },
+    cancel() {
+      if (frameId !== null) {
+        cancelFrame(frameId);
+        frameId = null;
+      }
+      if (timerId !== null) {
+        clearTimer(timerId);
+        timerId = null;
+      }
+      burst = { count: 0, since: 0 };
+    }
+  };
+}

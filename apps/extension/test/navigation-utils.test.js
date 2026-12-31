@@ -5,7 +5,8 @@ import {
   areTocEntriesEqual,
   clampScrollTarget,
   classifyXPage,
-  getActiveSectionIndex
+  getActiveSectionIndex,
+  routeKey
 } from '../src/content/navigation-utils.js';
 
 test('active section follows the reading line and holds the final section at page end', () => {
@@ -34,4 +35,15 @@ test('page classification only treats status and article routes as saveable cont
   assert.equal(classifyXPage('https://x.com/example/statuses/123', false), 'post');
   assert.equal(classifyXPage('https://twitter.com/i/article/456', false), 'article');
   assert.equal(classifyXPage('not a url', true), 'other');
+});
+
+test('routeKey ignores query parameter and hash changes on the same page', () => {
+  assert.equal(
+    routeKey('https://x.com/alice/article/123?s=20#section'),
+    routeKey('https://x.com/alice/article/123')
+  );
+  assert.notEqual(
+    routeKey('https://x.com/alice/article/123'),
+    routeKey('https://x.com/home')
+  );
 });

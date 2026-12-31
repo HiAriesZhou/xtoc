@@ -38,10 +38,10 @@ export function createDataView(ctx) {
       const meta = accounts.find((a) => a.id === accountId);
       const handlePrefix = accounts.length === 1 && meta?.handle ? `@${meta.handle} · ` : '';
       main.querySelector('#dataCounts').textContent = meta
-        ? `${handlePrefix}${meta.counts?.daily || 0} days · ${meta.counts?.posts || 0} posts saved locally. Missing days remain unknown.`
-        : 'No account saved yet. Sync from X to start.';
+        ? `${handlePrefix}${meta.counts?.daily || 0} days · ${meta.counts?.posts || 0} posts`
+        : 'No local data yet.';
       main.querySelector('#dataStatus').textContent =
-        `${sync.running ? 'Syncing' : q.paused ? 'Paused' : 'Idle'} · ${Object.keys(q.windows || {}).length} windows checked · ${q.pending?.length || 0} queued${q.error ? ' · ' + q.error : ''}`;
+        `${sync.running ? 'Syncing' : q.paused ? 'Paused' : 'Idle'} · ${Object.keys(q.windows || {}).length} windows · ${q.pending?.length || 0} queued${q.error ? ' · ' + q.error : ''}`;
 
       const syncBtn = main.querySelector('[data-action="sync-now"]');
       syncBtn.disabled = Boolean(sync.running);
@@ -94,17 +94,16 @@ export function createDataView(ctx) {
           <button class="btn btn-secondary" type="button" data-action="pause-sync" disabled>Pause sync</button>
           <label class="btn btn-secondary file-btn">Import X CSV<input class="visually-hidden" type="file" accept=".csv,text/csv" multiple data-action="import-data"></label>
         </div>
-        <p class="subtle">Sync reads your own X Analytics (X Premium) by opening its pages in a background tab of this browser. Data stays on this device.</p>
-        <label class="sync-preference"><span>Automatic updates<small>Inactive X tabs may briefly appear. They do not take focus. Browser sleep delays updates; missed runs are combined on return.</small></span>
+        <p class="subtle">Sync reads your own X Analytics (X Premium) in an inactive tab. Data stays on this device.</p>
+        <label class="sync-preference"><span>Automatic updates<small>Runs without taking focus. Stops if sign-in changes.</small></span>
           <select class="input" data-action="sync-mode" aria-label="Automatic analytics updates" disabled>
             <option value="manual">Manual only</option>
             <option value="visit">Daily when I open X</option>
             <option value="background">Every 6 hours while Chrome is running</option>
           </select>
         </label>
-        <p class="hint">Off by default. Existing daily-on-visit preferences stay unchanged. Sync reads only the selected signed-in account, saves history locally, and stops if login or account access changes.</p>
         <div class="inline-actions start">
-          <button class="btn btn-ghost-danger" type="button" data-action="clear-analytics" disabled>Delete selected account data</button>
+          <button class="btn btn-ghost-danger" type="button" data-action="clear-analytics" disabled>Delete account data</button>
         </div>
       </section>`;
 

@@ -1,4 +1,13 @@
 import { ANCHOR_SIZE, MAX_COVERED } from '../library/bookmark-import.js';
+import { findProfileLink, postStatusUrl } from './page-utils.js';
+
+export { postStatusUrl };
+
+const BOOKMARK_ARIA_RE =
+  /bookmark|书签|書籤|ブックマーク|북마크|signet|lesezeichen|guardad|marcad|salvo|закладк|segnalibr/i;
+const BOOKMARK_ICON_SELECTOR = '[data-icon*="bookmark"], use[href*="bookmark"]';
+const NON_BOOKMARK_ICON_SELECTOR =
+  '[data-icon*="heart"], [data-icon*="repost"], use[href*="heart"], use[href*="repost"]';
 
 // X moved Bookmarks from /i/bookmarks into a tab of /i/history. Both routes are
 // supported; the History page also has a Likes tab, so each post is checked.
@@ -6,16 +15,39 @@ export function isBookmarksRoute(pathname) {
   return /^\/i\/(?:bookmarks|history)(?:\/|$)/.test(pathname);
 }
 
-// X renders the bookmark action as "removeBookmark" once a post is saved. This
-// does not depend on UI language or which History tab is open.
+// X marks a saved post with data-testid="removeBookmark" (legacy), or with a
+// pressed bookmark button carrying X's language-independent bookmark icon, a
+// bookmark aria-label, or the third toggle slot (Repost, Like, Bookmark) in the
+// engagement group so liked posts on the History Likes tab are never imported.
 export function isBookmarkedTweet(node) {
-  return Boolean(node.querySelector('[data-testid="removeBookmark"]'));
+  if (node.querySelector?.('[data-testid="removeBookmark"]')) return true;
+  const pressed = Array.from(node.querySelectorAll?.('button[aria-pressed="true"]') || []);
+  for (const button of pressed) {
+    if (button.querySelector?.(BOOKMARK_ICON_SELECTOR)) return true;
+    if (BOOKMARK_ARIA_RE.test(button.getAttribute?.('aria-label') || '')) return true;
+  }
+  const groupNodes = node.querySelectorAll ? Array.from(node.querySelectorAll('[role="group"]')) : [];
+  const groups = groupNodes.length ? groupNodes : [node.querySelector?.('[role="group"]')].filter(Boolean);
+  for (const group of groups) {
+    const toggles = group?.querySelectorAll
+      ? Array.from(group.querySelectorAll('button[aria-pressed]'))
+      : [];
+    if (toggles.length !== 3) continue;
+    const bookmarkToggle = toggles[2];
+    if (
+      bookmarkToggle.getAttribute?.('aria-pressed') === 'true' &&
+      !bookmarkToggle.querySelector?.(NON_BOOKMARK_ICON_SELECTOR)
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // Never share a boundary between accounts, folders, or History tabs. If the UI
 // does not identify the account/list, import normally without an early stop.
 export function importScope(doc, pathname) {
-  const profile = doc.querySelector('[data-testid="AppTabBar_Profile_Link"]')?.getAttribute('href');
+  const profile = findProfileLink(doc)?.getAttribute?.('href');
   const account = profile?.match(/^\/(\w{1,15})\/?$/)?.[1]?.toLowerCase();
   if (!account) return null;
   const folder = pathname.match(/^\/i\/bookmarks(?:\/(\d+))?\/?$/);

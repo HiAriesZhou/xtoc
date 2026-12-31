@@ -6,10 +6,10 @@ export const FALLBACK_FONT =
   'TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
 
 const ACCENT_SOURCES =
-  '[data-testid="sidebarColumn"] a span, [data-testid="sidebarColumn"] a, [data-testid="twitterArticleReadView"] a, [data-testid="primaryColumn"] a';
+  '[data-testid="sidebarColumn"] a span, [data-testid="sidebarColumn"] a, [data-testid="twitterArticleReadView"] a, [data-testid="primaryColumn"] a, .x-article-body a, main + aside a';
 // X sets its font on text elements, not on <body>, so it is not inherited.
 const FONT_SOURCES =
-  '[data-testid="sidebarColumn"] h2 span, [data-testid="sidebarColumn"] span, [data-testid="twitterArticleReadView"] span, [data-testid="primaryColumn"] span';
+  '[data-testid="sidebarColumn"] h2 span, [data-testid="sidebarColumn"] span, [data-testid="twitterArticleReadView"] span, [data-testid="primaryColumn"] span, main + aside h2, .x-article-body p';
 
 export function readPageThemeName() {
   if (typeof getComputedStyle !== 'function' || typeof document === 'undefined' || !document.body) {

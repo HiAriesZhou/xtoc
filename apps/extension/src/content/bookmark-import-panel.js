@@ -4,8 +4,11 @@
 import { contentId, xUrl } from '../library/model.js';
 import { captureNode, sendToLibrary } from './library-capture.js';
 import { applyPageTheme, readPageThemeName, samplePageTheme } from './page-theme.js';
-import { closeMenuOutside, importCommands, importLabel, importProgress, importScope, isBookmarkedTweet, isBookmarksRoute } from './bookmark-import-utils.js';
+import { closeMenuOutside, importCommands, importLabel, importProgress, importScope, isBookmarkedTweet, isBookmarksRoute, postStatusUrl } from './bookmark-import-utils.js';
 import { startImportScroll } from './bookmark-import-scroll.js';
+
+const POST_SELECTOR = 'article[data-testid="tweet"], main article';
+const PROGRESS_SELECTOR = '[data-testid="primaryColumn"] [role="progressbar"], main [role="progressbar"]';
 
 const SCAN_DELAY_MS = 1500;
 const MAX_ITEMS = 1000;
@@ -62,10 +65,9 @@ const STYLE = `
   .more summary { list-style: none; cursor: pointer; }
   .more summary::-webkit-details-marker { display: none; }
   .more summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .menu { position: absolute; bottom: calc(100% + 8px); right: 0; width: min(260px, calc(100vw - 48px)); box-sizing: border-box; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--menu-shadow); }
-  .menu button { display: block; width: 100%; padding: 10px; border-radius: 8px; text-align: left; background: none; color: var(--text); }
+  .menu { position: absolute; bottom: calc(100% + 8px); right: 0; width: max-content; min-width: 196px; max-width: calc(100vw - 48px); box-sizing: border-box; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--menu-shadow); }
+  .menu button { display: block; width: 100%; padding: 10px 12px; border-radius: 8px; text-align: left; background: none; color: var(--text); }
   .menu button:hover { background: var(--hover); }
-  .menu small { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.4; }
   .lead { display: inline-grid; color: var(--accent); }
   .pill[data-tone='success'] .lead { color: var(--success); }
   .pill[data-tone='warning'] .lead { color: var(--warning); }
@@ -104,13 +106,13 @@ export function initBookmarkImport() {
   let active = false;
   let continuation = null;
 
-  const moreMenu = () => `<details class="more"><summary class="icon-btn" aria-label="More import options" title="More import options">${icon('more')}</summary><div class="menu"><button type="button" data-action="full">Scan all bookmarks<small>Check older bookmarks too. Already saved items are skipped.</small></button></div></details>`;
+  const moreMenu = () => `<details class="more"><summary class="icon-btn" aria-label="More import options" title="More import options">${icon('more')}</summary><div class="menu"><button type="button" data-action="full">Scan all bookmarks</button></div></details>`;
 
   function body() {
     const { tone } = importLabel(state);
     const label = '<span class="label" role="status" aria-live="polite"></span>';
     if (state.phase === 'idle') {
-      return `<button class="start" type="button" data-action="start" title="Import your bookmarks. On later imports, stop when you reach previously imported bookmarks.">${icon('import')}<span class="label"></span></button>${moreMenu()}${iconButton('close', 'close', 'Hide')}`;
+      return `<button class="start" type="button" data-action="start" title="Import bookmarks">${icon('import')}<span class="label"></span></button>${moreMenu()}${iconButton('close', 'close', 'Hide')}`;
     }
     if (state.phase === 'running') {
       return `<span class="lead"><span class="spinner"></span></span>${label}${iconButton('pause', 'pause', 'Pause')}${iconButton('stop', 'stop', 'Stop')}<span class="progress"></span>`;
@@ -150,8 +152,8 @@ export function initBookmarkImport() {
     let previous = '';
     for (let elapsed = 0; elapsed < SCAN_DELAY_MS && !stopped && !paused && current(); elapsed += 250) {
       await delay(250);
-      const first = [...document.querySelectorAll('article[data-testid="tweet"] time')]
-        .map((time) => time.closest('a')?.href).filter((url) => xUrl(url))
+      const first = [...document.querySelectorAll(POST_SELECTOR)]
+        .map(postStatusUrl).filter((url) => xUrl(url))
         .map(contentId).find((id) => !seen.has(id));
       if (first && first === previous) return;
       previous = first;
@@ -162,8 +164,8 @@ export function initBookmarkImport() {
   // queue separates scrolling from the serial background writer.
   function collectVisible({ seen, pending, queued, unsettled, progress, limit }) {
     let settling = false;
-    for (const node of document.querySelectorAll('article[data-testid="tweet"]')) {
-      const link = node.querySelector('time')?.closest('a')?.href;
+    for (const node of document.querySelectorAll(POST_SELECTOR)) {
+      const link = postStatusUrl(node);
       if (!link || !xUrl(link)) {
         if (isBookmarkedTweet(node)) progress.fail();
         continue;
@@ -314,7 +316,7 @@ export function initBookmarkImport() {
           reason = 'limit';
           break;
         }
-        const loading = Boolean(document.querySelector('[data-testid="primaryColumn"] [role="progressbar"]'));
+        const loading = Boolean(document.querySelector(PROGRESS_SELECTOR));
         if (idleMs >= IDLE_MS && !loading) {
           const atBottom = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 4;
           if (!atBottom) reason = 'incomplete';

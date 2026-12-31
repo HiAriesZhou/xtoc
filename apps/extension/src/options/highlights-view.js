@@ -121,7 +121,7 @@ export function createHighlightsView(ctx) {
         : emptyState(
             'highlights',
             'No highlights yet',
-            'Select text in an X article to highlight, underline, or comment.'
+            'Select text on X to highlight, underline, or comment.'
           );
     syncSelectionUi(main, view, ids, { onExport: updateExport });
   }
@@ -177,7 +177,7 @@ export function createHighlightsView(ctx) {
       <section class="linked-bookmark" aria-label="Saved bookmark">
         <div class="linked-bookmark-head">
           <span class="eyebrow">Saved ${bookmark.kind === 'post' ? 'post' : 'article'}</span>
-          <button class="btn btn-ghost btn-sm" type="button" data-action="open-bookmark">Open article &amp; notes${icon('arrow', 13)}</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-action="open-bookmark">Open bookmark${icon('arrow', 13)}</button>
         </div>
         ${detail ? `<p class="linked-bookmark-text clamp-2">${esc(detail)}</p>` : ''}
         ${bookmark.tags?.length ? `<div class="chips">${chips(bookmark.tags)}</div>` : ''}
@@ -217,13 +217,13 @@ export function createHighlightsView(ctx) {
           </div>
           <input type="hidden" name="style" value="${esc(style)}">
         </div>
-        <label class="field"><span>Tags</span><input class="input" name="tags" value="${esc((clip.tags || []).join(', '))}" placeholder="Separate with commas"></label>
+        <label class="field"><span>Tags</span><input class="input" name="tags" value="${esc((clip.tags || []).join(', '))}" placeholder="Comma-separated"></label>
         <label class="field"><span>Comment</span><textarea class="input" name="note" rows="6">${esc(clip.note || '')}</textarea></label>
       </form>
       <footer class="drawer-foot">
         <button class="btn btn-ghost-danger" type="button" data-action="delete-one">${icon('trash')}Delete</button>
         <div class="drawer-foot-actions">
-          <button class="btn btn-secondary" type="button" data-action="export-one" title="${esc(bookmark ? 'Export this article and its highlights as an Obsidian Markdown note' : 'Export this highlight as an Obsidian Markdown note')}">${icon('download')}Export .md</button>
+          <button class="btn btn-secondary" type="button" data-action="export-one" title="Export Markdown">${icon('download')}Export .md</button>
           <button class="btn btn-primary" type="submit" form="editForm">Save</button>
         </div>
       </footer>`,

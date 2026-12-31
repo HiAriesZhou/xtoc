@@ -1,6 +1,6 @@
 // Content script entry on x.com / twitter.com: wires the TOC panel, the
 // selection highlight flow and the bookmark import, and handles popup messages.
-import { areTocEntriesEqual, clampScrollTarget } from './navigation-utils.js';
+import { areTocEntriesEqual, clampScrollTarget, routeKey } from './navigation-utils.js';
 import { countHighlightsBySection } from './reading-map-utils.js';
 import {
   isExtensionContextAvailable,
@@ -10,7 +10,7 @@ import {
 import { extractTOC, getPageKind } from './toc-extract.js';
 import { TOCPanel } from './toc-panel.js';
 import { INLINE_TOC_ID, InlineToc } from './toc-inline.js';
-import { MIN_SECTIONS, countSections } from './toc-placement.js';
+import { MIN_SECTIONS, countSections, createRemountScheduler } from './toc-placement.js';
 import { TOC_PREFS_KEY, normalizeTocPrefs } from '../library/toc-prefs.js';
 import {
   destroyHighlightFeature,
@@ -42,6 +42,11 @@ let tocPrefs = normalizeTocPrefs();
 let pendingPanelRestore = false;
 let lastHref = window.location.href;
 let resizeFrame = null;
+const remountScheduler = createRemountScheduler({
+  onRemount: () => {
+    if (active && inlineToc?.isDetached) syncInlineToc();
+  }
+});
 const pendingPrefWrites = new Set(); // this tab's writes, to skip their echoes
 
 const RECONNECT_MESSAGE = 'Reload this page to reconnect XTOC.';
@@ -90,13 +95,38 @@ function maybeRestorePanel() {
   tocPanel.show(tocData, computeHighlightCounts());
 }
 
+function schedulePageRefresh(delayMs = 1000) {
+  clearTimeout(tocExtractTimeout);
+  tocExtractTimeout = setTimeout(() => {
+    if (!active) return;
+    const previous = tocData;
+    const nextToc = refreshTOC();
+    const tocChanged = !areTocEntriesEqual(previous, nextToc);
+    maybeRestorePanel();
+    if (tocPanel?.isVisible && tocChanged) {
+      tocPanel.show(nextToc, computeHighlightCounts());
+    }
+    syncInlineToc();
+    refreshHighlights();
+    bookmarkImport?.syncTheme();
+  }, delayMs);
+}
+
 function checkRouteChange() {
   const href = window.location.href;
   if (href === lastHref) return false;
-  const previousBase = lastHref.split('#')[0];
+  const previousRoute = routeKey(lastHref);
   lastHref = href;
-  if (href.split('#')[0] !== previousBase) {
+  if (routeKey(href) !== previousRoute) {
     pendingPanelRestore = false;
+    tocData = [];
+    headerElements = [];
+    remountScheduler.cancel();
+    inlineToc?.unmount();
+    if (tocPanel?.isVisible) {
+      tocPanel.show([], []);
+    }
+    schedulePageRefresh();
   }
   handleHighlightRouteChange();
   bookmarkImport?.refresh();
@@ -146,6 +176,13 @@ function handleResize() {
     resizeFrame = null;
     syncInlineToc();
   });
+}
+
+// Re-attach inline contents quickly if X's React hydration removes the host
+// node from the sidebar list, with an isolated backoff timer.
+function scheduleInlineRemount() {
+  if (!active) return;
+  remountScheduler.schedule();
 }
 
 function showFloatingPanel() {
@@ -249,21 +286,9 @@ async function init() {
   // Watch for dynamic content (SPA navigation)
   const observer = new MutationObserver((mutations) => {
     checkRouteChange();
+    if (inlineToc?.isDetached) scheduleInlineRemount();
     if (mutations.every(isExtensionMutation)) return;
-    clearTimeout(tocExtractTimeout);
-    tocExtractTimeout = setTimeout(() => {
-      if (!active) return;
-      const previous = tocData;
-      const nextToc = refreshTOC();
-      const tocChanged = !areTocEntriesEqual(previous, nextToc);
-      maybeRestorePanel();
-      if (tocPanel?.isVisible && tocChanged) {
-        tocPanel.show(nextToc, computeHighlightCounts());
-      }
-      syncInlineToc();
-      refreshHighlights();
-      bookmarkImport?.syncTheme();
-    }, 1000);
+    schedulePageRefresh();
   });
 
   pageObserver = observer;
@@ -330,7 +355,11 @@ function teardown() {
   window.removeEventListener('popstate', checkRouteChange);
   window.removeEventListener('hashchange', checkRouteChange);
   document.removeEventListener('visibilitychange', checkRouteChange);
-  if (resizeFrame) cancelAnimationFrame(resizeFrame);
+  if (resizeFrame) {
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = null;
+  }
+  remountScheduler.cancel();
   destroyHighlightFeature();
   bookmarkImport?.destroy();
   analyticsBridge?.destroy();

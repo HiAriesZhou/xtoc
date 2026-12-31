@@ -1,5 +1,6 @@
 // Quiet article contents that looks like part of X: a module at the top of X's
 // right column on article pages, or a card beside the Focus mode column.
+import { findFocusArticleContainer, matchOrQuery } from './page-utils.js';
 import { areTocEntriesEqual } from './navigation-utils.js';
 import { areHighlightCountsEqual } from './reading-map-utils.js';
 import { applyPageTheme, readPageThemeName, samplePageTheme } from './page-theme.js';
@@ -21,7 +22,6 @@ import {
 export const INLINE_TOC_ID = 'xtoc-inline-toc';
 
 const SIDEBAR_SELECTOR = '[data-testid="sidebarColumn"]';
-const FOCUS_COLUMN_SELECTOR = '[data-testid="twitterArticleReadView"]';
 const SEARCH_BAR_HEIGHT = 53; // X's fixed search bar, the sticky offset fallback
 // Measured on x.com: the spacer below the search bar already leaves 12px above
 // the first module, and modules have a 16px bottom margin and no top margin.
@@ -41,6 +41,17 @@ const MORE =
 // footer). Climb from a module, not down from the column: the column's outer
 // wrapper also has two children, a spacer and the sticky container.
 function findSidebarList() {
+  // New X uses a sibling <aside> with a sticky search row and a flex gap.
+  // Hidden sidebars remain in the DOM at narrow widths.
+  const column = document.querySelector('main + aside');
+  if (column?.offsetWidth) {
+    const search = column.querySelector('[role="search"]');
+    for (let row = search; row && row !== column; row = row.parentElement) {
+      if (getComputedStyle(row).position === 'sticky' && row.parentElement.querySelector(':scope > section')) {
+        return row.parentElement;
+      }
+    }
+  }
   const sidebar = document.querySelector(SIDEBAR_SELECTOR);
   let row = sidebar?.querySelector('aside, section, nav');
   while (row && row !== sidebar) {
@@ -53,12 +64,13 @@ function findSidebarList() {
 
 // Single pass over the sidebar list: finds both the fixed search bar and the
 // first non-fixed content module so layout styles are read once.
-function measureSidebarList(list) {
+export function measureSidebarList(list) {
   let search = null;
   let anchor = null;
   for (const child of list.children) {
     if (child.id === INLINE_TOC_ID) continue;
-    const fixed = getComputedStyle(child).position === 'fixed';
+    const position = getComputedStyle(child).position;
+    const fixed = position === 'fixed' || (position === 'sticky' && Boolean(matchOrQuery(child, '[role="search"]')));
     if (fixed) {
       if (!search) search = child;
     } else if (!anchor && child.textContent.trim()) {
@@ -71,7 +83,7 @@ function measureSidebarList(list) {
 }
 
 function focusGutter() {
-  const column = document.querySelector(FOCUS_COLUMN_SELECTOR);
+  const column = findFocusArticleContainer();
   if (!column) return null;
   return gutterCardGeometry({
     columnRight: column.getBoundingClientRect().right,
@@ -106,6 +118,12 @@ export class InlineToc {
     return Boolean(this.host?.isConnected);
   }
 
+  // True when X removed the host externally (e.g. React hydration) while XTOC
+  // still expects the inline contents to be mounted.
+  get isDetached() {
+    return this.placement !== 'none' && !this.hideTimer && !this.isMounted;
+  }
+
   // state: { toc, pageKind, prefs: { autoShow, collapsed }, poppedOut, highlightCounts }.
   // Idempotent: runs after every page change, resize and preference change.
   update({ toc, pageKind, prefs, poppedOut, highlightCounts = this.highlightCounts }) {
@@ -119,8 +137,8 @@ export class InlineToc {
       this.unmount();
       return;
     }
-    const sidebarList = findSidebarList();
-    const focusRoute = !sidebarList && isFocusRoute(window.location.href);
+    const focusRoute = isFocusRoute(window.location.href);
+    const sidebarList = focusRoute ? null : findSidebarList();
     const gutter = focusRoute ? focusGutter() : null;
     const placement = chooseTocPlacement({
       pageKind,
@@ -176,8 +194,8 @@ export class InlineToc {
           </button>
           <button class="more" type="button" aria-label="Contents options" aria-haspopup="menu" aria-expanded="false">${MORE}</button>
           <div class="menu" role="menu" hidden>
-            <button type="button" role="menuitem" data-action="popout">Pop out contents</button>
-            <button type="button" role="menuitem" data-action="library">Open Library</button>
+            <button type="button" role="menuitem" data-action="popout">Pop out</button>
+            <button type="button" role="menuitem" data-action="library">Library</button>
             <button type="button" role="menuitem" data-action="hide">Hide on articles</button>
           </div>
         </div>
@@ -231,11 +249,17 @@ export class InlineToc {
     if (this.host.parentElement !== list || this.host.nextElementSibling !== anchor) {
       list.insertBefore(this.host, anchor);
     }
-    // The next module keeps its own top margin; together they make X's gap.
+    // Keep an opaque band below the card when stuck so sliding modules never
+    // collide with the rounded bottom edge, while preserving X's module gap at rest.
     const anchorMargin = anchor ? Number.parseFloat(getComputedStyle(anchor).marginTop) || 0 : 0;
-    const paddingBottom = Math.max(0, MODULE_GAP - anchorMargin);
-    const listMax = Math.max(MIN_LIST_HEIGHT, window.innerHeight - top - LIST_RESERVE);
-    const signature = `sidebar:${top}:${paddingBottom}:${listMax}`;
+    const gap = Number.parseFloat(getComputedStyle(list).rowGap) || 0;
+    const extraGap = Math.max(0, MODULE_GAP - gap - anchorMargin);
+    const paddingBottom = Math.max(MODULE_INSET, extraGap);
+    const marginBottom = extraGap - paddingBottom;
+    const listMax = Math.max(MIN_LIST_HEIGHT, Math.min(
+      Math.round(window.innerHeight * 0.5), window.innerHeight - top - LIST_RESERVE
+    ));
+    const signature = `sidebar:${top}:${paddingBottom}:${marginBottom}:${listMax}`;
     if (signature === this.lastLayoutSignature) return;
     this.lastLayoutSignature = signature;
     Object.assign(this.host.style, {
@@ -243,10 +267,10 @@ export class InlineToc {
       top: `${top}px`,
       left: '',
       width: '',
-      zIndex: '1',
+      zIndex: '2',
       // Pulled up over the spacer's inset, so the card sits where X's first
-      // module did, at rest and when stuck, with an opaque band above it.
-      margin: `-${MODULE_INSET}px 0 0`,
+      // module did, at rest and when stuck, with an opaque band above and below.
+      margin: `-${MODULE_INSET}px 0 ${marginBottom}px`,
       padding: `${MODULE_INSET}px 0 ${paddingBottom}px`,
       background: 'var(--xtoc-bg)'
     });
@@ -346,7 +370,7 @@ export class InlineToc {
   showHideNotice() {
     this.callbacks.onHide();
     this.root.querySelector('.head').inert = true;
-    this.showStatus('Hidden on articles. Turn it back on in XTOC Settings.')?.focus();
+    this.showStatus('Hidden on articles. Re-enable in Settings.')?.focus();
     this.hideTimer = setTimeout(() => {
       this.finishHide();
       // Preferences may have changed while the notice was showing.

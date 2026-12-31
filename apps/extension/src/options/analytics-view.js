@@ -85,9 +85,9 @@ export function createAnalyticsView(ctx) {
     const pending = q.pending?.length || 0;
     const error = q.error || sync.error;
     if (!hasAccount && !sync.running && !q.paused && !pending && !error) return '';
-    const status = sync.running ? 'Syncing in an inactive tab' : q.paused ? 'Sync paused' : pending ? 'History sync queued' : 'Sync idle';
-    const freshness = q.lastCaptureAt ? `Last capture ${relative(new Date(q.lastCaptureAt).toISOString())}` : sync.lastSuccessAt ? `Last capture ${relative(sync.lastSuccessAt)}` : 'No captures yet';
-    return `<p class="a-sync" role="status">${esc(status)} · ${esc(freshness)}${loaded.prefs.mode === 'background' ? ' · updates every 6 hours' : ''}</p>
+    const status = sync.running ? 'Syncing' : q.paused ? 'Paused' : pending ? 'Queued' : 'Idle';
+    const freshness = q.lastCaptureAt ? `Updated ${relative(new Date(q.lastCaptureAt).toISOString())}` : sync.lastSuccessAt ? `Updated ${relative(sync.lastSuccessAt)}` : 'Not synced yet';
+    return `<p class="a-sync" role="status">${esc(status)} · ${esc(freshness)}${loaded.prefs.mode === 'background' ? ' · Every 6h' : ''}</p>
       ${error ? `<p class="a-sync is-error">${esc(error)}</p>` : ''}`;
   }
 
@@ -115,7 +115,7 @@ export function createAnalyticsView(ctx) {
             ${hasAccount ? `<button type="button" class="btn btn-primary" data-action="sync"${running ? ' disabled' : ''}>${running ? 'Syncing…' : 'Sync from X'}</button>` : ''}
           </div>
         </header>
-        <div class="a-sync-wrap">${syncWrap(loaded.sync, hasAccount)}</div>
+        <div class="a-sync-wrap">${syncWrap(loaded.sync, Boolean(account && !isSample))}</div>
       </div>`;
   }
 
@@ -128,8 +128,8 @@ export function createAnalyticsView(ctx) {
     return `
       <section class="empty a-empty-card">
         <span class="empty-icon">${icon('sparkles', 20)}</span>
-        <h2>Local X Analytics, only if you want it</h2>
-        <p>Reading tools work on any X account. With X Premium, Sync reads your own X Analytics pages locally in IndexedDB and uploads nothing.</p>
+        <h2>Local X Analytics</h2>
+        <p>With X Premium, Sync reads your own X Analytics pages locally and uploads nothing.</p>
         <div class="a-empty-actions">
           <button type="button" class="btn btn-primary" data-action="sync"${running ? ' disabled' : ''}>${running ? 'Syncing…' : 'Sync from X'}</button>
           <button type="button" class="btn btn-secondary" data-action="preview-sample">Preview sample data</button>
@@ -140,7 +140,7 @@ export function createAnalyticsView(ctx) {
   function sampleBanner() {
     return `
       <div class="a-sample-banner" role="status">
-        <span><strong>Sample preview</strong> · Synthetic data only. Nothing is saved to your browser.</span>
+        <span><strong>Sample preview</strong> · Synthetic data, nothing saved.</span>
         <button type="button" class="btn btn-secondary btn-sm" data-action="exit-preview">Exit preview</button>
       </div>`;
   }
@@ -177,7 +177,7 @@ export function createAnalyticsView(ctx) {
       <div class="a-page">
         ${isSample ? sampleBanner() : ''}
         <nav class="tabs a-tabs" aria-label="Analytics sections">${SECTIONS.map(([key,label]) => `<button type="button" data-section="${key}" aria-current="${view.section === key ? 'page' : 'false'}">${label}</button>`).join('')}</nav>
-        <div class="a-period"><strong>${esc(s.start)} – ${esc(s.end)} · UTC</strong><span>${view.section === 'audience' ? 'Audience: latest captured X snapshot; its range is set on X.' : 'Complete days. Posts: captured lifetime results of content published in this window.'}</span></div>
+        <div class="a-period"><strong>${esc(s.start)} – ${esc(s.end)} · UTC</strong><span>${view.section === 'audience' ? 'Latest X snapshot' : 'Complete days · Lifetime post totals'}</span></div>
         ${view.section === 'overview' ? coverageNote(s) : ''}
         ${content}
       </div>`;
@@ -298,7 +298,8 @@ export function createAnalyticsView(ctx) {
       const next = await ctx.rpc('analytics:load');
       if (!loaded || !isAnalyticsRoute()) return;
       loaded.sync = next.sync; loaded.prefs = next.prefs;
-      const hasAccount = Boolean(activeAccount(accountList(loaded.data)).account);
+      const active = activeAccount(accountList(loaded.data));
+      const hasAccount = Boolean(active.account && !active.isSample);
       const line = main.querySelector('.a-sync-wrap');
       if (line) line.innerHTML = syncWrap(next.sync, hasAccount);
       const pause = main.querySelector('[data-action="pause-sync"]');

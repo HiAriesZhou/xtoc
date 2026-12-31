@@ -41,7 +41,7 @@ function deltaBadge(kpi) {
 
 export function coverageNote(summary) {
   if (summary.coverage >= summary.days) return '';
-  return `<p class="hint a-coverage">${esc(`Daily totals cover ${summary.coverage} of ${summary.days} days so far. Missing days are unknown, not zero. `)}<a href="#data">Import an overview CSV</a>${esc(' to fill gaps. Period comparisons require complete data on both sides.')}</p>`;
+  return `<p class="hint a-coverage">${esc(`${summary.coverage}/${summary.days} days captured. Missing days are unknown, not zero. `)}<a href="#data">Import an overview CSV</a>${esc(' to fill gaps.')}</p>`;
 }
 
 export function kpiTiles(summary) {
@@ -85,17 +85,20 @@ export function trendCards(summary) {
        </div>
        ${table}
      </div>`,
-    { sub: 'Daily through yesterday, in UTC like X Analytics.' }
+    { sub: 'Daily · UTC' }
   );
 }
 
 export function funnelCard(totals) {
-  return card('Account activity', `<dl class="a-stats">${[
-    ['Profile visits', metricValue(totals, 'ProfileVisits')],
-    ['New follows', metricValue(totals, 'Follows')],
-    ['Unfollows', metricValue(totals, 'Unfollows')]
-  ].map(([name,value]) => `<div><dt>${name}</dt><dd>${format(value)}</dd></div>`).join('')}</dl>
-  <p class="hint">Separate account totals. XTOC cannot attribute a follow to a profile visit.</p>`);
+  return card(
+    'Account activity',
+    `<dl class="a-stats">${[
+      ['Profile visits', metricValue(totals, 'ProfileVisits')],
+      ['New follows', metricValue(totals, 'Follows')],
+      ['Unfollows', metricValue(totals, 'Unfollows')]
+    ].map(([name,value]) => `<div><dt>${name}</dt><dd>${format(value)}</dd></div>`).join('')}</dl>`,
+    { sub: 'Separate totals' }
+  );
 }
 
 const SORTS = [
@@ -145,7 +148,7 @@ export function postsCard(account, posts, { sort, kind, limit }) {
        <thead><tr><th scope="col">Post</th><th scope="col" class="num">Impressions</th><th scope="col" class="num">Eng. rate</th><th scope="col" class="num">Bookmarks</th><th scope="col" class="num">Visits</th><th scope="col" class="num">Follows</th><th scope="col" class="num" title="Captured impressions at 48–50 hours, compared with at least 5 prior posts of the same kind at that age">At 48h</th></tr></thead>
        <tbody>${rows}</tbody>
      </table></div>${more}`,
-    { sub: `${posts.length} in this period. Captured lifetime totals, not impressions earned during this period. “At 48h” needs matching-age captures of at least 5 earlier posts of the same kind.` }
+    { sub: `${posts.length} items · Lifetime totals` }
   );
 }
 
@@ -174,7 +177,7 @@ export function timingCard(account, posts) {
        <div><h3>Your posts, median impressions</h3>${heatmap(postGrid, { label: 'Post performance', unit: 'impressions' })}</div>
        <div><h3>${esc(`Audience activity, ${unit} per hour`)}</h3>${heatmap(seenGrid, { label: 'Audience activity', unit })}</div>
      </div>`,
-    { sub: 'Local time. Observed patterns, not a proven best time to post. Audience activity comes from X’s hourly data for the last four weeks, for the metric selected on X’s Audience page (Likes by default).' }
+    { sub: 'Local time · Observed patterns · Last 4 weeks' }
   );
 }
 
@@ -189,7 +192,7 @@ export function breakdownCard(posts) {
       )}</div>`
     )
     .join('');
-  return card('Content formats', `<div class="a-grid-2">${blocks}</div>`, { sub: 'Captured lifetime medians; sample sizes in parentheses. Different post ages and small samples limit comparisons. Media, links and length exclude replies.' });
+  return card('Content formats', `<div class="a-grid-2">${blocks}</div>`, { sub: 'Lifetime medians · Sample size in () · Media/Links/Length exclude replies' });
 }
 
 export function ledgerCard(rows) {
@@ -213,7 +216,7 @@ export function ledgerCard(rows) {
     `<div class="table-scroll"><table class="a-table">
       <thead><tr><th scope="col">Account</th><th scope="col" class="num">Replies</th><th scope="col">Last 8 weeks</th><th scope="col" class="num">Impressions</th><th scope="col" class="num" title="Their replies and mentions of you in the same period, from your Mentions timeline">They → you</th><th scope="col" class="num">New follows</th></tr></thead>
       <tbody>${body}</tbody></table></div>`,
-    { sub: 'Captured lifetime results of replies published in the selected period. Self-replies excluded; the trend separately covers 8 weeks.' }
+    { sub: 'Lifetime results · Self-replies excluded · 8-week trend' }
   );
 }
 
@@ -229,7 +232,7 @@ export function inboundCard(rows, hasData) {
         <td class="num">${row.replies}</td>
         <td class="num">${row.mentions}</td>
         <td class="num">${row.yourReplies || '<span class="subtle">0</span>'}</td>
-        <td>${row.yourReplies ? '' : '<span class="subtle">No outgoing reply captured</span>'}</td>
+        <td>${row.yourReplies ? '' : '<span class="subtle">No reply</span>'}</td>
       </tr>`
     )
     .join('');
@@ -238,7 +241,7 @@ export function inboundCard(rows, hasData) {
     `<div class="table-scroll"><table class="a-table">
       <thead><tr><th scope="col">Account</th><th scope="col" class="num">Replies to you</th><th scope="col" class="num">Mentions</th><th scope="col" class="num">Your replies</th><th scope="col"><span class="visually-hidden">Status</span></th></tr></thead>
       <tbody>${body}</tbody></table></div>`,
-    { sub: 'From captured Mentions only; older activity may be missing. Outgoing counts do not establish whether a specific message was answered. “Your replies” counts your replies to them in the same period.' }
+    { sub: 'From captured Mentions · Same-period outgoing replies' }
   );
 }
 
@@ -278,7 +281,7 @@ export function audienceCard(account) {
     account.info?.realtimeActive !== undefined && `${account.info.realtimeApproximate ? '~' : ''}${format(account.info.realtimeActive)} active in the last day`
   ].filter(Boolean);
   return card('Audience', `${reach}<div class="a-grid-2">${blocks || '<p class="viz-empty">No audience breakdown yet.</p>'}</div>`, {
-    sub: meta.join(' · ') || 'Who saw your posts in X’s selected period.'
+    sub: meta.join(' · ') || 'Latest X snapshot'
   });
 }
 
@@ -290,16 +293,16 @@ export function aiCard(aiState, configured) {
     ? `<div class="suggestion"><p>${esc(aiState.result.summary)}</p>
         ${aiState.result.findings.length ? `<h3>Findings</h3><ul>${aiState.result.findings.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
         ${aiState.result.actions.length ? `<h3>Try next</h3><ul>${aiState.result.actions.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}
-        <p class="hint">${esc(aiState.result.model || '')} · AI can be wrong; the numbers above are computed by XTOC.</p></div>`
+        <p class="hint">${esc(aiState.result.model || '')} · Numbers computed locally by XTOC.</p></div>`
     : '';
-  return card('AI reading', `${result}<p class="hint">Optional. Sends only this period’s aggregate numbers to your AI provider: no post text, handles or notes.</p>`, { actions: button });
+  return card('AI reading', `${result}<p class="hint">Optional. Sends aggregate numbers only: no post text, handles, or notes.</p>`, { actions: button });
 }
 
 function postDetailBlock(account, post, detail, { isSample = false } = {}) {
   if (isSample) {
-    return '<p class="hint">Sample post. Sync your own X Analytics to inspect hourly details on X.</p>';
+    return '<p class="hint">Sample post. Sync your account for hourly X details.</p>';
   }
-  const link = `<a class="source" href="https://x.com/i/account_analytics/content/${encodeURIComponent(post.id)}" target="_blank" rel="noopener noreferrer">${esc(detail ? 'Refresh from this post’s X analytics' : 'Open this post’s X analytics to add hourly detail')} ${icon('external', 13)}</a>`;
+  const link = `<a class="source" href="https://x.com/i/account_analytics/content/${encodeURIComponent(post.id)}" target="_blank" rel="noopener noreferrer">${esc(detail ? 'Refresh X post analytics' : 'Open X analytics for hourly detail')} ${icon('external', 13)}</a>`;
   if (!detail) return link;
   const points = postDetailSeries(detail.first48, 'Impressions');
   const parts = [];
@@ -313,7 +316,7 @@ function postDetailBlock(account, post, detail, { isSample = false } = {}) {
     const hoursAfter = (p) => Math.max(0, Math.round((p.at - startAt) / 3600000));
     const since = post.dayOnly ? 'into the series' : 'after posting';
     parts.push(`<div><h3>First 48 hours</h3>${sparkline(points.map((p) => p.value), { width: 320, height: 48 })}
-      <p class="subtle">${esc(`${format(total)} impressions in the first 48 hours; the busiest hour was ${hoursAfter(peak)} h ${since} (${format(peak.value)}), and half arrived within ${hoursAfter(half)} h.`)}</p></div>`);
+      <p class="subtle">${esc(`${format(total)} impressions in 48h · peak at ${hoursAfter(peak)}h ${since} (${format(peak.value)}) · half within ${hoursAfter(half)}h.`)}</p></div>`);
   }
   const audience = detail.audience || {};
   const rows = (map, labelOf) =>
@@ -350,8 +353,8 @@ export function postDrawer(account, post, detail = null, { isSample = false } = 
       ? `<div><h3>Growth since posting</h3>${barList(
           curve.slice(-8).map((point) => ({ label: point.hours < 48 ? `${Math.round(point.hours)} h` : `${Math.round(point.hours / 24)} d`, value: point.impressions })),
           { kind: 'compact', valueLabel: 'impressions' }
-        )}${life !== null ? `<p class="subtle">${esc(`Reached half of its impressions about ${life < 48 ? `${life.toFixed(1)} hours` : `${(life / 24).toFixed(1)} days`} after posting.`)}</p>` : ''}</div>`
-      : '<p class="hint">Growth appears after XTOC has synced this post more than once.</p>';
+        )}${life !== null ? `<p class="subtle">${esc(`Half of impressions reached at ${life < 48 ? `${life.toFixed(1)}h` : `${(life / 24).toFixed(1)}d`}.`)}</p>` : ''}</div>`
+      : '<p class="hint">Growth appears after multiple syncs.</p>';
   return `
     <header class="drawer-head"><span class="eyebrow">Post analytics</span>
       ${iconButton({ name: 'close', label: 'Close', action: 'close-drawer' })}
@@ -359,7 +362,7 @@ export function postDrawer(account, post, detail = null, { isSample = false } = 
     <div class="drawer-body">
       <blockquote class="quote">${esc(post.text || '(no text)')}</blockquote>
       ${isSample ? `<p class="subtle">${esc(postDate(post.createdAt))} · Sample post</p>` : `<a class="source" href="${esc(postUrl(account, post))}" target="_blank" rel="noopener noreferrer">${esc(postDate(post.createdAt))} ${icon('external', 13)}</a>`}
-      ${post.multiple !== null && post.multiple !== undefined ? `<p>${esc(`${format(post.multiple, 'multiple')} the median impressions at 48–50 hours across ${post.baselineCount} earlier ${post.kind === 'reply' ? 'replies' : 'posts'} with matching-age captures.`)}</p>` : ''}
+      ${post.multiple !== null && post.multiple !== undefined ? `<p>${esc(`${format(post.multiple, 'multiple')} median at 48–50h (${post.baselineCount} prior ${post.kind === 'reply' ? 'replies' : 'posts'}).`)}</p>` : ''}
       <dl class="a-stats">${stats.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
       ${growth}
       ${postDetailBlock(account, post, detail, { isSample })}
@@ -374,16 +377,16 @@ export function performanceCard(posts, label = 'Original posts') {
     <div><dt>Median impressions</dt><dd>${format(p.median, 'compact')}</dd></div>
     <div><dt>Top post share</dt><dd>${format(p.topShare, 'percent')}</dd></div>
     <div><dt>Average without top post</dt><dd>${format(p.withoutTop, 'compact')}</dd></div>
-  </dl><p class="hint">${p.measured} of ${p.count} posts have captured impressions. Lifetime values; older posts have had more time to accumulate views.</p>`);
+  </dl><p class="hint">${p.measured}/${p.count} measured · Lifetime totals</p>`);
 }
 
 export function findingsCard(posts, summary) {
   const originals = posts.filter(p => p.kind !== 'reply');
   const p = contentPerformance(originals);
   const lines = [];
-  if (p.measured >= 5 && p.topShare !== null) lines.push(esc(`${format(p.topShare, 'percent')} of captured original-post impressions came from one post. Compare the median (${format(p.median)}) with that top result before repeating its format.`));
-  if (originals.length) lines.push(esc(`${originals.length} original posts and ${posts.length-originals.length} replies were published in the selected window. Review them separately: they reach different audiences.`));
-  if (!summary.comparable) lines.push(`${esc('A period-on-period growth comparison is not available yet. ')}<a href="#data">Import daily overview data</a>${esc(' for both periods to make it comparable.')}`);
-  if (!lines.length) lines.push(esc('Review content by bookmarks, profile visits or follows to match the outcome you care about.'));
-  return card('What to look at', `<ul class="a-lines">${lines.slice(0,3).map(l=>`<li>${l}</li>`).join('')}</ul>`, {sub:'Computed from captured data. Patterns are observations, not causal explanations.'});
+  if (p.measured >= 5 && p.topShare !== null) lines.push(esc(`${format(p.topShare, 'percent')} of original impressions came from one post (median ${format(p.median)}).`));
+  if (originals.length) lines.push(esc(`${originals.length} original posts and ${posts.length - originals.length} replies in this period.`));
+  if (!summary.comparable) lines.push(`${esc('Period comparison unavailable. ')}<a href="#data">Import daily overview data</a>${esc(' for both periods.')}`);
+  if (!lines.length) lines.push(esc('Sort posts by bookmarks, visits, or follows to compare outcomes.'));
+  return card('What to look at', `<ul class="a-lines">${lines.slice(0,3).map(l=>`<li>${l}</li>`).join('')}</ul>`);
 }

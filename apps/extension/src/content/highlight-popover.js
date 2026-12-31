@@ -508,7 +508,7 @@ export function createHighlightPopoverController({
     tagsInput.className = 'hl-pop-input hl-pop-tags-input';
     tagsInput.type = 'text';
     tagsInput.name = 'tags';
-    tagsInput.placeholder = 'Tags, separated by commas';
+    tagsInput.placeholder = 'Tags (comma-separated)';
     tagsInput.setAttribute('aria-label', 'Tags');
     tagsInput.hidden = true;
 
