@@ -1,6 +1,6 @@
 // Quiet article contents that looks like part of X: a module at the top of X's
 // right column on article pages, or a card beside the Focus mode column.
-import { findArticleContainer } from './page-utils.js';
+import { findFocusArticleContainer, matchOrQuery } from './page-utils.js';
 import { areTocEntriesEqual } from './navigation-utils.js';
 import { areHighlightCountsEqual } from './reading-map-utils.js';
 import { applyPageTheme, readPageThemeName, samplePageTheme } from './page-theme.js';
@@ -22,7 +22,6 @@ import {
 export const INLINE_TOC_ID = 'xtoc-inline-toc';
 
 const SIDEBAR_SELECTOR = '[data-testid="sidebarColumn"]';
-const FOCUS_COLUMN_SELECTOR = '[data-testid="twitterArticleReadView"]';
 const SEARCH_BAR_HEIGHT = 53; // X's fixed search bar, the sticky offset fallback
 // Measured on x.com: the spacer below the search bar already leaves 12px above
 // the first module, and modules have a 16px bottom margin and no top margin.
@@ -65,13 +64,13 @@ function findSidebarList() {
 
 // Single pass over the sidebar list: finds both the fixed search bar and the
 // first non-fixed content module so layout styles are read once.
-function measureSidebarList(list) {
+export function measureSidebarList(list) {
   let search = null;
   let anchor = null;
   for (const child of list.children) {
     if (child.id === INLINE_TOC_ID) continue;
     const position = getComputedStyle(child).position;
-    const fixed = position === 'fixed' || (position === 'sticky' && child.querySelector('[role="search"]'));
+    const fixed = position === 'fixed' || (position === 'sticky' && Boolean(matchOrQuery(child, '[role="search"]')));
     if (fixed) {
       if (!search) search = child;
     } else if (!anchor && child.textContent.trim()) {
@@ -84,8 +83,7 @@ function measureSidebarList(list) {
 }
 
 function focusGutter() {
-  const column = document.querySelector(FOCUS_COLUMN_SELECTOR) ||
-    (document.querySelector('.x-article-body') && findArticleContainer());
+  const column = findFocusArticleContainer();
   if (!column) return null;
   return gutterCardGeometry({
     columnRight: column.getBoundingClientRect().right,

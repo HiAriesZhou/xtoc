@@ -3,10 +3,12 @@ import { contentId, safeUrl, xUrl } from '../library/model.js';
 import {
   extractArticleTitle,
   extractAuthor,
+  findFocusArticleContainer,
+  findFocusedPost,
   getCanonicalUrl,
   getPublishedAt,
-  findArticleContainer,
   LONGFORM_BODY,
+  matchOrQuery,
   POST_TEXT
 } from './page-utils.js';
 
@@ -16,12 +18,9 @@ export const sendToLibrary = async (action, payload) => {
   return result.data;
 };
 export function captureNode(node, sourceUrl, bookmarked = false, visitUrl = sourceUrl) {
-  const longform = node.querySelector(LONGFORM_BODY);
-  const body =
-    longform ||
-    node.querySelector('[data-testid="twitterArticleReadView"]') ||
-    node.querySelector(POST_TEXT) ||
-    (node.matches('[data-testid="twitterArticleReadView"]') ? node : null);
+  const longform = matchOrQuery(node, LONGFORM_BODY);
+  const readView = matchOrQuery(node, '[data-testid="twitterArticleReadView"]');
+  const body = longform || readView || matchOrQuery(node, POST_TEXT);
   const title = extractArticleTitle(node, { body, fallback: 'Media post — open original' });
   const { authorName, authorHandle } = extractAuthor(node, sourceUrl);
   const canonicalUrl = xUrl(sourceUrl);
@@ -44,8 +43,7 @@ export function captureNode(node, sourceUrl, bookmarked = false, visitUrl = sour
     bookmark: {
       markdown,
       kind:
-        longform || node.querySelector('[data-testid="twitterArticleReadView"], [data-testid="twitter-article-title"]') ||
-        body?.matches('[data-testid="twitterArticleReadView"]')
+        longform || readView || node.querySelector?.('[data-testid="twitter-article-title"]')
           ? 'article'
           : 'post',
       fromXBookmarks: bookmarked
@@ -57,17 +55,12 @@ export function captureCurrent() {
   const sourceUrl = xUrl(getCanonicalUrl());
   if (!/\/(?:status|statuses|article)\/\d+/.test(sourceUrl))
     throw new Error('Open an individual X post or long-form article first.');
-  const readView = document.querySelector('[data-testid="twitterArticleReadView"]');
   const postId = sourceUrl.match(/\/(?:status|statuses|article)\/(\d+)/)?.[1];
-  const focus = /\/article\/\d+/.test(location.pathname) && document.querySelector('.x-article-body');
+  const isFocus = /^\/[^/]+\/article\/\d+(?:\/|$)/.test(location.pathname);
   const node =
-    readView || (focus && findArticleContainer()) ||
-    [...document.querySelectorAll('article')].find((a) =>
-      a.querySelector(`a[aria-current="page"][href$="/status/${postId}"]`) ||
-      [...a.querySelectorAll('time')].some((t) =>
-        t.closest('a')?.pathname.endsWith(`/status/${postId}`)
-      )
-    );
+    (isFocus ? findFocusArticleContainer() : null) ||
+    document.querySelector('[data-testid="twitterArticleReadView"]') ||
+    findFocusedPost(postId);
   if (!node) throw new Error('Article body is not loaded yet. Open the full article and retry.');
   return sendToLibrary('library:capture', captureNode(node, sourceUrl, false, visitHref));
 }

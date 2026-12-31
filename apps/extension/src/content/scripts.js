@@ -10,7 +10,7 @@ import {
 import { extractTOC, getPageKind } from './toc-extract.js';
 import { TOCPanel } from './toc-panel.js';
 import { INLINE_TOC_ID, InlineToc } from './toc-inline.js';
-import { MIN_SECTIONS, countSections } from './toc-placement.js';
+import { MIN_SECTIONS, countSections, createRemountScheduler } from './toc-placement.js';
 import { TOC_PREFS_KEY, normalizeTocPrefs } from '../library/toc-prefs.js';
 import {
   destroyHighlightFeature,
@@ -42,10 +42,11 @@ let tocPrefs = normalizeTocPrefs();
 let pendingPanelRestore = false;
 let lastHref = window.location.href;
 let resizeFrame = null;
-let remountFrame = null;
-let remountBurst = { count: 0, since: 0 };
-const MAX_IMMEDIATE_REMOUNTS = 4;
-const REMOUNT_WINDOW_MS = 1000;
+const remountScheduler = createRemountScheduler({
+  onRemount: () => {
+    if (active && inlineToc?.isDetached) syncInlineToc();
+  }
+});
 const pendingPrefWrites = new Set(); // this tab's writes, to skip their echoes
 
 const RECONNECT_MESSAGE = 'Reload this page to reconnect XTOC.';
@@ -101,6 +102,10 @@ function checkRouteChange() {
   lastHref = href;
   if (href.split('#')[0] !== previousBase) {
     pendingPanelRestore = false;
+    tocData = [];
+    headerElements = [];
+    remountScheduler.cancel();
+    inlineToc?.unmount();
   }
   handleHighlightRouteChange();
   bookmarkImport?.refresh();
@@ -153,25 +158,10 @@ function handleResize() {
 }
 
 // Re-attach inline contents quickly if X's React hydration removes the host
-// node from the sidebar list, with a burst cap to avoid thrashing.
+// node from the sidebar list, with an isolated backoff timer.
 function scheduleInlineRemount() {
-  if (!active || remountFrame) return;
-  const now = Date.now();
-  if (now - remountBurst.since > REMOUNT_WINDOW_MS) {
-    remountBurst = { count: 0, since: now };
-  }
-  if (remountBurst.count >= MAX_IMMEDIATE_REMOUNTS) {
-    clearTimeout(tocExtractTimeout);
-    tocExtractTimeout = setTimeout(() => {
-      if (active && inlineToc?.isDetached) syncInlineToc();
-    }, 1000);
-    return;
-  }
-  remountBurst.count += 1;
-  remountFrame = requestAnimationFrame(() => {
-    remountFrame = null;
-    if (active && inlineToc?.isDetached) syncInlineToc();
-  });
+  if (!active) return;
+  remountScheduler.schedule();
 }
 
 function showFloatingPanel() {
@@ -361,10 +351,7 @@ function teardown() {
     cancelAnimationFrame(resizeFrame);
     resizeFrame = null;
   }
-  if (remountFrame) {
-    cancelAnimationFrame(remountFrame);
-    remountFrame = null;
-  }
+  remountScheduler.cancel();
   destroyHighlightFeature();
   bookmarkImport?.destroy();
   analyticsBridge?.destroy();

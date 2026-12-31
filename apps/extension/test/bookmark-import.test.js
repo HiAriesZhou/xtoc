@@ -128,6 +128,63 @@ test('isBookmarkedTweet supports modern aria-pressed bookmark buttons and ignore
   );
 });
 
+test('isBookmarkedTweet detects bookmarked posts across any UI language via bookmark icon or engagement group toggles without misclassifying likes', () => {
+  const makeButton = (ariaLabel, ariaPressed, icon = '') => ({
+    getAttribute: (name) => (name === 'aria-label' ? ariaLabel : name === 'aria-pressed' ? ariaPressed : null),
+    querySelector: (selector) => {
+      if (!icon) return null;
+      if (selector.includes('bookmark') && icon.includes('bookmark')) return {};
+      if (selector.includes('heart') && icon.includes('heart')) return {};
+      if (selector.includes('repost') && icon.includes('repost')) return {};
+      return null;
+    }
+  });
+  const modernTweet = (buttons) => {
+    const group = {
+      querySelectorAll: (selector) =>
+        selector.includes('button[aria-pressed]')
+          ? buttons.filter((b) => b.getAttribute('aria-pressed') !== null)
+          : []
+    };
+    return {
+      querySelector: (selector) => (selector === '[role="group"]' ? group : null),
+      querySelectorAll: (selector) =>
+        selector.includes('aria-pressed="true"')
+          ? buttons.filter((b) => b.getAttribute('aria-pressed') === 'true')
+          : []
+    };
+  };
+
+  // Non-English UI with X's language-independent data-icon="icon-bookmark-fill"
+  assert.equal(
+    isBookmarkedTweet(modernTweet([
+      makeButton('12 Me gusta. Te gusta', 'true', 'icon-heart'),
+      makeButton('50 Guardados. Guardado', 'true', 'icon-bookmark-fill')
+    ])),
+    true
+  );
+
+  // Unknown language without icon metadata: 3 engagement toggles (Repost, Like, Bookmark)
+  assert.equal(
+    isBookmarkedTweet(modernTweet([
+      makeButton('إعادة نشر', 'false'),
+      makeButton('إعجاب', 'true'),
+      makeButton('محفوظة', 'true')
+    ])),
+    true
+  );
+
+  // History Likes tab in unknown language: Like is pressed, Bookmark is not
+  assert.equal(
+    isBookmarkedTweet(modernTweet([
+      makeButton('إعادة نشر', 'false'),
+      makeButton('إعجاب', 'true'),
+      makeButton('حفظ', 'false')
+    ])),
+    false
+  );
+});
+
 test('postStatusUrl extracts legacy time permalinks and modern status links outside the body', () => {
   const link = (href, { current = false } = {}) => ({
     href: href.startsWith('http') ? href : `https://x.com${href}`,

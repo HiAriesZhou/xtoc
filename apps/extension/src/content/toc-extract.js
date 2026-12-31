@@ -1,6 +1,11 @@
 // Reads the table of contents from a long-form X article.
 import { classifyXPage } from './navigation-utils.js';
-import { findArticleContainer, LONGFORM_BODY } from './page-utils.js';
+import {
+  findArticleContainer,
+  findContentHeading,
+  LONGFORM_BODY,
+  matchOrQuery
+} from './page-utils.js';
 
 // Get heading level from element (handles Twitter/X custom classes)
 function getHeaderLevel(header) {
@@ -19,7 +24,11 @@ const LONGFORM_MARKERS = [
 ].join(', ');
 
 export function getPageKind() {
-  return classifyXPage(window.location.href, Boolean(document.querySelector(LONGFORM_MARKERS)));
+  const href = window.location.href;
+  const baseKind = classifyXPage(href, false);
+  if (baseKind !== 'post') return baseKind;
+  const container = findArticleContainer();
+  return classifyXPage(href, Boolean(matchOrQuery(container, LONGFORM_MARKERS)));
 }
 
 // Extract headers from the article. Returns the serializable entries and the
@@ -42,8 +51,10 @@ export function extractTOC() {
 
   // First, try to find the article title using data-testid="twitter-article-title"
   let titleText = null;
-  const body = article.querySelector('.x-article-body');
-  let titleElement = (body && article.querySelector('h1')) || document.querySelector('[data-testid="twitter-article-title"]');
+  const body = matchOrQuery(article, '.x-article-body');
+  let titleElement =
+    (body && findContentHeading(article, 'h1')) ||
+    document.querySelector('[data-testid="twitter-article-title"]');
 
   // If not found, try h1 outside of nav/header/footer
   if (!titleElement) {

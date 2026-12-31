@@ -1,8 +1,13 @@
 import { ANCHOR_SIZE, MAX_COVERED } from '../library/bookmark-import.js';
-import { findProfileLink, LONGFORM_BODY, POST_TEXT } from './page-utils.js';
+import { findProfileLink, postStatusUrl } from './page-utils.js';
 
-const BOOKMARK_ARIA_RE = /bookmark|书签|書籤|ブックマーク/i;
-const STATUS_PATH_RE = /^(?:https?:\/\/(?:x|twitter)\.com)?\/[^/]+\/status(?:es)?\/\d+\/?$/;
+export { postStatusUrl };
+
+const BOOKMARK_ARIA_RE =
+  /bookmark|书签|書籤|ブックマーク|북마크|signet|lesezeichen|guardad|marcad|salvo|закладк|segnalibr/i;
+const BOOKMARK_ICON_SELECTOR = '[data-icon*="bookmark"], use[href*="bookmark"]';
+const NON_BOOKMARK_ICON_SELECTOR =
+  '[data-icon*="heart"], [data-icon*="repost"], use[href*="heart"], use[href*="repost"]';
 
 // X moved Bookmarks from /i/bookmarks into a tab of /i/history. Both routes are
 // supported; the History page also has a Likes tab, so each post is checked.
@@ -10,32 +15,31 @@ export function isBookmarksRoute(pathname) {
   return /^\/i\/(?:bookmarks|history)(?:\/|$)/.test(pathname);
 }
 
-// X marks a saved post either with data-testid="removeBookmark" (legacy) or a
-// pressed bookmark button with aria-pressed="true". Requiring a bookmark label
-// ensures liked posts on the History Likes tab are never misclassified.
+// X marks a saved post with data-testid="removeBookmark" (legacy), or with a
+// pressed bookmark button carrying X's language-independent bookmark icon, a
+// bookmark aria-label, or the third toggle slot (Repost, Like, Bookmark) in the
+// engagement group so liked posts on the History Likes tab are never imported.
 export function isBookmarkedTweet(node) {
   if (node.querySelector?.('[data-testid="removeBookmark"]')) return true;
-  const pressed = node.querySelectorAll?.('button[aria-pressed="true"][aria-label]') || [];
-  return Array.from(pressed).some((button) => BOOKMARK_ARIA_RE.test(button.getAttribute?.('aria-label') || ''));
-}
-
-// Reads a post's canonical status link from legacy <time> wrappers or modern
-// header links outside the post body (ignoring /analytics or /photo subpaths).
-export function postStatusUrl(node) {
-  const legacy = node?.querySelector?.('time')?.closest?.('a')?.href;
-  if (legacy) return legacy;
-  const body = node?.querySelector?.(LONGFORM_BODY) || node?.querySelector?.(POST_TEXT);
-  const links = node?.querySelectorAll ? Array.from(node.querySelectorAll('a[href*="/status/"]')) : [];
-  let fallback = null;
-  for (const link of links) {
-    if (body?.contains?.(link)) continue;
-    const raw = link.getAttribute?.('href') || link.href || '';
-    if (!STATUS_PATH_RE.test(raw)) continue;
-    const full = link.href || (raw.startsWith('/') ? `https://x.com${raw}` : raw);
-    if (link.getAttribute?.('aria-current') === 'page') return full;
-    if (!fallback) fallback = full;
+  const pressed = Array.from(node.querySelectorAll?.('button[aria-pressed="true"]') || []);
+  for (const button of pressed) {
+    if (button.querySelector?.(BOOKMARK_ICON_SELECTOR)) return true;
+    if (BOOKMARK_ARIA_RE.test(button.getAttribute?.('aria-label') || '')) return true;
   }
-  return fallback;
+  const group = node.querySelector?.('[role="group"]');
+  const toggles = group?.querySelectorAll
+    ? Array.from(group.querySelectorAll('button[aria-pressed]'))
+    : [];
+  if (toggles.length === 3) {
+    const bookmarkToggle = toggles[2];
+    if (
+      bookmarkToggle.getAttribute?.('aria-pressed') === 'true' &&
+      !bookmarkToggle.querySelector?.(NON_BOOKMARK_ICON_SELECTOR)
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // Never share a boundary between accounts, folders, or History tabs. If the UI
