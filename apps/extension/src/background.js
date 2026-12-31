@@ -362,7 +362,12 @@ async function dispatch(message, sender) {
         title: item.text,
         url: state.articles[item.articleId]?.url || item.pageUrl,
         at: item.createdAt,
-        kind: item.style === 'underline' ? 'Underline' : 'Highlight'
+        kind:
+          item.style === 'underline'
+            ? 'Underline'
+            : item.style === 'comment'
+              ? 'Comment'
+              : 'Highlight'
       }))
     ]
       .sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0))

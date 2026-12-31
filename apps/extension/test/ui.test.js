@@ -876,7 +876,7 @@ test('analytics view handles unknown hashes, focuses post button on drawer close
   }
 });
 
-test('highlights view renders Underline badge and saves style switches from the detail drawer', async () => {
+test('highlights view renders Underline and Comment badges and saves style switches from the detail drawer', async () => {
   const prevDocument = globalThis.document;
   const prevWindow = globalThis.window;
   globalThis.window = { addEventListener() {}, removeEventListener() {} };
@@ -911,7 +911,8 @@ test('highlights view renders Underline badge and saves style switches from the 
     const styleInput = { value: 'underline' };
     const styleBtns = [
       { dataset: { styleChoice: 'highlight' }, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } },
-      { dataset: { styleChoice: 'underline' }, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } }
+      { dataset: { styleChoice: 'underline' }, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } },
+      { dataset: { styleChoice: 'comment' }, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } }
     ];
     const editForm = {
       onsubmit: null,
@@ -947,6 +948,16 @@ test('highlights view renders Underline badge and saves style switches from the 
           style: 'underline',
           tags: ['reading'],
           note: '',
+          createdAt: '2026-10-01T00:00:00Z',
+          updatedAt: '2026-10-01T00:00:00Z'
+        },
+        hl_c: {
+          id: 'hl_c',
+          articleId: 'article_1',
+          text: 'Commented sentence',
+          style: 'comment',
+          tags: [],
+          note: 'Interesting framing',
           createdAt: '2026-10-01T00:00:00Z',
           updatedAt: '2026-10-01T00:00:00Z'
         },
@@ -1004,26 +1015,36 @@ test('highlights view renders Underline badge and saves style switches from the 
     const view = createHighlightsView(ctx);
     view.render(main);
     assert.match(els['#list'].innerHTML, /class="meta-kind" data-style="underline">Underline</);
+    assert.match(els['#list'].innerHTML, /class="meta-kind" data-style="comment">Comment</);
+    assert.match(els['#list'].innerHTML, /title="Has comment"/);
     assert.equal(
       (els['#list'].innerHTML.match(/data-style="underline"/g) || []).length,
       1,
       'Only underlined highlights should show the Underline badge'
     );
+    assert.equal(
+      (els['#list'].innerHTML.match(/data-style="comment"/g) || []).length,
+      1,
+      'Only comment-style highlights should show the Comment badge'
+    );
 
     await main.onclick({ target: { closest() { return { dataset: { open: 'hl_u' } }; } } });
     assert.match(drawer.innerHTML, /<span class="eyebrow">Underline<\/span>/);
     assert.match(drawer.innerHTML, /data-style-choice="underline" aria-pressed="true"/);
+    assert.match(drawer.innerHTML, /data-style-choice="comment" aria-pressed="false"/);
+    assert.match(drawer.innerHTML, /<span>Comment<\/span><textarea class="input" name="note"/);
 
-    await drawer.onclick({ target: { closest() { return { dataset: { styleChoice: 'highlight' } }; } } });
-    assert.equal(styleInput.value, 'highlight');
-    assert.equal(styleBtns[0].attrs['aria-pressed'], 'true');
+    await drawer.onclick({ target: { closest() { return { dataset: { styleChoice: 'comment' } }; } } });
+    assert.equal(styleInput.value, 'comment');
+    assert.equal(styleBtns[0].attrs['aria-pressed'], 'false');
     assert.equal(styleBtns[1].attrs['aria-pressed'], 'false');
+    assert.equal(styleBtns[2].attrs['aria-pressed'], 'true');
     assert.equal(ctx.dirty, true);
 
     await editForm.onsubmit({ preventDefault() {}, target: editForm });
     assert.equal(rpcs.length, 1);
     assert.equal(rpcs[0].action, 'library:edit');
-    assert.equal(rpcs[0].payload.style, 'highlight');
+    assert.equal(rpcs[0].payload.style, 'comment');
     assert.equal(rpcs[0].payload.note, 'Worth revisiting');
     assert.deepEqual(rpcs[0].payload.tags, ['reading']);
   } finally {

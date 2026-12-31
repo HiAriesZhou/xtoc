@@ -1,6 +1,7 @@
-// Selection → persistent page highlight. Coordinates selection UI, storage
-// syncing, and in-page mark restoration across X rerenders and SPA routes.
-import { contentId } from '../library/model.js';
+// Selection → persistent page highlight & comment. Coordinates flicker-free
+// capsule toolbar, lazy comment drafts, inline comment badges, storage syncing,
+// and in-page mark restoration across X rerenders and SPA routes.
+import { contentId, normalizeHighlightStyle } from '../library/model.js';
 import { parseHighlightJumpId } from '../library/highlight-link.js';
 import {
   extractArticleTitle,
@@ -18,11 +19,14 @@ import {
   buildHighlightSignature,
   computeSelectionButtonPosition,
   findMatchingHighlight,
+  hasHighlightComment,
   planHighlightWraps,
+  resolveHighlightToggle,
   routeKeyFromUrl
 } from './highlight-utils.js';
 import {
   BUTTON_ID,
+  COMMENT_BADGE_CLASS,
   HIGHLIGHT_CLASS,
   NOTE_BUTTON_ID,
   POPOVER_ID,
@@ -31,17 +35,22 @@ import {
   UNDERLINE_BUTTON_ID,
   buildNodeSpans,
   findArticleContainerForElement,
+  findCommentBadgesById,
+  findDraftMarks,
   findMarksById,
   getHighlightMarkTops,
   getRenderedHighlightIds,
   rangeData,
+  removeDraftMarks,
   removeHighlightMarks,
   removeMarksById,
   rootForKey,
   rootForSelection,
   rootText,
+  syncCommentBadgeById,
   textNodes,
   updateMarkStyleById,
+  wrapDraftRangeInSpans,
   wrapRangeInSpans
 } from './highlight-dom.js';
 import { createHighlightPopoverController } from './highlight-popover.js';
@@ -50,6 +59,7 @@ const MIN_HIGHLIGHT_LENGTH = 3;
 const JUMP_MAX_RETRIES = 6;
 const SAVED_WINDOW_MS = 3200;
 const SAVED_SCROLL_TOLERANCE = 24;
+const SLOW_SAVE_SPINNER_MS = 250;
 
 let featureInitialized = false;
 let highlightToolbar = null;
@@ -61,6 +71,8 @@ let dividerBeforeNote = null;
 let popoverController = null;
 let currentSelection = null;
 let activeHighlight = null;
+let toolbarAnchorMode = 'selection';
+let pointerSelecting = false;
 let savedScrollY = 0;
 let buttonHovered = false;
 let buttonFocused = false;
@@ -72,6 +84,7 @@ let refreshVersion = 0;
 let toolbarActionSeq = 0;
 let selectionTimer = null;
 let highlightButtonTimer = null;
+let slowSaveTimer = null;
 let targetClearTimer = null;
 let pendingJumpTimer = null;
 let abortController = null;
@@ -83,6 +96,23 @@ let pendingJumpRetries = 0;
 let handledJumpHash = '';
 
 const pageTheme = () => readPageThemeName().theme;
+
+function commentPreviewText(highlight) {
+  if (!highlight) return '';
+  const note = String(highlight.note || '').trim();
+  if (note) return note;
+  const tags = Array.isArray(highlight.tags) ? highlight.tags : [];
+  return tags.length ? tags.map((tag) => `#${tag}`).join(' ') : '';
+}
+
+function syncHighlightBadge(highlight, theme = pageTheme()) {
+  if (!highlight?.id) return false;
+  return syncCommentBadgeById(highlight.id, {
+    hasComment: hasHighlightComment(highlight),
+    theme,
+    preview: commentPreviewText(highlight)
+  });
+}
 
 function extractArticleMetadata(article = findArticleContainer()) {
   const canonicalUrl = getCanonicalUrl();
@@ -201,7 +231,7 @@ function clearAppliedStateIfNeeded() {
   const hadMarks =
     lastAppliedHighlightIds.length > 0 ||
     loadedHighlights.size > 0 ||
-    Boolean(document.querySelector(`mark.${HIGHLIGHT_CLASS}`));
+    Boolean(document.querySelector(`mark.${HIGHLIGHT_CLASS}, .${COMMENT_BADGE_CLASS}`));
   if (!hadMarks) return;
   popoverController?.close();
   removeHighlightMarks();
@@ -236,11 +266,16 @@ export async function refreshHighlights() {
     }
     if (highlights.length === 0) {
       const hadRendered =
-        lastAppliedHighlightIds.length > 0 || Boolean(document.querySelector(`mark.${HIGHLIGHT_CLASS}`));
+        lastAppliedHighlightIds.length > 0 ||
+        Boolean(
+          document.querySelector(
+            `mark.${HIGHLIGHT_CLASS}:not([data-xtoc-draft="true"]), .${COMMENT_BADGE_CLASS}`
+          )
+        );
       lastAppliedSignature = '';
       lastAppliedHighlightIds = [];
       if (hadRendered) {
-        removeHighlightMarks();
+        removeHighlightMarks({ includeDraft: false });
         onHighlightsChange();
       }
       tryPendingJump();
@@ -261,12 +296,15 @@ export async function refreshHighlights() {
       signature === lastAppliedSignature &&
       allAppliedMarksPresent(lastAppliedHighlightIds, renderedIds)
     ) {
+      for (const highlight of highlights) {
+        syncHighlightBadge(highlight, theme);
+      }
       popoverController?.scheduleReposition();
       tryPendingJump();
       return;
     }
 
-    removeHighlightMarks();
+    removeHighlightMarks({ includeDraft: false });
     const appliedIds = [];
     const byRoot = new Map();
     for (const highlight of highlights) {
@@ -282,9 +320,11 @@ export async function refreshHighlights() {
       if (!wraps.length) continue;
       const spans = buildNodeSpans(nodes);
       for (const item of wraps) {
-        const style = loadedHighlights.get(item.id)?.style || 'highlight';
+        const highlight = loadedHighlights.get(item.id);
+        const style = normalizeHighlightStyle(highlight?.style);
         if (wrapRangeInSpans(spans, item.start, item.end, item.id, theme, style)) {
           appliedIds.push(item.id);
+          syncHighlightBadge(highlight, theme);
         }
       }
     }
@@ -336,19 +376,21 @@ async function removeHighlightOptimistically(id, articleId) {
 }
 
 async function updateHighlightStyleOptimistically(id, articleId, style) {
-  const normalized = style === 'underline' ? 'underline' : 'highlight';
+  const normalized = normalizeHighlightStyle(style);
   if (!id) return null;
   if (!isExtensionContextAvailable()) {
     popoverController?.showJumpNotice('Reload page to reconnect.');
     return null;
   }
   const previous = loadedHighlights.get(id) || null;
-  const previousStyle = previous?.style === 'underline' ? 'underline' : 'highlight';
+  const previousStyle = normalizeHighlightStyle(previous?.style);
   const startArticleId = currentArticleId();
   const resolvedArticleId = articleId || previous?.articleId || startArticleId;
   refreshVersion++;
-  if (previous) loadedHighlights.set(id, { ...previous, style: normalized });
+  const optimistic = previous ? { ...previous, style: normalized } : null;
+  if (optimistic) loadedHighlights.set(id, optimistic);
   const updatedOptimistically = updateMarkStyleById(id, normalized);
+  if (optimistic) syncHighlightBadge(optimistic);
   if (updatedOptimistically && lastAppliedHighlightIds.includes(id)) {
     syncAppliedSignature(findArticleContainer(), resolvedArticleId);
   } else {
@@ -361,8 +403,12 @@ async function updateHighlightStyleOptimistically(id, articleId, style) {
     });
     if (!response?.ok) throw new Error(response?.error || 'Could not update highlight style.');
     if (startArticleId !== currentArticleId() || !loadedHighlights.has(id)) return null;
-    const updated = response.data?.highlight || (previous ? { ...previous, style: normalized } : null);
-    if (updated) loadedHighlights.set(id, updated);
+    const updated =
+      response.data?.highlight || (previous ? { ...previous, style: normalized } : null);
+    if (updated) {
+      loadedHighlights.set(id, updated);
+      syncHighlightBadge(updated);
+    }
     const updatedInDom = updateMarkStyleById(id, normalized);
     if (updatedInDom && lastAppliedHighlightIds.includes(id)) {
       syncAppliedSignature(findArticleContainer(), resolvedArticleId);
@@ -375,6 +421,7 @@ async function updateHighlightStyleOptimistically(id, articleId, style) {
     if (startArticleId === currentArticleId() && loadedHighlights.has(id)) {
       if (previous) loadedHighlights.set(id, previous);
       updateMarkStyleById(id, previousStyle);
+      if (previous) syncHighlightBadge(previous);
       lastAppliedSignature = '';
       await refreshHighlights();
     }
@@ -383,34 +430,40 @@ async function updateHighlightStyleOptimistically(id, articleId, style) {
   }
 }
 
-async function saveHighlightToStorage(selectedText, style = 'highlight') {
+async function saveHighlightRecord({
+  articleElement,
+  rootKey,
+  rootElement,
+  nodes,
+  data,
+  style = 'highlight',
+  note = '',
+  tags = [],
+  pageUrl = window.location.href
+}) {
   if (!isExtensionContextAvailable()) throw new Error('Reload page to reconnect.');
-  const normalizedStyle = style === 'underline' ? 'underline' : 'highlight';
-  const selection = currentSelection;
-  const articleElement = selection?.articleElement || findArticleContainer();
-  const rootInfo = rootForSelection(articleElement, selection.range);
-  if (!rootInfo?.element) throw new Error('Open the article text before highlighting.');
-  const nodes = textNodes(rootInfo.element);
-  const data = rangeData(rootInfo.element, selection.range, nodes);
-  if (!data.text || data.text !== selectedText) throw new Error('The selection changed. Select it again.');
+  const normalizedStyle = normalizeHighlightStyle(style);
   const article = extractArticleMetadata(articleElement);
   const timestamp = new Date().toISOString();
   const highlight = {
     id: `highlight_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
     articleId: article.id,
     ...data,
-    root: rootInfo.key,
+    root: rootKey,
     style: normalizedStyle,
-    pageUrl: window.location.href,
+    note,
+    tags,
+    pageUrl,
     createdAt: timestamp,
     source: window.location.hostname
   };
 
-  // Optimistically render the highlight immediately so the user sees feedback at 0ms.
+  // Optimistically render immediately so feedback appears at 0ms.
   refreshVersion++;
   const theme = pageTheme();
+  const resolvedNodes = nodes || textNodes(rootElement);
   const wrappedOptimistically = wrapRangeInSpans(
-    buildNodeSpans(nodes),
+    buildNodeSpans(resolvedNodes),
     data.startOffset,
     data.endOffset,
     highlight.id,
@@ -421,6 +474,7 @@ async function saveHighlightToStorage(selectedText, style = 'highlight') {
   if (wrappedOptimistically) {
     loadedHighlights.set(highlight.id, highlight);
     lastAppliedHighlightIds = [...new Set([...lastAppliedHighlightIds, highlight.id])];
+    syncHighlightBadge(highlight, theme);
     syncAppliedSignature(articleElement, article.id);
     onHighlightsChange();
   }
@@ -448,6 +502,9 @@ async function saveHighlightToStorage(selectedText, style = 'highlight') {
       findMarksById(highlight.id).forEach((mark) => {
         mark.dataset.xtocHighlightId = savedHighlight.id;
       });
+      findCommentBadgesById(highlight.id).forEach((badge) => {
+        badge.dataset.xtocHighlightId = savedHighlight.id;
+      });
       loadedHighlights.delete(highlight.id);
       lastAppliedHighlightIds = lastAppliedHighlightIds.map((item) =>
         item === highlight.id ? savedHighlight.id : item
@@ -458,6 +515,7 @@ async function saveHighlightToStorage(selectedText, style = 'highlight') {
       lastAppliedSignature = '';
       await refreshHighlights();
     } else {
+      syncHighlightBadge(savedHighlight, theme);
       syncAppliedSignature(articleElement, article.id);
     }
     return { ...result, highlight: savedHighlight };
@@ -473,9 +531,92 @@ async function saveHighlightToStorage(selectedText, style = 'highlight') {
   }
 }
 
+async function saveHighlightToStorage(selectedText, style = 'highlight') {
+  if (!isExtensionContextAvailable()) throw new Error('Reload page to reconnect.');
+  const selection = currentSelection;
+  const articleElement = selection?.articleElement || findArticleContainer();
+  const rootInfo = rootForSelection(articleElement, selection.range);
+  if (!rootInfo?.element) throw new Error('Open the article text before highlighting.');
+  const nodes = textNodes(rootInfo.element);
+  const data = rangeData(rootInfo.element, selection.range, nodes);
+  if (!data.text || data.text !== selectedText) {
+    throw new Error('The selection changed. Select it again.');
+  }
+  return saveHighlightRecord({
+    articleElement,
+    rootKey: rootInfo.key,
+    rootElement: rootInfo.element,
+    nodes,
+    data,
+    style
+  });
+}
+
+async function saveDraftComment(draft, { note, tags }) {
+  if (!draft) return null;
+  if (!isExtensionContextAvailable()) throw new Error('Reload page to reconnect.');
+  removeDraftMarks();
+  const articleElement = draft.articleElement?.isConnected
+    ? draft.articleElement
+    : findArticleContainer();
+  const rootElement = rootForKey(articleElement, draft.rootKey || 'article');
+  if (!rootElement) throw new Error('Open the article text before commenting.');
+  const nodes = textNodes(rootElement);
+  try {
+    const result = await saveHighlightRecord({
+      articleElement,
+      rootKey: draft.rootKey || 'article',
+      rootElement,
+      nodes,
+      data: draft.data,
+      style: 'comment',
+      note,
+      tags,
+      pageUrl: draft.pageUrl || window.location.href
+    });
+    if (result.duplicate && result.highlight) {
+      const existing = result.highlight;
+      const editResp = await chrome.runtime.sendMessage({
+        action: 'highlights:edit',
+        payload: {
+          id: existing.id,
+          articleId: existing.articleId || currentArticleId(),
+          expectedUpdatedAt: existing.updatedAt || '',
+          note,
+          tags
+        }
+      });
+      if (!editResp?.ok) throw new Error(editResp?.error || 'Could not save comment.');
+      const updated = editResp.data?.highlight || { ...existing, note, tags };
+      loadedHighlights.set(updated.id, updated);
+      syncHighlightBadge(updated);
+      syncAppliedSignature(articleElement, updated.articleId || currentArticleId());
+      return updated;
+    }
+    return result.highlight || null;
+  } catch (error) {
+    // Re-wrap draft preview only if the draft popover is still open so closing mid-save never orphans a draft mark.
+    if (popoverController?.isDraftOpen()) {
+      const freshNodes = textNodes(rootElement);
+      wrapDraftRangeInSpans(
+        buildNodeSpans(freshNodes),
+        draft.data.startOffset,
+        draft.data.endOffset,
+        pageTheme()
+      );
+    }
+    throw error;
+  }
+}
+
 function clearButtonHideTimer() {
   clearTimeout(highlightButtonTimer);
   highlightButtonTimer = null;
+}
+
+function clearSlowSaveTimer() {
+  clearTimeout(slowSaveTimer);
+  slowSaveTimer = null;
 }
 
 function scheduleButtonHide(delayMs) {
@@ -635,22 +776,20 @@ function createCapsuleIcon(kind) {
 
 function setCapsuleButtonContent(button, iconKind, srText) {
   if (!button) return;
+  const kind = iconKind || '';
+  if (button.dataset.iconKind === kind && button.dataset.srText === srText) {
+    return;
+  }
+  button.dataset.iconKind = kind;
+  button.dataset.srText = srText;
   const sr = document.createElement('span');
   sr.className = 'hl-cap-sr';
   sr.textContent = srText;
-  if (iconKind) {
-    button.replaceChildren(createCapsuleIcon(iconKind), sr);
+  if (kind) {
+    button.replaceChildren(createCapsuleIcon(kind), sr);
   } else {
     button.replaceChildren(sr);
   }
-}
-
-function hasHighlightAnnotation(highlight) {
-  if (!highlight) return false;
-  return Boolean(
-    (typeof highlight.note === 'string' && highlight.note.trim()) ||
-      (Array.isArray(highlight.tags) && highlight.tags.length > 0)
-  );
 }
 
 function syncToolbarTheme(sampled = samplePageTheme()) {
@@ -659,10 +798,10 @@ function syncToolbarTheme(sampled = samplePageTheme()) {
   if (highlightButton) highlightButton.dataset.theme = sampled.theme;
 }
 
-function applyToggleButtons({ activeStyle = null, hasNote = false } = {}) {
+function applyToggleButtons({ activeStyle = null, hasComment = false } = {}) {
   const isHighlighted = activeStyle === 'highlight';
   const isUnderlined = activeStyle === 'underline';
-  const hasExisting = isHighlighted || isUnderlined;
+  const hasExisting = isHighlighted || isUnderlined || activeStyle === 'comment';
 
   dividerAfterHighlight.hidden = false;
   underlineButton.hidden = false;
@@ -673,69 +812,63 @@ function applyToggleButtons({ activeStyle = null, hasNote = false } = {}) {
   noteButton.disabled = false;
 
   highlightButton.dataset.active = isHighlighted ? 'true' : 'false';
-  const hlTitle = isHighlighted
-    ? 'Remove highlight'
-    : isUnderlined
-      ? 'Switch to highlight'
-      : 'Highlight';
+  const hlTitle = isHighlighted ? 'Remove highlight' : 'Highlight';
   setCapsuleButtonContent(highlightButton, isHighlighted ? 'unhighlight' : 'highlight', hlTitle);
   highlightButton.title = hlTitle;
   highlightButton.setAttribute('aria-label', hlTitle);
 
   underlineButton.dataset.active = isUnderlined ? 'true' : 'false';
-  const ulTitle = isUnderlined
-    ? 'Remove underline'
-    : isHighlighted
-      ? 'Switch to underline'
-      : 'Underline';
+  const ulTitle = isUnderlined ? 'Remove underline' : 'Underline';
   setCapsuleButtonContent(underlineButton, isUnderlined ? 'ununderline' : 'underline', ulTitle);
   underlineButton.title = ulTitle;
   underlineButton.setAttribute('aria-label', ulTitle);
 
-  const noteActive = hasExisting && hasNote;
-  noteButton.dataset.active = noteActive ? 'true' : 'false';
-  const noteTitle = noteActive
-    ? 'Edit tags or note'
-    : hasExisting
-      ? 'Add tags or a note'
-      : 'Highlight and add a note';
-  const noteAria = noteActive ? 'Edit note' : 'Add note';
-  setCapsuleButtonContent(noteButton, noteActive ? 'note-active' : 'note', noteAria);
-  noteButton.title = noteTitle;
-  noteButton.setAttribute('aria-label', noteAria);
+  const commentActive = hasExisting && hasComment;
+  noteButton.dataset.active = commentActive ? 'true' : 'false';
+  const commentTitle = commentActive ? 'View comment' : 'Comment';
+  setCapsuleButtonContent(noteButton, commentActive ? 'note-active' : 'note', commentTitle);
+  noteButton.title = commentTitle;
+  noteButton.setAttribute('aria-label', commentTitle);
 }
 
 function setToolbarState(state, options = {}) {
   if (!highlightToolbar || !highlightButton || !underlineButton || !noteButton) return;
+  clearSlowSaveTimer();
   highlightToolbar.dataset.state = state;
   highlightButton.dataset.state = state;
 
   if (state === 'idle' || state === 'saved') {
     applyToggleButtons({
       activeStyle: options.activeStyle || null,
-      hasNote: Boolean(options.hasNote)
+      hasComment: Boolean(options.hasComment)
     });
     return;
   }
 
   if (state === 'saving') {
     clearButtonHideTimer();
-    highlightButton.disabled = true;
-    underlineButton.disabled = true;
-    noteButton.disabled = true;
-    if (options.action === 'underline') {
-      setCapsuleButtonContent(underlineButton, 'saving', 'Saving underline…');
-      underlineButton.title = 'Saving…';
-      underlineButton.setAttribute('aria-label', 'Saving underline');
-    } else if (options.action === 'note') {
-      setCapsuleButtonContent(noteButton, 'saving', 'Saving note…');
-      noteButton.title = 'Saving…';
-      noteButton.setAttribute('aria-label', 'Saving note');
-    } else {
-      setCapsuleButtonContent(highlightButton, 'saving', 'Saving highlight…');
-      highlightButton.title = 'Saving…';
-      highlightButton.setAttribute('aria-label', 'Saving highlight');
-    }
+    // Flip straight to the optimistic target state at 0ms without dimming or
+    // showing a spinner; only surface a gentle spinner if local IPC takes >250ms.
+    applyToggleButtons({
+      activeStyle: options.optimisticStyle ?? null,
+      hasComment: Boolean(options.hasComment)
+    });
+    slowSaveTimer = setTimeout(() => {
+      slowSaveTimer = null;
+      if (highlightToolbar?.dataset.state !== 'saving') return;
+      highlightButton.disabled = true;
+      underlineButton.disabled = true;
+      noteButton.disabled = true;
+      if (options.action === 'underline') {
+        setCapsuleButtonContent(underlineButton, 'saving', 'Saving…');
+        underlineButton.title = 'Saving…';
+        underlineButton.setAttribute('aria-label', 'Saving');
+      } else {
+        setCapsuleButtonContent(highlightButton, 'saving', 'Saving…');
+        highlightButton.title = 'Saving…';
+        highlightButton.setAttribute('aria-label', 'Saving');
+      }
+    }, SLOW_SAVE_SPINNER_MS);
     return;
   }
 
@@ -746,9 +879,9 @@ function setToolbarState(state, options = {}) {
     noteButton.hidden = true;
     highlightButton.disabled = true;
     highlightButton.dataset.active = 'false';
-    setCapsuleButtonContent(highlightButton, 'error', 'Highlight failed');
-    highlightButton.title = 'Highlight failed';
-    highlightButton.setAttribute('aria-label', 'Highlight failed');
+    setCapsuleButtonContent(highlightButton, 'error', 'Failed');
+    highlightButton.title = 'Failed';
+    highlightButton.setAttribute('aria-label', 'Failed');
   }
 }
 
@@ -766,11 +899,37 @@ function restoreToolbarFocus(focusedButton) {
   }
 }
 
-function openPopoverForHighlight(highlight, fallbackRect = null) {
+function openPopoverForHighlight(highlight, fallbackRect = null, { mode } = {}) {
   if (!highlight) return;
   hideHighlightButton();
-  const anchorMark = findMarksById(highlight.id)[0] || null;
-  popoverController?.open(highlight, anchorMark, { fallbackRect });
+  const anchor = findCommentBadgesById(highlight.id)[0] || findMarksById(highlight.id)[0] || null;
+  popoverController?.open(highlight, anchor, { fallbackRect, mode });
+}
+
+function startDraftCommentFromSelection(selection) {
+  if (!selection?.range || !selection.text) return;
+  const articleElement = selection.articleElement || findArticleContainer();
+  const rootInfo = rootForSelection(articleElement, selection.range);
+  if (!rootInfo?.element) return;
+  const nodes = textNodes(rootInfo.element);
+  const data = rangeData(rootInfo.element, selection.range, nodes);
+  if (!data.text || data.text !== selection.text) return;
+
+  removeDraftMarks();
+  const theme = pageTheme();
+  wrapDraftRangeInSpans(buildNodeSpans(nodes), data.startOffset, data.endOffset, theme);
+  window.getSelection()?.removeAllRanges();
+  hideHighlightButton();
+
+  const draft = {
+    articleElement,
+    rootKey: rootInfo.key,
+    data,
+    pageUrl: window.location.href,
+    selectionRect: selection.rect || null
+  };
+  const anchor = findDraftMarks()[0] || null;
+  popoverController?.openDraft(draft, anchor, { fallbackRect: selection.rect || null });
 }
 
 async function handleToolbarAction(action) {
@@ -791,22 +950,28 @@ async function handleToolbarAction(action) {
       return;
     }
 
-    const requestedStyle = action === 'underline' ? 'underline' : 'highlight';
-    if (target.style === requestedStyle) {
+    const decision = resolveHighlightToggle(existing || target, action);
+    if (decision.op === 'delete') {
       window.getSelection()?.removeAllRanges();
       hideHighlightButton();
       await removeHighlightOptimistically(target.id, target.articleId);
       return;
     }
 
+    const nextStyle = decision.style;
+    const hasComment = hasHighlightComment(existing || target);
     const seq = ++toolbarActionSeq;
     const fallbackRect = target.fallbackRect || currentSelection?.rect || null;
     window.getSelection()?.removeAllRanges();
-    setToolbarState('saving', { action });
+    setToolbarState('saving', {
+      action,
+      optimisticStyle: nextStyle,
+      hasComment
+    });
     const updated = await updateHighlightStyleOptimistically(
       target.id,
       target.articleId,
-      requestedStyle
+      nextStyle
     );
     if (seq !== toolbarActionSeq || highlightToolbar?.dataset.state !== 'saving') return;
     if (!updated) {
@@ -818,27 +983,39 @@ async function handleToolbarAction(action) {
     activeHighlight = {
       id: updated.id,
       articleId: updated.articleId || currentArticleId(),
-      style: requestedStyle,
-      hasNote: hasHighlightAnnotation(updated),
+      style: normalizeHighlightStyle(updated.style),
+      hasComment: hasHighlightComment(updated),
       fallbackRect
     };
     savedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
     setToolbarState('saved', {
-      activeStyle: requestedStyle,
-      hasNote: activeHighlight.hasNote
+      activeStyle: activeHighlight.style,
+      hasComment: activeHighlight.hasComment
     });
     restoreToolbarFocus(focusedButton);
-    if (!buttonHovered && !buttonFocused) scheduleButtonHide(SAVED_WINDOW_MS);
+    if (toolbarAnchorMode !== 'mark' && !buttonHovered && !buttonFocused) {
+      scheduleButtonHide(SAVED_WINDOW_MS);
+    }
     return;
   }
 
-  const selectedText = currentSelection?.text;
-  const selectionRect = currentSelection?.rect || null;
+  const selection = currentSelection;
+  const selectedText = selection?.text;
+  const selectionRect = selection?.rect || null;
   if (!selectedText || state !== 'idle') return;
+
+  if (action === 'note') {
+    startDraftCommentFromSelection(selection);
+    return;
+  }
 
   const seq = ++toolbarActionSeq;
   const requestedStyle = action === 'underline' ? 'underline' : 'highlight';
-  setToolbarState('saving', { action });
+  setToolbarState('saving', {
+    action,
+    optimisticStyle: requestedStyle,
+    hasComment: false
+  });
 
   try {
     const result = await saveHighlightToStorage(selectedText, requestedStyle);
@@ -848,13 +1025,8 @@ async function handleToolbarAction(action) {
       const existing = result.highlight || null;
       if (existing) loadedHighlights.set(existing.id, existing);
 
-      if (action === 'note' && existing) {
-        openPopoverForHighlight(existing, selectionRect);
-        return;
-      }
-
       if (existing) {
-        const existingStyle = existing.style === 'underline' ? 'underline' : 'highlight';
+        const existingStyle = normalizeHighlightStyle(existing.style);
         if (existingStyle !== requestedStyle) {
           const updated = await updateHighlightStyleOptimistically(
             existing.id,
@@ -871,8 +1043,8 @@ async function handleToolbarAction(action) {
           activeHighlight = {
             id: updated.id,
             articleId: updated.articleId || currentArticleId(),
-            style: requestedStyle,
-            hasNote: hasHighlightAnnotation(updated),
+            style: normalizeHighlightStyle(updated.style),
+            hasComment: hasHighlightComment(updated),
             fallbackRect: selectionRect
           };
         } else {
@@ -880,14 +1052,14 @@ async function handleToolbarAction(action) {
             id: existing.id,
             articleId: existing.articleId || currentArticleId(),
             style: existingStyle,
-            hasNote: hasHighlightAnnotation(existing),
+            hasComment: hasHighlightComment(existing),
             fallbackRect: selectionRect
           };
         }
         savedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
         setToolbarState('saved', {
           activeStyle: activeHighlight.style,
-          hasNote: activeHighlight.hasNote
+          hasComment: activeHighlight.hasComment
         });
         restoreToolbarFocus(focusedButton);
         if (!buttonHovered && !buttonFocused) scheduleButtonHide(SAVED_WINDOW_MS);
@@ -899,26 +1071,21 @@ async function handleToolbarAction(action) {
     }
 
     const savedHighlight = result.highlight || null;
-    if (action === 'note' && savedHighlight) {
-      openPopoverForHighlight(savedHighlight, selectionRect);
-      return;
-    }
-
     const savedId = savedHighlight?.id || '';
     const savedArticleId = savedHighlight?.articleId || currentArticleId();
     activeHighlight = savedId
       ? {
           id: savedId,
           articleId: savedArticleId,
-          style: requestedStyle,
-          hasNote: hasHighlightAnnotation(savedHighlight),
+          style: normalizeHighlightStyle(savedHighlight?.style || requestedStyle),
+          hasComment: hasHighlightComment(savedHighlight),
           fallbackRect: selectionRect
         }
       : null;
     savedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
     setToolbarState('saved', {
-      activeStyle: activeHighlight ? requestedStyle : null,
-      hasNote: Boolean(activeHighlight?.hasNote)
+      activeStyle: activeHighlight ? activeHighlight.style : null,
+      hasComment: Boolean(activeHighlight?.hasComment)
     });
     restoreToolbarFocus(focusedButton);
     if (!buttonHovered && !buttonFocused) {
@@ -990,7 +1157,7 @@ function createHighlightButton() {
   highlightToolbar.addEventListener('mouseleave', () => {
     buttonHovered = false;
     const state = highlightToolbar?.dataset.state;
-    if (state === 'saved' && !buttonFocused) {
+    if (state === 'saved' && toolbarAnchorMode !== 'mark' && !buttonFocused) {
       scheduleButtonHide(SAVED_WINDOW_MS);
     }
   });
@@ -1003,7 +1170,7 @@ function createHighlightButton() {
     if (highlightToolbar?.contains(event.relatedTarget)) return;
     buttonFocused = false;
     const state = highlightToolbar?.dataset.state;
-    if (state === 'saved' && !buttonHovered) {
+    if (state === 'saved' && toolbarAnchorMode !== 'mark' && !buttonHovered) {
       scheduleButtonHide(SAVED_WINDOW_MS);
     }
   });
@@ -1043,8 +1210,10 @@ function isHighlightButtonVisible() {
 function hideHighlightButton() {
   toolbarActionSeq++;
   clearButtonHideTimer();
+  clearSlowSaveTimer();
   buttonHovered = false;
   buttonFocused = false;
+  toolbarAnchorMode = 'selection';
   if (
     !highlightToolbar ||
     (highlightToolbar.style.display === 'none' &&
@@ -1062,6 +1231,22 @@ function hideHighlightButton() {
   setToolbarState('idle');
 }
 
+function positionToolbarAtRect(toolbar, rect) {
+  if (toolbar.style.display !== 'flex') {
+    toolbar.style.display = 'flex';
+  }
+  const toolbarRect = toolbar.getBoundingClientRect();
+  const { top, left } = computeSelectionButtonPosition(
+    rect,
+    { width: toolbarRect.width, height: toolbarRect.height },
+    { width: window.innerWidth, height: window.innerHeight }
+  );
+  const nextTop = `${top}px`;
+  const nextLeft = `${left}px`;
+  if (toolbar.style.top !== nextTop) toolbar.style.top = nextTop;
+  if (toolbar.style.left !== nextLeft) toolbar.style.left = nextLeft;
+}
+
 function findExistingHighlightForSelection(range, text, articleElement) {
   if (!loadedHighlights.size || !range) return null;
   const startEl =
@@ -1072,8 +1257,8 @@ function findExistingHighlightForSelection(range, text, articleElement) {
     range.endContainer.nodeType === Node.ELEMENT_NODE
       ? range.endContainer
       : range.endContainer.parentElement;
-  const startMark = startEl?.closest?.(`mark.${HIGHLIGHT_CLASS}`) || null;
-  const endMark = endEl?.closest?.(`mark.${HIGHLIGHT_CLASS}`) || null;
+  const startMark = startEl?.closest?.(`mark.${HIGHLIGHT_CLASS}:not([data-xtoc-draft="true"])`) || null;
+  const endMark = endEl?.closest?.(`mark.${HIGHLIGHT_CLASS}:not([data-xtoc-draft="true"])`) || null;
   const containedMarkId =
     startMark && endMark && startMark.dataset.xtocHighlightId === endMark.dataset.xtocHighlightId
       ? startMark.dataset.xtocHighlightId || ''
@@ -1081,7 +1266,9 @@ function findExistingHighlightForSelection(range, text, articleElement) {
 
   const intersectedMarkIds = [];
   if (articleElement) {
-    for (const mark of articleElement.querySelectorAll(`mark.${HIGHLIGHT_CLASS}`)) {
+    for (const mark of articleElement.querySelectorAll(
+      `mark.${HIGHLIGHT_CLASS}:not([data-xtoc-draft="true"])`
+    )) {
       try {
         if (range.intersectsNode(mark) && mark.dataset.xtocHighlightId) {
           intersectedMarkIds.push(mark.dataset.xtocHighlightId);
@@ -1121,7 +1308,8 @@ function showHighlightButton(range, text) {
   }
   const toolbar = createHighlightButton();
   if (toolbar.dataset.state === 'saving') return;
-  if (toolbar.dataset.state !== 'idle') hideHighlightButton();
+  clearButtonHideTimer();
+  clearSlowSaveTimer();
   popoverController?.close();
   const articleElement = findArticleContainerForElement(range.commonAncestorContainer);
   const matched = findExistingHighlightForSelection(range, text, articleElement);
@@ -1133,35 +1321,67 @@ function showHighlightButton(range, text) {
     width: rect.width,
     height: rect.height
   };
+  toolbarAnchorMode = 'selection';
   activeHighlight = matched
     ? {
         id: matched.id,
         articleId: matched.articleId || currentArticleId(),
-        style: matched.style === 'underline' ? 'underline' : 'highlight',
-        hasNote: hasHighlightAnnotation(matched),
+        style: normalizeHighlightStyle(matched.style),
+        hasComment: hasHighlightComment(matched),
         fallbackRect: selectionRect
       }
     : null;
   syncToolbarTheme();
   setToolbarState('idle', {
     activeStyle: activeHighlight?.style || null,
-    hasNote: Boolean(activeHighlight?.hasNote)
+    hasComment: Boolean(activeHighlight?.hasComment)
   });
-  toolbar.style.display = 'flex';
-  const toolbarRect = toolbar.getBoundingClientRect();
-  const { top, left } = computeSelectionButtonPosition(
-    rect,
-    { width: toolbarRect.width, height: toolbarRect.height },
-    { width: window.innerWidth, height: window.innerHeight }
-  );
-  toolbar.style.top = `${top}px`;
-  toolbar.style.left = `${left}px`;
+  positionToolbarAtRect(toolbar, rect);
   currentSelection = {
     text,
     range,
     rect: selectionRect,
     articleElement
   };
+}
+
+function showToolbarForMark(highlight, mark, { focusFirst = false } = {}) {
+  const rect = mark.getBoundingClientRect();
+  if (!rect || (rect.width === 0 && rect.height === 0)) return;
+  const toolbar = createHighlightButton();
+  if (toolbar.dataset.state === 'saving') return;
+  clearTimeout(selectionTimer);
+  clearButtonHideTimer();
+  clearSlowSaveTimer();
+  popoverController?.close();
+
+  const markRect = {
+    top: rect.top,
+    right: rect.right,
+    bottom: rect.bottom,
+    left: rect.left,
+    width: rect.width,
+    height: rect.height
+  };
+  toolbarAnchorMode = 'mark';
+  currentSelection = null;
+  activeHighlight = {
+    id: highlight.id,
+    articleId: highlight.articleId || currentArticleId(),
+    style: normalizeHighlightStyle(highlight.style),
+    hasComment: hasHighlightComment(highlight),
+    fallbackRect: markRect
+  };
+  savedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+  syncToolbarTheme();
+  setToolbarState('saved', {
+    activeStyle: activeHighlight.style,
+    hasComment: activeHighlight.hasComment
+  });
+  positionToolbarAtRect(toolbar, rect);
+  if (focusFirst && highlightButton) {
+    highlightButton.focus();
+  }
 }
 
 function getSelectedArticleRange() {
@@ -1186,38 +1406,66 @@ function getSelectedArticleRange() {
 
 function updateHighlightSelection() {
   const state = highlightToolbar?.dataset.state;
-  if (state === 'saving') return;
+  if (state === 'saving' || pointerSelecting) return;
   const selectedRange = getSelectedArticleRange();
   if (!selectedRange) {
-    if (state === 'idle') hideHighlightButton();
+    if (toolbarAnchorMode === 'selection' && state === 'idle') hideHighlightButton();
     return;
   }
   showHighlightButton(selectedRange.range, selectedRange.text);
 }
 
-function scheduleSelectionUpdate() {
+function scheduleSelectionUpdate(delayMs = 40) {
+  if (pointerSelecting) return;
   clearTimeout(selectionTimer);
-  selectionTimer = setTimeout(updateHighlightSelection, 60);
+  selectionTimer = setTimeout(updateHighlightSelection, delayMs);
 }
 
-function activateMark(mark, event, { restoreFocus = false } = {}) {
+function activateMark(mark, event, { focusFirst = false } = {}) {
   const id = mark.dataset.xtocHighlightId;
   if (!id || !loadedHighlights.has(id)) return;
   event.preventDefault();
   event.stopPropagation();
-  if (popoverController?.getActiveId() === id && popoverController.isOpen()) {
-    popoverController.close({ restoreFocus });
+  clearTimeout(selectionTimer);
+  if (
+    isHighlightButtonVisible() &&
+    toolbarAnchorMode === 'mark' &&
+    activeHighlight?.id === id
+  ) {
+    hideHighlightButton();
     return;
   }
-  hideHighlightButton();
-  popoverController?.open(loadedHighlights.get(id), mark);
+  showToolbarForMark(loadedHighlights.get(id), mark, { focusFirst });
 }
 
-function handleMarkClick(event) {
-  const mark = event.target?.closest?.(`mark.${HIGHLIGHT_CLASS}`);
+function handleDocumentClick(event) {
+  const badge = event.target?.closest?.(`.${COMMENT_BADGE_CLASS}`);
+  if (badge) {
+    const id = badge.dataset.xtocHighlightId;
+    const highlight = id ? loadedHighlights.get(id) : null;
+    if (!highlight) return;
+    event.preventDefault();
+    event.stopPropagation();
+    clearTimeout(selectionTimer);
+    hideHighlightButton();
+    if (popoverController?.getActiveId() === id && popoverController.isOpen()) {
+      popoverController.close({ restoreFocus: true });
+      return;
+    }
+    popoverController?.open(highlight, badge, { mode: 'read' });
+    return;
+  }
+
+  const mark = event.target?.closest?.(
+    `mark.${HIGHLIGHT_CLASS}:not([data-xtoc-draft="true"])`
+  );
   if (!mark) return;
   const selection = window.getSelection();
-  if (selection && !selection.isCollapsed && selection.toString().trim().length >= MIN_HIGHLIGHT_LENGTH) {
+  if (
+    selection &&
+    !selection.isCollapsed &&
+    selection.toString().trim().length >= MIN_HIGHLIGHT_LENGTH
+  ) {
     return;
   }
   activateMark(mark, event);
@@ -1231,9 +1479,11 @@ function handleDocumentKeydown(event) {
     return;
   }
   if (event.key === 'Enter' || event.key === ' ') {
-    const mark = event.target?.closest?.(`mark.${HIGHLIGHT_CLASS}`);
+    const mark = event.target?.closest?.(
+      `mark.${HIGHLIGHT_CLASS}:not([data-xtoc-draft="true"])`
+    );
     if (mark && event.target === mark) {
-      activateMark(mark, event, { restoreFocus: true });
+      activateMark(mark, event, { focusFirst: true });
     }
   }
 }
@@ -1289,34 +1539,61 @@ export function initHighlightFeature(options = {}) {
       if (highlight.articleId && highlight.articleId !== currentArticleId()) return;
       loadedHighlights.set(id, highlight);
       const updatedInDom = updateMarkStyleById(id, highlight.style);
+      syncHighlightBadge(highlight);
       if (updatedInDom && lastAppliedHighlightIds.includes(id)) {
         syncAppliedSignature(findArticleContainer(), highlight.articleId || currentArticleId());
       } else {
         lastAppliedSignature = '';
       }
     },
-    onStyleChange: (id, style) => {
-      const existing = loadedHighlights.get(id);
-      if (!existing) return;
-      loadedHighlights.set(id, { ...existing, style });
-      const updatedInDom = updateMarkStyleById(id, style);
-      if (updatedInDom && lastAppliedHighlightIds.includes(id)) {
-        syncAppliedSignature(findArticleContainer(), existing.articleId || currentArticleId());
-      } else {
-        lastAppliedSignature = '';
-      }
-    },
-    onDelete: removeHighlightOptimistically
+    onDeleteHighlight: removeHighlightOptimistically,
+    onSaveDraft: saveDraftComment,
+    onCancelDraft: removeDraftMarks
   });
 
   createHighlightButton();
-  document.addEventListener('mouseup', scheduleSelectionUpdate, listenerOptions);
-  document.addEventListener('selectionchange', scheduleSelectionUpdate, listenerOptions);
-  document.addEventListener('click', handleMarkClick, listenerOptions);
+
+  const finishPointerSelection = () => {
+    if (!pointerSelecting) return;
+    pointerSelecting = false;
+    scheduleSelectionUpdate(25);
+  };
+
+  window.addEventListener('mouseup', finishPointerSelection, listenerOptions);
+  window.addEventListener(
+    'blur',
+    () => {
+      pointerSelecting = false;
+    },
+    listenerOptions
+  );
+  document.addEventListener(
+    'pointercancel',
+    () => {
+      pointerSelecting = false;
+    },
+    listenerOptions
+  );
+  document.addEventListener(
+    'dragend',
+    () => {
+      pointerSelecting = false;
+    },
+    listenerOptions
+  );
+  document.addEventListener(
+    'selectionchange',
+    () => {
+      if (pointerSelecting) return;
+      scheduleSelectionUpdate(60);
+    },
+    listenerOptions
+  );
+  document.addEventListener('click', handleDocumentClick, listenerOptions);
   document.addEventListener(
     'keyup',
     (event) => {
-      if (event.key === 'Shift' || event.key.startsWith('Arrow')) scheduleSelectionUpdate();
+      if (event.key === 'Shift' || event.key.startsWith('Arrow')) scheduleSelectionUpdate(40);
     },
     listenerOptions
   );
@@ -1324,14 +1601,29 @@ export function initHighlightFeature(options = {}) {
   document.addEventListener(
     'mousedown',
     (event) => {
-      if (!event.target?.closest?.(`#${TOOLBAR_ID}`)) {
-        hideHighlightButton();
+      const inToolbar = Boolean(event.target?.closest?.(`#${TOOLBAR_ID}`));
+      const inPopover = Boolean(event.target?.closest?.(`#${POPOVER_ID}`));
+      const inBadge = Boolean(event.target?.closest?.(`.${COMMENT_BADGE_CLASS}`));
+      const clickedMark =
+        event.target?.closest?.(`mark.${HIGHLIGHT_CLASS}:not([data-xtoc-draft="true"])`) || null;
+
+      if (!inToolbar && !inPopover && !inBadge) {
+        pointerSelecting = true;
+        clearTimeout(selectionTimer);
       }
-      if (
-        popoverController?.isOpen() &&
-        !event.target?.closest?.(`#${POPOVER_ID}`) &&
-        !event.target?.closest?.(`mark.${HIGHLIGHT_CLASS}`)
-      ) {
+      if (!inToolbar) {
+        const clickingSameActiveMark = Boolean(
+          clickedMark &&
+            toolbarAnchorMode === 'mark' &&
+            activeHighlight?.id &&
+            clickedMark.dataset.xtocHighlightId === activeHighlight.id &&
+            isHighlightButtonVisible()
+        );
+        if (!clickingSameActiveMark) {
+          hideHighlightButton();
+        }
+      }
+      if (popoverController?.isOpen() && !inPopover && !inBadge) {
         popoverController.close();
       }
     },
@@ -1344,7 +1636,7 @@ export function initHighlightFeature(options = {}) {
       if (popoverController?.containsNode(event.target)) return;
       if (isHighlightButtonVisible()) {
         const state = highlightToolbar.dataset.state;
-        if (state === 'saved') {
+        if (state === 'saved' || toolbarAnchorMode === 'mark') {
           if (isWindowScrollTarget(event.target)) {
             const currentY = window.scrollY || document.documentElement.scrollTop || 0;
             if (Math.abs(currentY - savedScrollY) > SAVED_SCROLL_TOLERANCE) {
@@ -1378,8 +1670,11 @@ export function destroyHighlightFeature() {
   clearTimeout(refreshTimer);
   clearTimeout(selectionTimer);
   clearButtonHideTimer();
+  clearSlowSaveTimer();
   clearTimeout(targetClearTimer);
   clearTimeout(pendingJumpTimer);
+  pointerSelecting = false;
+  toolbarAnchorMode = 'selection';
   refreshVersion++;
   popoverController?.destroy();
   popoverController = null;

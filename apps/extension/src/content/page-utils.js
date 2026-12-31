@@ -8,7 +8,8 @@ const EXTENSION_UI_SELECTOR = [
   '#xtoc-highlight-popover',
   '#xtoc-jump-notice',
   '#xtoc-inline-toc',
-  '#xtoc-library-capture'
+  '#xtoc-library-capture',
+  '.xtoc-comment-badge'
 ].join(', ');
 
 const EXTENSION_SELECTOR = `${EXTENSION_UI_SELECTOR}, mark.xtoc-highlight`;

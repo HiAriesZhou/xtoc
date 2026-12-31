@@ -1,4 +1,4 @@
-import { highlightGroups } from '../library/model.js';
+import { highlightGroups, normalizeHighlightStyle } from '../library/model.js';
 import { buildHighlightJumpUrl } from '../library/highlight-link.js';
 import { bookmarkFiles, highlightFiles, noteName, zipFiles } from '../library/obsidian.js';
 import { splitClipTagInput } from '../library/tags.js';
@@ -61,7 +61,13 @@ export function createHighlightsView(ctx) {
 
   function renderRow(clip, articleUrl) {
     const jumpUrl = buildHighlightJumpUrl(articleUrl, clip.id);
-    const isUnderline = clip.style === 'underline';
+    const style = normalizeHighlightStyle(clip.style);
+    const kindBadge =
+      style === 'underline'
+        ? '<span class="meta-kind" data-style="underline">Underline</span>'
+        : style === 'comment'
+          ? '<span class="meta-kind" data-style="comment">Comment</span>'
+          : '';
     return `
       <div class="row ${clip.id === view.openId ? 'is-open' : ''}" data-row="${esc(clip.id)}">
         <input class="check" type="checkbox" data-select="${esc(clip.id)}" aria-label="Select highlight" ${view.selected.has(clip.id) ? 'checked' : ''}>
@@ -69,8 +75,8 @@ export function createHighlightsView(ctx) {
           <span class="row-text clamp-3">${esc(clip.text)}</span>
           <span class="row-meta">
             <span>${esc(formatDate(clip.createdAt))}</span>
-            ${isUnderline ? '<span class="meta-kind" data-style="underline">Underline</span>' : ''}
-            ${clip.note ? `<span class="meta-icon" title="Has note">${icon('note', 13)}</span>` : ''}
+            ${kindBadge}
+            ${clip.note ? `<span class="meta-icon" title="Has comment">${icon('comment', 13)}</span>` : ''}
             ${chips(clip.tags)}
           </span>
         </button>
@@ -115,7 +121,7 @@ export function createHighlightsView(ctx) {
         : emptyState(
             'highlights',
             'No highlights yet',
-            'Select text in an X article to highlight, underline, or add a note.'
+            'Select text in an X article to highlight, underline, or comment.'
           );
     syncSelectionUi(main, view, ids, { onExport: updateExport });
   }
@@ -191,10 +197,11 @@ export function createHighlightsView(ctx) {
     const url = article.canonicalUrl || article.url;
     const jumpUrl = buildHighlightJumpUrl(url, clip.id);
     const linkUrl = jumpUrl || url;
-    const style = clip.style === 'underline' ? 'underline' : 'highlight';
+    const style = normalizeHighlightStyle(clip.style);
+    const eyebrow = style === 'underline' ? 'Underline' : style === 'comment' ? 'Comment' : 'Highlight';
     const drawer = ctx.openDrawer(`
       <header class="drawer-head">
-        <span class="eyebrow">${style === 'underline' ? 'Underline' : 'Highlight'}</span>
+        <span class="eyebrow">${eyebrow}</span>
         ${iconButton({ name: 'close', label: 'Close', action: 'close-drawer' })}
       </header>
       <form class="drawer-body" id="editForm">
@@ -206,11 +213,12 @@ export function createHighlightsView(ctx) {
           <div class="segment" role="group" aria-label="Style">
             <button type="button" data-style-choice="highlight" aria-pressed="${style === 'highlight'}">Highlight</button>
             <button type="button" data-style-choice="underline" aria-pressed="${style === 'underline'}">Underline</button>
+            <button type="button" data-style-choice="comment" aria-pressed="${style === 'comment'}">Comment</button>
           </div>
           <input type="hidden" name="style" value="${esc(style)}">
         </div>
         <label class="field"><span>Tags</span><input class="input" name="tags" value="${esc((clip.tags || []).join(', '))}" placeholder="Separate with commas"></label>
-        <label class="field"><span>Note</span><textarea class="input" name="note" rows="6">${esc(clip.note || '')}</textarea></label>
+        <label class="field"><span>Comment</span><textarea class="input" name="note" rows="6">${esc(clip.note || '')}</textarea></label>
       </form>
       <footer class="drawer-foot">
         <button class="btn btn-ghost-danger" type="button" data-action="delete-one">${icon('trash')}Delete</button>
@@ -241,7 +249,7 @@ export function createHighlightsView(ctx) {
     drawer.onclick = ctx.guard(async (event) => {
       const styleBtn = event.target.closest('[data-style-choice]');
       if (styleBtn) {
-        const nextStyle = styleBtn.dataset.styleChoice === 'underline' ? 'underline' : 'highlight';
+        const nextStyle = normalizeHighlightStyle(styleBtn.dataset.styleChoice);
         const input = drawer.querySelector('input[name="style"]');
         if (input && input.value !== nextStyle) {
           input.value = nextStyle;

@@ -1,5 +1,5 @@
 export type XtocExportFormat = 'markdown' | 'json';
-export type XtocHighlightStyle = 'highlight' | 'underline';
+export type XtocHighlightStyle = 'highlight' | 'underline' | 'comment';
 
 export interface XtocArticle {
   id: string;

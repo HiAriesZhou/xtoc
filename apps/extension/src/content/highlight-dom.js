@@ -1,4 +1,5 @@
 // DOM text-node, offset, and <mark> wrapping helpers for in-page highlights.
+import { normalizeHighlightStyle } from '../library/model.js';
 import { findArticleContainer } from './page-utils.js';
 import { trimSelectionOffsets } from './highlight-utils.js';
 
@@ -10,14 +11,16 @@ export const POPOVER_ID = 'xtoc-highlight-popover';
 export const JUMP_NOTICE_ID = 'xtoc-jump-notice';
 export const HIGHLIGHT_CLASS = 'xtoc-highlight';
 export const TARGET_CLASS = 'xtoc-highlight-target';
+export const COMMENT_BADGE_CLASS = 'xtoc-comment-badge';
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
 const CONTEXT_LENGTH = 80;
 const ROOT_SELECTORS = [
   ['longform', '[data-testid="longformRichTextComponent"]'],
   ['tweet', '[data-testid="tweetText"]'],
   ['read-view', '[data-testid="twitterArticleReadView"]']
 ];
-const IGNORED_ANCESTORS = `#${TOOLBAR_ID}, #${BUTTON_ID}, #${POPOVER_ID}, #${JUMP_NOTICE_ID}, #twitter-toc-panel, #xtoc-inline-toc`;
+const IGNORED_ANCESTORS = `#${TOOLBAR_ID}, #${BUTTON_ID}, #${POPOVER_ID}, #${JUMP_NOTICE_ID}, #twitter-toc-panel, #xtoc-inline-toc, .${COMMENT_BADGE_CLASS}`;
 
 export function rootForSelection(article, range) {
   const commonAncestor =
@@ -113,8 +116,13 @@ export function buildNodeSpans(nodes) {
   return spans;
 }
 
-export function wrapRangeInSpans(spans, startOffset, endOffset, id, theme, style = 'highlight') {
-  const normalizedStyle = style === 'underline' ? 'underline' : 'highlight';
+function escapeAttrValue(id) {
+  return typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+    ? CSS.escape(id)
+    : String(id).replace(/["\\]/g, '\\$&');
+}
+
+function collectWrappableSegments(spans, startOffset, endOffset) {
   const segments = [];
   for (const span of spans) {
     if (span.end <= startOffset) continue;
@@ -124,6 +132,12 @@ export function wrapRangeInSpans(spans, startOffset, endOffset, id, theme, style
     const end = Math.min(span.node.nodeValue.length, endOffset - span.start);
     if (start < end) segments.push({ node: span.node, start, end });
   }
+  return segments;
+}
+
+export function wrapRangeInSpans(spans, startOffset, endOffset, id, theme, style = 'highlight') {
+  const normalizedStyle = normalizeHighlightStyle(style);
+  const segments = collectWrappableSegments(spans, startOffset, endOffset);
   if (!segments.length) return false;
   for (const segment of segments.reverse()) {
     const range = document.createRange();
@@ -136,19 +150,117 @@ export function wrapRangeInSpans(spans, startOffset, endOffset, id, theme, style
     mark.dataset.xtocHighlightId = id;
     mark.setAttribute('role', 'button');
     mark.tabIndex = 0;
-    mark.title = 'Click to edit style, tags, note, or delete';
     range.surroundContents(mark);
   }
   return true;
 }
 
+export function wrapDraftRangeInSpans(spans, startOffset, endOffset, theme) {
+  const segments = collectWrappableSegments(spans, startOffset, endOffset);
+  if (!segments.length) return false;
+  for (const segment of segments.reverse()) {
+    const range = document.createRange();
+    range.setStart(segment.node, segment.start);
+    range.setEnd(segment.node, segment.end);
+    const mark = document.createElement('mark');
+    mark.className = HIGHLIGHT_CLASS;
+    mark.dataset.theme = theme;
+    mark.dataset.style = 'comment';
+    mark.dataset.xtocDraft = 'true';
+    range.surroundContents(mark);
+  }
+  return true;
+}
+
+export function findDraftMarks() {
+  return Array.from(document.querySelectorAll(`mark.${HIGHLIGHT_CLASS}[data-xtoc-draft="true"]`));
+}
+
+export function removeDraftMarks() {
+  unwrapMarks(findDraftMarks());
+}
+
 export function updateMarkStyleById(id, style) {
-  const normalizedStyle = style === 'underline' ? 'underline' : 'highlight';
+  const normalizedStyle = normalizeHighlightStyle(style);
   const marks = findMarksById(id);
   marks.forEach((mark) => {
     mark.dataset.style = normalizedStyle;
   });
   return marks.length > 0;
+}
+
+function createCommentBadgeIcon() {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '11');
+  svg.setAttribute('height', '11');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute(
+    'd',
+    'M3 3h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H6.8L4 14.2V12H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z'
+  );
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '1.6');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.appendChild(path);
+  return svg;
+}
+
+function badgeTitle(preview) {
+  const clean = String(preview || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return 'View comment';
+  return clean.length > 80 ? `${clean.slice(0, 79)}…` : clean;
+}
+
+export function findCommentBadgesById(id) {
+  if (!id) return [];
+  return Array.from(
+    document.querySelectorAll(
+      `.${COMMENT_BADGE_CLASS}[data-xtoc-highlight-id="${escapeAttrValue(id)}"]`
+    )
+  );
+}
+
+export function removeCommentBadgesById(id) {
+  findCommentBadgesById(id).forEach((badge) => badge.remove());
+}
+
+export function removeCommentBadges() {
+  document.querySelectorAll(`.${COMMENT_BADGE_CLASS}`).forEach((badge) => badge.remove());
+}
+
+export function syncCommentBadgeById(id, { hasComment = false, theme = 'light', preview = '' } = {}) {
+  const existing = findCommentBadgesById(id);
+  if (!hasComment) {
+    existing.forEach((badge) => badge.remove());
+    return false;
+  }
+  const marks = findMarksById(id);
+  if (!marks.length) {
+    existing.forEach((badge) => badge.remove());
+    return false;
+  }
+  const lastMark = marks[marks.length - 1];
+  const tip = badgeTitle(preview);
+  if (existing.length === 1 && lastMark.nextSibling === existing[0]) {
+    existing[0].dataset.theme = theme;
+    existing[0].title = tip;
+    return true;
+  }
+  existing.forEach((badge) => badge.remove());
+  const badge = document.createElement('button');
+  badge.type = 'button';
+  badge.className = COMMENT_BADGE_CLASS;
+  badge.setAttribute('contenteditable', 'false');
+  badge.dataset.xtocHighlightId = id;
+  badge.dataset.theme = theme;
+  badge.setAttribute('aria-label', 'View comment');
+  badge.title = tip;
+  badge.appendChild(createCommentBadgeIcon());
+  lastMark.after(badge);
+  return true;
 }
 
 export function unwrapMarks(marks) {
@@ -160,28 +272,31 @@ export function unwrapMarks(marks) {
   parents.forEach((parent) => parent.normalize());
 }
 
-export function removeHighlightMarks() {
-  unwrapMarks(Array.from(document.querySelectorAll(`mark.${HIGHLIGHT_CLASS}`)));
+export function removeHighlightMarks({ includeDraft = true } = {}) {
+  removeCommentBadges();
+  const selector = includeDraft
+    ? `mark.${HIGHLIGHT_CLASS}`
+    : `mark.${HIGHLIGHT_CLASS}:not([data-xtoc-draft="true"])`;
+  unwrapMarks(Array.from(document.querySelectorAll(selector)));
 }
 
 export function findMarksById(id) {
   if (!id) return [];
-  const escaped =
-    typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
-      ? CSS.escape(id)
-      : String(id).replace(/["\\]/g, '\\$&');
   return Array.from(
-    document.querySelectorAll(`mark.${HIGHLIGHT_CLASS}[data-xtoc-highlight-id="${escaped}"]`)
+    document.querySelectorAll(
+      `mark.${HIGHLIGHT_CLASS}[data-xtoc-highlight-id="${escapeAttrValue(id)}"]`
+    )
   );
 }
 
 export function removeMarksById(id) {
+  removeCommentBadgesById(id);
   unwrapMarks(findMarksById(id));
 }
 
 export function getRenderedHighlightIds() {
   return Array.from(
-    document.querySelectorAll(`mark.${HIGHLIGHT_CLASS}`),
+    document.querySelectorAll(`mark.${HIGHLIGHT_CLASS}:not([data-xtoc-draft="true"])`),
     (el) => el.dataset.xtocHighlightId
   ).filter(Boolean);
 }
@@ -190,13 +305,15 @@ export function getHighlightMarkTops() {
   const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
   const seen = new Set();
   const tops = [];
-  document.querySelectorAll(`mark.${HIGHLIGHT_CLASS}`).forEach((mark) => {
-    const id = mark.dataset.xtocHighlightId;
-    if (!id || seen.has(id)) return;
-    seen.add(id);
-    const rect = mark.getBoundingClientRect();
-    if (rect.width === 0 && rect.height === 0) return;
-    tops.push(Math.round(rect.top + scrollTop));
-  });
+  document
+    .querySelectorAll(`mark.${HIGHLIGHT_CLASS}:not([data-xtoc-draft="true"])`)
+    .forEach((mark) => {
+      const id = mark.dataset.xtocHighlightId;
+      if (!id || seen.has(id)) return;
+      seen.add(id);
+      const rect = mark.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return;
+      tops.push(Math.round(rect.top + scrollTop));
+    });
   return tops;
 }

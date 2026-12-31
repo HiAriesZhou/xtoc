@@ -122,6 +122,10 @@
   font-weight: 600;
   line-height: 1.4;
 }
+.meta-kind[data-style='comment'] {
+  background: var(--xtoc-surface-muted);
+  color: var(--xtoc-text-muted);
+}
 .clamp-2, .clamp-3 { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; }
 .clamp-2 { -webkit-line-clamp: 2; }
 .clamp-3 { -webkit-line-clamp: 3; }

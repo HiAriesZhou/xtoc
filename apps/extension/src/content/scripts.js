@@ -365,6 +365,12 @@ const isExtensionAlive = () => {
 const lifecycle = createLifecycle({ isAlive: isExtensionAlive, onTeardown: teardown });
 lifecycle.start();
 STALE_ELEMENT_IDS.forEach((id) => document.getElementById(id)?.remove());
+document.querySelectorAll('.xtoc-comment-badge').forEach((el) => el.remove());
+document.querySelectorAll('mark.xtoc-highlight[data-xtoc-draft="true"]').forEach((mark) => {
+  const parent = mark.parentNode;
+  mark.replaceWith(...mark.childNodes);
+  parent?.normalize();
+});
 
 // Start when DOM is ready
 if (document.readyState === 'loading') {

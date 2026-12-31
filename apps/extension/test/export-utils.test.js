@@ -73,8 +73,12 @@ test('JSON export preserves distinct visit url vs canonicalUrl and pageUrl', () 
 
 test('JSON export includes additive highlight style and defaults legacy entries to highlight', () => {
   const underlined = { ...clip, id: 'excerpt_u1', style: 'underline' };
-  const json = JSON.parse(renderAllJson([{ article, excerpts: [underlined, legacyClip] }], exportedAt));
+  const commented = { ...clip, id: 'excerpt_c1', style: 'comment' };
+  const json = JSON.parse(
+    renderAllJson([{ article, excerpts: [underlined, commented, legacyClip] }], exportedAt)
+  );
   assert.equal(json.articles[0].excerpts[0].style, 'underline');
-  assert.equal(json.articles[0].excerpts[1].style, 'highlight');
+  assert.equal(json.articles[0].excerpts[1].style, 'comment');
+  assert.equal(json.articles[0].excerpts[2].style, 'highlight');
 });
 

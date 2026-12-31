@@ -1,3 +1,38 @@
+import { normalizeHighlightStyle } from '../library/model.js';
+
+export function hasHighlightComment(highlight) {
+  if (!highlight) return false;
+  if (typeof highlight.note === 'string' && highlight.note.trim()) return true;
+  if (Array.isArray(highlight.tags) && highlight.tags.length > 0) return true;
+  return (
+    highlight.note === undefined &&
+    highlight.tags === undefined &&
+    Boolean(highlight.hasComment)
+  );
+}
+
+// Decouple visual mark style from comment retention: removing highlight or underline
+// on an annotated passage downgrades it to a quiet 'comment' anchor instead of
+// deleting the comment.
+export function resolveHighlightToggle(existing, requestedStyle) {
+  const targetStyle = requestedStyle === 'underline' ? 'underline' : 'highlight';
+  if (!existing) return { op: 'create', style: targetStyle };
+  const currentStyle = normalizeHighlightStyle(existing.style);
+  if (currentStyle === targetStyle) {
+    return hasHighlightComment(existing)
+      ? { op: 'style', style: 'comment' }
+      : { op: 'delete' };
+  }
+  return { op: 'style', style: targetStyle };
+}
+
+// Deleting a comment keeps an active highlight/underline mark, and deletes the
+// record only when the passage has no visual mark style left ('comment').
+export function resolveCommentDeletion(existing) {
+  const currentStyle = normalizeHighlightStyle(existing?.style);
+  return currentStyle === 'comment' ? { op: 'delete' } : { op: 'clear' };
+}
+
 const contextMatches = (source, start, end, highlight) => {
   const contextBefore = String(highlight?.contextBefore || '').trim();
   const contextAfter = String(highlight?.contextAfter || '').trim();
@@ -137,7 +172,7 @@ export function buildHighlightSignature({
     .sort((a, b) => String(a?.id || '').localeCompare(String(b?.id || '')))
     .map(
       (highlight) =>
-        `${highlight.id}:${highlight.startOffset}:${highlight.endOffset}:${highlight.style === 'underline' ? 'underline' : 'highlight'}:${highlight.text}`
+        `${highlight.id}:${highlight.startOffset}:${highlight.endOffset}:${normalizeHighlightStyle(highlight.style)}:${hasHighlightComment(highlight) ? '1' : '0'}:${highlight.text}`
     )
     .join('|');
   return `${articleId}:${theme}:${hashString(source)}:${items}`;

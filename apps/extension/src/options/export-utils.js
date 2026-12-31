@@ -1,4 +1,6 @@
 // JSON export (contract version 1). Markdown export lives in src/library/obsidian.js.
+import { normalizeHighlightStyle } from '../library/model.js';
+
 export function renderAllJson(groups, exportedAt) {
   return JSON.stringify(
     {
@@ -29,7 +31,7 @@ export function renderAllJson(groups, exportedAt) {
           root: excerpt.root || '',
           startOffset: Number.isInteger(excerpt.startOffset) ? excerpt.startOffset : null,
           endOffset: Number.isInteger(excerpt.endOffset) ? excerpt.endOffset : null,
-          style: excerpt.style === 'underline' ? 'underline' : 'highlight',
+          style: normalizeHighlightStyle(excerpt.style),
           tags: Array.isArray(excerpt.tags) ? excerpt.tags : [],
           note: excerpt.note || ''
         }))

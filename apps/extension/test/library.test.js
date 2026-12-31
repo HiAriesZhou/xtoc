@@ -143,7 +143,7 @@ test('clips deduplicate, and deleting the last clip keeps a bookmarked article',
   assert.equal(Object.keys(state.clips).length, 0);
 });
 
-test('highlights persist style (highlight or underline) and support partial style edits', () => {
+test('highlights persist style (highlight, underline, or comment) and support partial style edits', () => {
   const state = seeded();
   const saved = mutate(state, 'saveHighlight', {
     article,
@@ -156,6 +156,18 @@ test('highlights persist style (highlight or underline) and support partial styl
   assert.equal(saved.duplicate, false);
   assert.equal(saved.highlight.style, 'underline');
 
+  // Comment-only marks persist style 'comment'.
+  const commented = mutate(state, 'saveHighlight', {
+    article,
+    highlight: clip('hl_c1', 'Commented passage', {
+      style: 'comment',
+      note: 'Why this matters'
+    })
+  });
+  assert.equal(commented.duplicate, false);
+  assert.equal(commented.highlight.style, 'comment');
+  assert.equal(commented.highlight.note, 'Why this matters');
+
   // Legacy highlights without style default to 'highlight'.
   const legacy = mutate(state, 'saveHighlight', {
     article,
@@ -163,9 +175,9 @@ test('highlights persist style (highlight or underline) and support partial styl
   });
   assert.equal(legacy.highlight.style, 'highlight');
 
-  // Style-only edit preserves existing tags and note.
-  mutate(state, 'edit', { type: 'highlight', id: 'hl_u1', style: 'highlight' }, 't2');
-  assert.equal(state.highlights.hl_u1.style, 'highlight');
+  // Style-only edit (including downgrading to 'comment') preserves existing tags and note.
+  mutate(state, 'edit', { type: 'highlight', id: 'hl_u1', style: 'comment' }, 't2');
+  assert.equal(state.highlights.hl_u1.style, 'comment');
   assert.deepEqual(state.highlights.hl_u1.tags, ['reading']);
   assert.equal(state.highlights.hl_u1.note, 'Keep this');
 
