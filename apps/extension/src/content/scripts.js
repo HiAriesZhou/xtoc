@@ -42,6 +42,10 @@ let tocPrefs = normalizeTocPrefs();
 let pendingPanelRestore = false;
 let lastHref = window.location.href;
 let resizeFrame = null;
+let remountFrame = null;
+let remountBurst = { count: 0, since: 0 };
+const MAX_IMMEDIATE_REMOUNTS = 4;
+const REMOUNT_WINDOW_MS = 1000;
 const pendingPrefWrites = new Set(); // this tab's writes, to skip their echoes
 
 const RECONNECT_MESSAGE = 'Reload this page to reconnect XTOC.';
@@ -148,6 +152,28 @@ function handleResize() {
   });
 }
 
+// Re-attach inline contents quickly if X's React hydration removes the host
+// node from the sidebar list, with a burst cap to avoid thrashing.
+function scheduleInlineRemount() {
+  if (!active || remountFrame) return;
+  const now = Date.now();
+  if (now - remountBurst.since > REMOUNT_WINDOW_MS) {
+    remountBurst = { count: 0, since: now };
+  }
+  if (remountBurst.count >= MAX_IMMEDIATE_REMOUNTS) {
+    clearTimeout(tocExtractTimeout);
+    tocExtractTimeout = setTimeout(() => {
+      if (active && inlineToc?.isDetached) syncInlineToc();
+    }, 1000);
+    return;
+  }
+  remountBurst.count += 1;
+  remountFrame = requestAnimationFrame(() => {
+    remountFrame = null;
+    if (active && inlineToc?.isDetached) syncInlineToc();
+  });
+}
+
 function showFloatingPanel() {
   if (!tocPanel) return;
   pendingPanelRestore = false;
@@ -249,6 +275,7 @@ async function init() {
   // Watch for dynamic content (SPA navigation)
   const observer = new MutationObserver((mutations) => {
     checkRouteChange();
+    if (inlineToc?.isDetached) scheduleInlineRemount();
     if (mutations.every(isExtensionMutation)) return;
     clearTimeout(tocExtractTimeout);
     tocExtractTimeout = setTimeout(() => {
@@ -330,7 +357,14 @@ function teardown() {
   window.removeEventListener('popstate', checkRouteChange);
   window.removeEventListener('hashchange', checkRouteChange);
   document.removeEventListener('visibilitychange', checkRouteChange);
-  if (resizeFrame) cancelAnimationFrame(resizeFrame);
+  if (resizeFrame) {
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = null;
+  }
+  if (remountFrame) {
+    cancelAnimationFrame(remountFrame);
+    remountFrame = null;
+  }
   destroyHighlightFeature();
   bookmarkImport?.destroy();
   analyticsBridge?.destroy();

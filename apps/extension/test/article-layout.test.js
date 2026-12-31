@@ -4,6 +4,7 @@ import { extractTOC, getPageKind } from '../src/content/toc-extract.js';
 import { extractAuthor, findArticleContainer } from '../src/content/page-utils.js';
 import { rootForKey } from '../src/content/highlight-dom.js';
 import { captureNode } from '../src/content/library-capture.js';
+import { InlineToc } from '../src/content/toc-inline.js';
 
 const heading = (tagName, textContent) => ({
   tagName, textContent, classList: { contains: () => false }, closest: () => null
@@ -110,3 +111,37 @@ test('extractAuthor reads modern X status, reply, and Focus article layouts with
     { authorName: null, authorHandle: '@eladgil' }
   );
 });
+
+test('InlineToc.isDetached distinguishes external DOM removal from intentional unmount', (t) => {
+  t.after(() => { delete globalThis.document; delete globalThis.window; });
+  globalThis.document = { removeEventListener: () => {} };
+  globalThis.window = { removeEventListener: () => {} };
+  const toc = new InlineToc({
+    getHeaders: () => [],
+    onSelect: () => {},
+    onCollapse: () => {},
+    onPopOut: () => {},
+    onOpenLibrary: () => {},
+    onHide: () => {},
+    onSettled: () => {}
+  });
+  assert.equal(toc.isDetached, false);
+
+  toc.host = { isConnected: true, remove() { this.isConnected = false; } };
+  toc.placement = 'sidebar';
+  assert.equal(toc.isDetached, false);
+
+  // External removal (e.g. X React hydration removing the sidebar child)
+  toc.host.isConnected = false;
+  assert.equal(toc.isDetached, true);
+
+  // While the temporary hide notice timer is running, do not request remount
+  toc.hideTimer = 1;
+  assert.equal(toc.isDetached, false);
+  toc.hideTimer = null;
+
+  // Intentional unmount clears placement so isDetached stays false
+  toc.unmount();
+  assert.equal(toc.isDetached, false);
+});
+

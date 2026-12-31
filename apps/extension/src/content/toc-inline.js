@@ -120,6 +120,12 @@ export class InlineToc {
     return Boolean(this.host?.isConnected);
   }
 
+  // True when X removed the host externally (e.g. React hydration) while XTOC
+  // still expects the inline contents to be mounted.
+  get isDetached() {
+    return this.placement !== 'none' && !this.hideTimer && !this.isMounted;
+  }
+
   // state: { toc, pageKind, prefs: { autoShow, collapsed }, poppedOut, highlightCounts }.
   // Idempotent: runs after every page change, resize and preference change.
   update({ toc, pageKind, prefs, poppedOut, highlightCounts = this.highlightCounts }) {
