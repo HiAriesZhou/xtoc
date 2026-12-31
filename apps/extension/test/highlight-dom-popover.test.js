@@ -313,11 +313,20 @@ test('popover clears private comment text on close and ignores stale in-flight s
     ]);
     const anchor = doc.createElement('button');
     doc.body.appendChild(anchor);
+    const mutationSeqs = new Map();
 
     const controller = createHighlightPopoverController({
       getHighlight: (id) => store.get(id),
       getArticleId: () => 'article_1',
-      onUpdated: (id, updated) => store.set(id, updated),
+      beginMutation: (id) => {
+        const next = (mutationSeqs.get(id) || 0) + 1;
+        mutationSeqs.set(id, next);
+        return next;
+      },
+      onUpdated: (id, updated, seq) => {
+        if (seq !== undefined && mutationSeqs.get(id) !== seq) return;
+        store.set(id, updated);
+      },
       onDeleteHighlight: async () => true
     });
 
@@ -367,6 +376,37 @@ test('popover clears private comment text on close and ignores stale in-flight s
     await new Promise((r) => setTimeout(r, 0));
     assert.equal(controller.isOpen(), true);
     assert.equal(pop.querySelector('.hl-pop-status').textContent, '');
+
+    // Dispatch-time mutation sequence prevents a stale popover save from reverting a newer style toggle.
+    controller.open(store.get('hl_1'), anchor, { mode: 'edit' });
+    pop.querySelector('textarea[name="note"]').value = 'New comment';
+    const seqBeforeSave = mutationSeqs.get('hl_1') || 0;
+    form.dispatchEvent({ type: 'submit', preventDefault() {} });
+    assert.equal(mutationSeqs.get('hl_1'), seqBeforeSave + 1, 'beginMutation must run at dispatch time');
+    assert.equal(pendingRequests.length, 3);
+
+    // Simulate a newer style mutation starting before the popover edit resolves.
+    mutationSeqs.set('hl_1', mutationSeqs.get('hl_1') + 1);
+    store.set('hl_1', { ...store.get('hl_1'), style: 'underline' });
+    controller.close();
+
+    pendingRequests[2].resolve({
+      ok: true,
+      data: {
+        highlight: {
+          ...store.get('hl_1'),
+          style: 'highlight',
+          note: 'New comment',
+          updatedAt: '2026-12-31T00:02:00Z'
+        }
+      }
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(
+      store.get('hl_1').style,
+      'underline',
+      'Stale popover response must not revert a newer in-flight style change'
+    );
 
     controller.destroy();
   });

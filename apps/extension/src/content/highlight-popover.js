@@ -60,6 +60,7 @@ function createPopoverIcon(kind) {
 export function createHighlightPopoverController({
   getHighlight,
   getArticleId,
+  beginMutation,
   onUpdated,
   onDeleteHighlight,
   onSaveDraft,
@@ -282,6 +283,7 @@ export function createHighlightPopoverController({
       return;
     }
 
+    const mutationSeq = beginMutation?.(id);
     setBusy(true);
     setStatus('');
     try {
@@ -297,7 +299,7 @@ export function createHighlightPopoverController({
       });
       if (!response?.ok) throw new Error(response?.error || 'Could not save comment.');
       if (response.data?.highlight && getHighlight(id)) {
-        onUpdated?.(id, response.data.highlight);
+        onUpdated?.(id, response.data.highlight, mutationSeq);
       }
       if (seq === sessionSeq) {
         setBusy(false);
@@ -337,6 +339,7 @@ export function createHighlightPopoverController({
     }
 
     const seq = sessionSeq;
+    const mutationSeq = beginMutation?.(id);
     setBusy(true);
     setStatus('');
     try {
@@ -352,7 +355,7 @@ export function createHighlightPopoverController({
       });
       if (!response?.ok) throw new Error(response?.error || 'Could not delete comment.');
       if (response.data?.highlight && getHighlight(id)) {
-        onUpdated?.(id, response.data.highlight);
+        onUpdated?.(id, response.data.highlight, mutationSeq);
       }
       if (seq === sessionSeq) {
         setBusy(false);
